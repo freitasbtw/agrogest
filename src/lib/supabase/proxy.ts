@@ -10,6 +10,7 @@ const protectedRoutePrefixes = [
   "/animals",
   "/losses",
   "/expenses",
+  "/sales",
   "/settings",
 ]
 const authRoutePrefixes = ["/login", "/register"]

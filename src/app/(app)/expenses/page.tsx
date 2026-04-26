@@ -23,10 +23,10 @@ export default async function ExpensesPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-2xl font-semibold tracking-normal">
-          Despesas e rateios
+          Financeiro de lotes
         </h1>
         <p className="text-sm text-muted-foreground">
-          Lance despesas globais e distribua proporcionalmente entre lotes.
+          Consolide custo inicial, despesas por lote e custo atualizado por animal.
         </p>
       </div>
       {error && <SetupNotice message={error} />}

@@ -389,6 +389,53 @@ export type Database = {
         }
         Relationships: []
       }
+      lot_sales: {
+        Row: {
+          average_weight_kg: number
+          buyer_name: string
+          created_at: string
+          disclassification_discount: number
+          id: string
+          lot_id: string
+          price_per_arroba: number
+          sale_date: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          average_weight_kg: number
+          buyer_name: string
+          created_at?: string
+          disclassification_discount?: number
+          id?: string
+          lot_id: string
+          price_per_arroba: number
+          sale_date: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          average_weight_kg?: number
+          buyer_name?: string
+          created_at?: string
+          disclassification_discount?: number
+          id?: string
+          lot_id?: string
+          price_per_arroba?: number
+          sale_date?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lot_sales_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "animal_lots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       farms: {
         Row: {
           area_hectares: number
@@ -488,6 +535,9 @@ export type ExpenseAllocation =
   Database["public"]["Tables"]["expense_allocations"]["Row"]
 export type ExpenseAllocationInsert =
   Database["public"]["Tables"]["expense_allocations"]["Insert"]
+export type LotSale = Database["public"]["Tables"]["lot_sales"]["Row"]
+export type LotSaleInsert = Database["public"]["Tables"]["lot_sales"]["Insert"]
+export type LotSaleUpdate = Database["public"]["Tables"]["lot_sales"]["Update"]
 export type CultureType = Database["public"]["Enums"]["farm_culture_type"]
 export type AnimalSpecies = Database["public"]["Enums"]["animal_species"]
 export type AnimalHealthStatus =

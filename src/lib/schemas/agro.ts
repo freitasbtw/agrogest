@@ -127,6 +127,13 @@ export const expenseAllocationMethodLabels: Record<ExpenseAllocationMethod, stri
   peso: "Por peso",
 }
 
+export const funruralRates = {
+  inss: 0.0132,
+  rat: 0.0011,
+  senar: 0.002,
+  total: 0.0163,
+} as const
+
 export const farmInputSchema = z.object({
   area_hectares: z.number().finite().min(0).max(9999999999),
   culture_type: z.enum(cultureTypes),
@@ -217,6 +224,15 @@ export const expenseInputSchema = z.object({
   description: z.string().trim().min(2).max(160),
   expense_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   lot_ids: z.array(z.string().uuid()).min(1).max(200),
+})
+
+export const lotSaleInputSchema = z.object({
+  average_weight_kg: z.number().finite().positive().max(99999999),
+  buyer_name: z.string().trim().min(2).max(160),
+  disclassification_discount: z.number().finite().min(0).max(9999999999),
+  lot_id: z.string().uuid(),
+  price_per_arroba: z.number().finite().positive().max(9999999999),
+  sale_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 })
 
 export const farmRowSchema = z.object({
@@ -333,6 +349,19 @@ export const expenseAllocationRowSchema = z.object({
   user_id: z.string().uuid(),
 })
 
+export const lotSaleRowSchema = z.object({
+  average_weight_kg: z.number(),
+  buyer_name: z.string(),
+  created_at: z.string(),
+  disclassification_discount: z.number(),
+  id: z.string().uuid(),
+  lot_id: z.string().uuid(),
+  price_per_arroba: z.number(),
+  sale_date: z.string(),
+  updated_at: z.string(),
+  user_id: z.string().uuid(),
+})
+
 export const farmsResponseSchema = z.object({
   farms: z.array(farmRowSchema),
 })
@@ -396,6 +425,14 @@ export const expenseResponseSchema = z.object({
   expense: expenseRowSchema,
 })
 
+export const lotSalesResponseSchema = z.object({
+  sales: z.array(lotSaleRowSchema),
+})
+
+export const lotSaleResponseSchema = z.object({
+  sale: lotSaleRowSchema,
+})
+
 export const apiErrorSchema = z.object({
   error: z.string(),
   issues: z.array(z.string()).optional(),
@@ -407,3 +444,4 @@ export type AnimalInput = z.infer<typeof animalInputSchema>
 export type AnimalLossInput = z.infer<typeof animalLossInputSchema>
 export type AnimalLotInput = z.infer<typeof animalLotInputSchema>
 export type ExpenseInput = z.infer<typeof expenseInputSchema>
+export type LotSaleInput = z.infer<typeof lotSaleInputSchema>

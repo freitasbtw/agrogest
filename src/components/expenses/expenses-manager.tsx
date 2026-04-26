@@ -1,7 +1,14 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { LoaderCircleIcon, PlusIcon } from "lucide-react"
+import {
+  BadgeDollarSignIcon,
+  CalculatorIcon,
+  LoaderCircleIcon,
+  PlusIcon,
+  TrendingUpIcon,
+  WeightIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -9,6 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -141,6 +149,10 @@ function formatNumber(value: number): string {
   }).format(value)
 }
 
+function safeDivide(total: number, quantity: number): number {
+  return quantity > 0 ? total / quantity : 0
+}
+
 export function ExpensesManager({
   breeds,
   initialAllocations,
@@ -172,6 +184,57 @@ export function ExpensesManager({
 
     return grouped
   }, [allocations])
+
+  const allocatedAmountByLotId = useMemo(() => {
+    const grouped = new Map<string, number>()
+
+    allocations.forEach((allocation) => {
+      grouped.set(
+        allocation.lot_id,
+        (grouped.get(allocation.lot_id) ?? 0) + allocation.allocated_amount
+      )
+    })
+
+    return grouped
+  }, [allocations])
+
+  const lotCostSummaries = useMemo(
+    () =>
+      lots.map((lot) => {
+        const allocatedExpenses = allocatedAmountByLotId.get(lot.id) ?? 0
+        const totalCost = lot.initial_cost + allocatedExpenses
+
+        return {
+          allocatedExpenses,
+          currentCostPerAnimal: safeDivide(totalCost, lot.quantity),
+          initialCostPerAnimal: safeDivide(lot.initial_cost, lot.initial_quantity),
+          lot,
+          totalCost,
+        }
+      }),
+    [allocatedAmountByLotId, lots]
+  )
+
+  const costTotals = useMemo(() => {
+    const initialCost = lotCostSummaries.reduce(
+      (total, summary) => total + summary.lot.initial_cost,
+      0
+    )
+    const allocatedExpenses = lotCostSummaries.reduce(
+      (total, summary) => total + summary.allocatedExpenses,
+      0
+    )
+    const currentQuantity = lots.reduce((total, lot) => total + lot.quantity, 0)
+    const totalCost = initialCost + allocatedExpenses
+
+    return {
+      allocatedExpenses,
+      currentCostPerAnimal: safeDivide(totalCost, currentQuantity),
+      currentQuantity,
+      initialCost,
+      totalCost,
+    }
+  }, [lotCostSummaries, lots])
 
   const selectedLots = lots.filter((lot) => draft.lot_ids.includes(lot.id))
   const selectedBasis = selectedLots.reduce((total, lot) => {
@@ -247,12 +310,151 @@ export function ExpensesManager({
   }
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
-      <Card>
+    <div className="flex flex-col gap-5">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Custo inicial</CardTitle>
+            <CardDescription>Soma de entrada dos lotes</CardDescription>
+            <CardAction>
+              <BadgeDollarSignIcon
+                aria-hidden="true"
+                className="size-5 text-muted-foreground"
+              />
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-semibold">
+              {formatCurrency(costTotals.initialCost)}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Despesas</CardTitle>
+            <CardDescription>Custos alocados aos lotes</CardDescription>
+            <CardAction>
+              <CalculatorIcon
+                aria-hidden="true"
+                className="size-5 text-muted-foreground"
+              />
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-semibold">
+              {formatCurrency(costTotals.allocatedExpenses)}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Custo atualizado</CardTitle>
+            <CardDescription>Entrada mais despesas</CardDescription>
+            <CardAction>
+              <TrendingUpIcon
+                aria-hidden="true"
+                className="size-5 text-muted-foreground"
+              />
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-semibold">
+              {formatCurrency(costTotals.totalCost)}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Custo por animal</CardTitle>
+            <CardDescription>{formatNumber(costTotals.currentQuantity)} cabecas</CardDescription>
+            <CardAction>
+              <WeightIcon
+                aria-hidden="true"
+                className="size-5 text-muted-foreground"
+              />
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-semibold">
+              {formatCurrency(costTotals.currentCostPerAnimal)}
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      <Card className="min-w-0">
         <CardHeader>
-          <CardTitle>Nova despesa global</CardTitle>
+          <CardTitle>Custo consolidado por lote</CardTitle>
           <CardDescription>
-            O valor sera distribuido proporcionalmente entre os lotes escolhidos.
+            Custo inicial, despesas acumuladas e custo atualizado por animal.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table className="min-w-[920px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Lote</TableHead>
+                <TableHead className="text-right">Cabecas</TableHead>
+                <TableHead className="text-right">Custo inicial</TableHead>
+                <TableHead className="text-right">Despesas</TableHead>
+                <TableHead className="text-right">Custo total</TableHead>
+                <TableHead className="text-right">Inicial/animal</TableHead>
+                <TableHead className="text-right">Atual/animal</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {lotCostSummaries.length ? (
+                lotCostSummaries.map((summary) => (
+                  <TableRow key={summary.lot.id}>
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        <span className="font-medium">{summary.lot.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {breedNameById.get(summary.lot.breed_id) ?? "Raca removida"}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatNumber(summary.lot.quantity)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatCurrency(summary.lot.initial_cost)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatCurrency(summary.allocatedExpenses)}
+                    </TableCell>
+                    <TableCell className="text-right font-medium">
+                      {formatCurrency(summary.totalCost)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatCurrency(summary.initialCostPerAnimal)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatCurrency(summary.currentCostPerAnimal)}
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    className="h-28 text-center text-muted-foreground"
+                    colSpan={7}
+                  >
+                    Nenhum lote disponivel para consolidacao de custos.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
+        <Card>
+        <CardHeader>
+          <CardTitle>Nova despesa do lote</CardTitle>
+          <CardDescription>
+            O valor sera vinculado aos lotes escolhidos e entrara no custo atualizado.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -370,9 +572,9 @@ export function ExpensesManager({
             </div>
           </form>
         </CardContent>
-      </Card>
+        </Card>
 
-      <Card className="min-w-0">
+        <Card className="min-w-0">
         <CardHeader>
           <CardTitle>Despesas lancadas</CardTitle>
           <CardDescription>
@@ -442,7 +644,8 @@ export function ExpensesManager({
             </TableBody>
           </Table>
         </CardContent>
-      </Card>
+        </Card>
+      </div>
     </div>
   )
 }

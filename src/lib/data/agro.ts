@@ -12,12 +12,14 @@ import type {
   Expense,
   ExpenseAllocation,
   Farm,
+  LotSale,
 } from "@/lib/supabase/database.types"
 import {
   animalBreedsMigrationMessage,
   animalLotsMigrationMessage,
   isMissingSupabaseColumn,
   isMissingSupabaseTable,
+  lotSalesMigrationMessage,
 } from "@/lib/supabase/errors"
 
 export type AgroDataResult<T> =
@@ -499,6 +501,37 @@ export async function getExpenseData(): Promise<AgroDataResult<ExpenseData>> {
     error: errors.length ? errors.join(" ") : null,
     isConfigured: true,
   }
+}
+
+export async function getLotSales(): Promise<AgroDataResult<LotSale[]>> {
+  const context = await getAuthenticatedDataContext()
+
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig([])
+  }
+
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession([])
+  }
+
+  const { data, error } = await context.supabase
+    .from("lot_sales")
+    .select("*")
+    .eq("user_id", context.userId)
+    .order("sale_date", { ascending: false })
+    .order("created_at", { ascending: false })
+
+  if (error) {
+    return {
+      data: [],
+      error: isMissingSupabaseTable(error, "lot_sales")
+        ? lotSalesMigrationMessage()
+        : "Nao foi possivel carregar as vendas dos lotes.",
+      isConfigured: true,
+    }
+  }
+
+  return { data, error: null, isConfigured: true }
 }
 
 export async function getDashboardData(): Promise<AgroDataResult<DashboardData>> {

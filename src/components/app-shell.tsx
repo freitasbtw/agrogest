@@ -2,6 +2,7 @@ import Link from "next/link"
 import {
   BeefIcon,
   ChartNoAxesCombinedIcon,
+  HandshakeIcon,
   LeafIcon,
   LogOutIcon,
   MapPinnedIcon,
@@ -43,7 +44,12 @@ const navigation = [
   {
     href: "/expenses",
     icon: ReceiptTextIcon,
-    label: "Despesas",
+    label: "Financeiro",
+  },
+  {
+    href: "/sales",
+    icon: HandshakeIcon,
+    label: "Vendas",
   },
   {
     href: "/settings",

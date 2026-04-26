@@ -41,3 +41,7 @@ export function animalLotsMigrationMessage(): string {
 export function animalBreedsMigrationMessage(): string {
   return "A tabela animal_breeds ou os novos campos de animais ainda nao existem no Supabase remoto. Aplique a migration de parametrizacao de racas no projeto configurado."
 }
+
+export function lotSalesMigrationMessage(): string {
+  return "A tabela lot_sales ainda nao existe no Supabase remoto. Aplique a migration de vendas de lotes no projeto configurado."
+}
