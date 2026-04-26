@@ -1,3 +1,6 @@
+import { cache } from "react"
+import type { SupabaseClient, User } from "@supabase/supabase-js"
+
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import type {
   Animal,
@@ -5,6 +8,7 @@ import type {
   AnimalLoss,
   AnimalLot,
   AnimalLotLoss,
+  Database,
   Expense,
   ExpenseAllocation,
   Farm,
@@ -51,6 +55,52 @@ export type LossesData = {
 }
 
 type SupabaseLoadError = Parameters<typeof isMissingSupabaseTable>[0]
+type AgroSupabaseClient = SupabaseClient<Database>
+type AuthenticatedDataContext =
+  | { status: "ready"; supabase: AgroSupabaseClient; user: User }
+  | { status: "unconfigured" }
+  | { status: "unauthenticated" }
+
+const missingSupabaseConfigMessage =
+  "Configure as variaveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
+const invalidSessionMessage = "Sessao invalida. Entre novamente para carregar os dados."
+
+const getAuthenticatedDataContext = cache(
+  async (): Promise<AuthenticatedDataContext> => {
+    const supabase = await createSupabaseServerClient()
+
+    if (supabase === null) {
+      return { status: "unconfigured" }
+    }
+
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser()
+
+    if (error || user === null) {
+      return { status: "unauthenticated" }
+    }
+
+    return { status: "ready", supabase, user }
+  }
+)
+
+function emptyForMissingConfig<T>(data: T): AgroDataResult<T> {
+  return {
+    data,
+    error: missingSupabaseConfigMessage,
+    isConfigured: false,
+  }
+}
+
+function emptyForInvalidSession<T>(data: T): AgroDataResult<T> {
+  return {
+    data,
+    error: invalidSessionMessage,
+    isConfigured: true,
+  }
+}
 
 const emptyDashboardData: DashboardData = {
   animals: [],
@@ -202,19 +252,20 @@ function expensesLoadError(error: SupabaseLoadError): string {
 }
 
 export async function getFarms(): Promise<AgroDataResult<Farm[]>> {
-  const supabase = await createSupabaseServerClient()
+  const context = await getAuthenticatedDataContext()
 
-  if (supabase === null) {
-    return {
-      data: [],
-      error: "Configure as variaveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
-      isConfigured: false,
-    }
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig([])
   }
 
-  const { data, error } = await supabase
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession([])
+  }
+
+  const { data, error } = await context.supabase
     .from("farms")
     .select("*")
+    .eq("user_id", context.user.id)
     .order("created_at", { ascending: false })
 
   if (error) {
@@ -229,19 +280,20 @@ export async function getFarms(): Promise<AgroDataResult<Farm[]>> {
 }
 
 export async function getAnimalLots(): Promise<AgroDataResult<AnimalLot[]>> {
-  const supabase = await createSupabaseServerClient()
+  const context = await getAuthenticatedDataContext()
 
-  if (supabase === null) {
-    return {
-      data: [],
-      error: "Configure as variaveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
-      isConfigured: false,
-    }
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig([])
   }
 
-  const { data, error } = await supabase
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession([])
+  }
+
+  const { data, error } = await context.supabase
     .from("animal_lots")
     .select("*")
+    .eq("user_id", context.user.id)
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
 
@@ -257,19 +309,20 @@ export async function getAnimalLots(): Promise<AgroDataResult<AnimalLot[]>> {
 }
 
 export async function getAnimalBreeds(): Promise<AgroDataResult<AnimalBreed[]>> {
-  const supabase = await createSupabaseServerClient()
+  const context = await getAuthenticatedDataContext()
 
-  if (supabase === null) {
-    return {
-      data: [],
-      error: "Configure as variaveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
-      isConfigured: false,
-    }
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig([])
   }
 
-  const { data, error } = await supabase
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession([])
+  }
+
+  const { data, error } = await context.supabase
     .from("animal_breeds")
     .select("*")
+    .eq("user_id", context.user.id)
     .order("species", { ascending: true })
     .order("name", { ascending: true })
 
@@ -285,19 +338,20 @@ export async function getAnimalBreeds(): Promise<AgroDataResult<AnimalBreed[]>> 
 }
 
 export async function getAnimals(): Promise<AgroDataResult<Animal[]>> {
-  const supabase = await createSupabaseServerClient()
+  const context = await getAuthenticatedDataContext()
 
-  if (supabase === null) {
-    return {
-      data: [],
-      error: "Configure as variaveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
-      isConfigured: false,
-    }
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig([])
   }
 
-  const { data, error } = await supabase
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession([])
+  }
+
+  const { data, error } = await context.supabase
     .from("animals")
     .select("*")
+    .eq("user_id", context.user.id)
     .eq("is_active", true)
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
@@ -314,19 +368,20 @@ export async function getAnimals(): Promise<AgroDataResult<Animal[]>> {
 }
 
 export async function getAnimalLotLosses(): Promise<AgroDataResult<AnimalLotLoss[]>> {
-  const supabase = await createSupabaseServerClient()
+  const context = await getAuthenticatedDataContext()
 
-  if (supabase === null) {
-    return {
-      data: [],
-      error: "Configure as variaveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
-      isConfigured: false,
-    }
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig([])
   }
 
-  const { data, error } = await supabase
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession([])
+  }
+
+  const { data, error } = await context.supabase
     .from("animal_lot_losses")
     .select("*")
+    .eq("user_id", context.user.id)
     .order("occurred_on", { ascending: false })
     .order("created_at", { ascending: false })
 
@@ -344,19 +399,20 @@ export async function getAnimalLotLosses(): Promise<AgroDataResult<AnimalLotLoss
 }
 
 export async function getAnimalLosses(): Promise<AgroDataResult<AnimalLoss[]>> {
-  const supabase = await createSupabaseServerClient()
+  const context = await getAuthenticatedDataContext()
 
-  if (supabase === null) {
-    return {
-      data: [],
-      error: "Configure as variaveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
-      isConfigured: false,
-    }
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig([])
   }
 
-  const { data, error } = await supabase
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession([])
+  }
+
+  const { data, error } = await context.supabase
     .from("animal_losses")
     .select("*")
+    .eq("user_id", context.user.id)
     .order("occurred_on", { ascending: false })
     .order("created_at", { ascending: false })
 
@@ -400,24 +456,26 @@ export async function getLossesData(): Promise<AgroDataResult<LossesData>> {
 }
 
 export async function getExpenseData(): Promise<AgroDataResult<ExpenseData>> {
-  const supabase = await createSupabaseServerClient()
+  const context = await getAuthenticatedDataContext()
 
-  if (supabase === null) {
-    return {
-      data: { allocations: [], expenses: [] },
-      error: "Configure as variaveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
-      isConfigured: false,
-    }
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig({ allocations: [], expenses: [] })
   }
 
-  const expensesPromise = supabase
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession({ allocations: [], expenses: [] })
+  }
+
+  const expensesPromise = context.supabase
     .from("expenses")
     .select("*")
+    .eq("user_id", context.user.id)
     .order("expense_date", { ascending: false })
     .order("created_at", { ascending: false })
-  const allocationsPromise = supabase
+  const allocationsPromise = context.supabase
     .from("expense_allocations")
     .select("*")
+    .eq("user_id", context.user.id)
     .order("created_at", { ascending: false })
 
   const [expensesResult, allocationsResult] = await Promise.all([
@@ -446,35 +504,39 @@ export async function getExpenseData(): Promise<AgroDataResult<ExpenseData>> {
 }
 
 export async function getDashboardData(): Promise<AgroDataResult<DashboardData>> {
-  const supabase = await createSupabaseServerClient()
+  const context = await getAuthenticatedDataContext()
 
-  if (supabase === null) {
-    return {
-      data: emptyDashboardData,
-      error: "Configure as variaveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
-      isConfigured: false,
-    }
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig(emptyDashboardData)
   }
 
-  const farmsPromise = supabase
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession(emptyDashboardData)
+  }
+
+  const farmsPromise = context.supabase
     .from("farms")
     .select("*")
+    .eq("user_id", context.user.id)
     .order("created_at", { ascending: false })
 
-  const lotsPromise = supabase
+  const lotsPromise = context.supabase
     .from("animal_lots")
     .select("*")
+    .eq("user_id", context.user.id)
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
-  const animalsPromise = supabase
+  const animalsPromise = context.supabase
     .from("animals")
     .select("*")
+    .eq("user_id", context.user.id)
     .eq("is_active", true)
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
-  const breedsPromise = supabase
+  const breedsPromise = context.supabase
     .from("animal_breeds")
     .select("*")
+    .eq("user_id", context.user.id)
     .order("species", { ascending: true })
     .order("name", { ascending: true })
 

@@ -26,9 +26,9 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full overflow-x-hidden antialiased`}
     >
-      <body className="flex min-h-full flex-col">
+      <body className="flex min-h-full w-full max-w-full flex-col overflow-x-hidden">
         {children}
         <Toaster position="top-right" richColors />
       </body>

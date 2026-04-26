@@ -13,9 +13,106 @@ const protectedRoutePrefixes = [
   "/settings",
 ]
 const authRoutePrefixes = ["/login", "/register"]
+const apiMutationMethods = new Set(["DELETE", "PATCH", "POST", "PUT"])
+const apiJsonBodyMethods = new Set(["PATCH", "POST", "PUT"])
+const rateLimitWindowMs = 60_000
+const rateLimitMaxRequests = 90
+const rateLimitStore = new Map<string, { count: number; resetAt: number }>()
 
 function startsWithAny(pathname: string, prefixes: readonly string[]): boolean {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+}
+
+function clientIp(request: NextRequest): string {
+  const forwardedFor = request.headers.get("x-forwarded-for")
+
+  if (forwardedFor) {
+    return forwardedFor.split(",")[0]?.trim() || "unknown"
+  }
+
+  return request.headers.get("x-real-ip") ?? "unknown"
+}
+
+function isSameOriginRequest(request: NextRequest): boolean {
+  const origin = request.headers.get("origin")
+
+  if (!origin) {
+    return true
+  }
+
+  try {
+    return new URL(origin).host === request.headers.get("host")
+  } catch {
+    return false
+  }
+}
+
+function hasJsonBody(request: NextRequest): boolean {
+  const contentType = request.headers.get("content-type")
+
+  return Boolean(contentType?.toLowerCase().includes("application/json"))
+}
+
+function isWithinRateLimit(request: NextRequest): boolean {
+  const now = Date.now()
+  const key = [
+    clientIp(request),
+    request.method,
+    request.nextUrl.pathname,
+  ].join(":")
+  const current = rateLimitStore.get(key)
+
+  if (!current || current.resetAt <= now) {
+    rateLimitStore.set(key, { count: 1, resetAt: now + rateLimitWindowMs })
+    return true
+  }
+
+  if (current.count >= rateLimitMaxRequests) {
+    return false
+  }
+
+  current.count += 1
+
+  if (rateLimitStore.size > 1_000) {
+    for (const [storedKey, entry] of rateLimitStore) {
+      if (entry.resetAt <= now) {
+        rateLimitStore.delete(storedKey)
+      }
+    }
+  }
+
+  return true
+}
+
+function apiMutationGuard(request: NextRequest): NextResponse | null {
+  const pathname = request.nextUrl.pathname
+
+  if (!pathname.startsWith("/api/") || !apiMutationMethods.has(request.method)) {
+    return null
+  }
+
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { error: "Origem da requisicao nao autorizada." },
+      { status: 403 }
+    )
+  }
+
+  if (apiJsonBodyMethods.has(request.method) && !hasJsonBody(request)) {
+    return NextResponse.json(
+      { error: "Envie o corpo da requisicao em JSON." },
+      { status: 415 }
+    )
+  }
+
+  if (!isWithinRateLimit(request)) {
+    return NextResponse.json(
+      { error: "Muitas requisicoes. Aguarde alguns instantes e tente novamente." },
+      { status: 429 }
+    )
+  }
+
+  return null
 }
 
 function redirectWithCookies(
@@ -36,6 +133,12 @@ function redirectWithCookies(
 }
 
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
+  const apiGuardResponse = apiMutationGuard(request)
+
+  if (apiGuardResponse !== null) {
+    return apiGuardResponse
+  }
+
   let response = NextResponse.next({ request })
   const config = getSupabaseRuntimeConfig()
 

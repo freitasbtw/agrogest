@@ -121,10 +121,19 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html,
+  body {
+    @apply min-h-full w-full max-w-full overflow-x-hidden;
+  }
   body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
+  }
+  img,
+  video,
+  canvas {
+    @apply max-w-full;
   }
 }

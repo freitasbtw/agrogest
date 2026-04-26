@@ -54,7 +54,7 @@ const navigation = [
 
 export function AppShell({ children, userEmail }: AppShellProps) {
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen w-full max-w-full overflow-x-hidden bg-background">
       <aside className="hidden w-64 shrink-0 border-r bg-sidebar text-sidebar-foreground lg:flex lg:flex-col">
         <div className="flex h-16 items-center gap-2 px-5">
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -88,7 +88,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
           </form>
         </div>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 max-w-full flex-1 flex-col overflow-x-hidden">
         <header className="flex h-16 items-center justify-between border-b bg-background px-4 lg:hidden">
           <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
             <LeafIcon aria-hidden="true" className="size-5" />
@@ -100,7 +100,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
             </Button>
           </form>
         </header>
-        <nav className="flex gap-2 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden">
+        <nav className="flex max-w-full gap-2 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden">
           {navigation.map((item) => (
             <Link
               key={item.href}
@@ -112,7 +112,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
             </Link>
           ))}
         </nav>
-        <main className="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <main className="mx-auto flex w-full max-w-screen-2xl min-w-0 flex-1 flex-col overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
           {children}
         </main>
       </div>
