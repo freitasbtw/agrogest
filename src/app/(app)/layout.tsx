@@ -19,14 +19,15 @@ export default async function ProtectedLayout({ children }: ProtectedLayoutProps
     )
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { data, error } = await supabase.auth.getClaims()
 
-  if (user === null) {
+  if (error || data?.claims === undefined) {
     redirect("/login")
   }
 
-  return <AppShell userEmail={user.email ?? "Conta AgroGest"}>{children}</AppShell>
+  return (
+    <AppShell userEmail={data.claims.email ?? "Conta AgroGest"}>
+      {children}
+    </AppShell>
+  )
 }
-
