@@ -1,0 +1,43 @@
+type SupabaseErrorLike = {
+  code?: string
+  message?: string
+}
+
+export function isMissingSupabaseTable(
+  error: SupabaseErrorLike | null | undefined,
+  tableName: string
+): boolean {
+  if (!error) {
+    return false
+  }
+
+  return (
+    error.code === "PGRST205" &&
+    (error.message?.includes(`'public.${tableName}'`) ||
+      error.message?.includes(`'${tableName}'`) ||
+      false)
+  )
+}
+
+export function isMissingSupabaseColumn(
+  error: SupabaseErrorLike | null | undefined,
+  columnName: string
+): boolean {
+  if (!error) {
+    return false
+  }
+
+  return (
+    error.code === "PGRST204" ||
+    error.message?.toLowerCase().includes(columnName.toLowerCase()) ||
+    false
+  )
+}
+
+export function animalLotsMigrationMessage(): string {
+  return "A tabela animal_lots nao existe no Supabase remoto. Aplique a migration supabase/migrations/20260424143000_create_animal_lots.sql no projeto configurado."
+}
+
+export function animalBreedsMigrationMessage(): string {
+  return "A tabela animal_breeds ou os novos campos de animais ainda nao existem no Supabase remoto. Aplique a migration de parametrizacao de racas no projeto configurado."
+}

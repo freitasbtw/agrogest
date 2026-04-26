@@ -1,0 +1,502 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  public: {
+    Tables: {
+      animal_breeds: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          species: Database["public"]["Enums"]["animal_species"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          species: Database["public"]["Enums"]["animal_species"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          species?: Database["public"]["Enums"]["animal_species"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      animal_lots: {
+        Row: {
+          age_range: Database["public"]["Enums"]["animal_lot_age_range"]
+          breed_id: string
+          created_at: string
+          entry_date: string
+          entry_type: Database["public"]["Enums"]["animal_lot_entry_type"]
+          entry_weight_kg: number
+          farm_id: string | null
+          gta: string | null
+          health_status: Database["public"]["Enums"]["animal_health_status"]
+          id: string
+          initial_cost: number
+          initial_quantity: number
+          invoice_number: string | null
+          name: string
+          price_per_kg: number
+          quantity: number
+          sex: Database["public"]["Enums"]["animal_lot_sex"]
+          species: Database["public"]["Enums"]["animal_species"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          age_range: Database["public"]["Enums"]["animal_lot_age_range"]
+          breed_id: string
+          created_at?: string
+          entry_date: string
+          entry_type: Database["public"]["Enums"]["animal_lot_entry_type"]
+          entry_weight_kg: number
+          farm_id?: string | null
+          gta?: string | null
+          health_status?: Database["public"]["Enums"]["animal_health_status"]
+          id?: string
+          initial_quantity?: number
+          invoice_number?: string | null
+          name: string
+          price_per_kg: number
+          quantity: number
+          sex: Database["public"]["Enums"]["animal_lot_sex"]
+          species: Database["public"]["Enums"]["animal_species"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          age_range?: Database["public"]["Enums"]["animal_lot_age_range"]
+          breed_id?: string
+          created_at?: string
+          entry_date?: string
+          entry_type?: Database["public"]["Enums"]["animal_lot_entry_type"]
+          entry_weight_kg?: number
+          farm_id?: string | null
+          gta?: string | null
+          health_status?: Database["public"]["Enums"]["animal_health_status"]
+          id?: string
+          initial_quantity?: number
+          invoice_number?: string | null
+          name?: string
+          price_per_kg?: number
+          quantity?: number
+          sex?: Database["public"]["Enums"]["animal_lot_sex"]
+          species?: Database["public"]["Enums"]["animal_species"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "animal_lots_breed_id_fkey"
+            columns: ["breed_id"]
+            isOneToOne: false
+            referencedRelation: "animal_breeds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "animal_lots_farm_id_fkey"
+            columns: ["farm_id"]
+            isOneToOne: false
+            referencedRelation: "farms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      animals: {
+        Row: {
+          age_range: Database["public"]["Enums"]["animal_lot_age_range"]
+          breed_id: string | null
+          created_at: string
+          dia: string | null
+          entry_date: string
+          entry_type: Database["public"]["Enums"]["animal_lot_entry_type"]
+          farm_id: string | null
+          gta: string | null
+          health_status: Database["public"]["Enums"]["animal_health_status"]
+          id: string
+          initial_cost: number
+          invoice_number: string | null
+          is_active: boolean
+          lot_id: string | null
+          exit_date: string | null
+          exit_reason: string | null
+          exit_type: Database["public"]["Enums"]["animal_loss_type"] | null
+          price_per_kg: number
+          species: Database["public"]["Enums"]["animal_species"]
+          tag: string
+          updated_at: string
+          user_id: string
+          weight_kg: number
+        }
+        Insert: {
+          age_range: Database["public"]["Enums"]["animal_lot_age_range"]
+          breed_id?: string | null
+          created_at?: string
+          dia?: string | null
+          entry_date: string
+          entry_type: Database["public"]["Enums"]["animal_lot_entry_type"]
+          farm_id?: string | null
+          gta?: string | null
+          health_status?: Database["public"]["Enums"]["animal_health_status"]
+          id?: string
+          invoice_number?: string | null
+          is_active?: boolean
+          lot_id?: string | null
+          exit_date?: string | null
+          exit_reason?: string | null
+          exit_type?: Database["public"]["Enums"]["animal_loss_type"] | null
+          price_per_kg: number
+          species: Database["public"]["Enums"]["animal_species"]
+          tag: string
+          updated_at?: string
+          user_id: string
+          weight_kg: number
+        }
+        Update: {
+          age_range?: Database["public"]["Enums"]["animal_lot_age_range"]
+          breed_id?: string | null
+          created_at?: string
+          dia?: string | null
+          entry_date?: string
+          entry_type?: Database["public"]["Enums"]["animal_lot_entry_type"]
+          farm_id?: string | null
+          gta?: string | null
+          health_status?: Database["public"]["Enums"]["animal_health_status"]
+          id?: string
+          invoice_number?: string | null
+          is_active?: boolean
+          lot_id?: string | null
+          exit_date?: string | null
+          exit_reason?: string | null
+          exit_type?: Database["public"]["Enums"]["animal_loss_type"] | null
+          price_per_kg?: number
+          species?: Database["public"]["Enums"]["animal_species"]
+          tag?: string
+          updated_at?: string
+          user_id?: string
+          weight_kg?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "animals_breed_id_fkey"
+            columns: ["breed_id"]
+            isOneToOne: false
+            referencedRelation: "animal_breeds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "animals_farm_id_fkey"
+            columns: ["farm_id"]
+            isOneToOne: false
+            referencedRelation: "farms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "animals_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "animal_lots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      animal_losses: {
+        Row: {
+          animal_id: string | null
+          created_at: string
+          dia: string | null
+          id: string
+          loss_type: Database["public"]["Enums"]["animal_loss_type"]
+          lot_id: string | null
+          occurred_on: string
+          reason: string
+          tag: string
+          user_id: string
+        }
+        Insert: {
+          animal_id?: string | null
+          created_at?: string
+          dia?: string | null
+          id?: string
+          loss_type: Database["public"]["Enums"]["animal_loss_type"]
+          lot_id?: string | null
+          occurred_on: string
+          reason: string
+          tag: string
+          user_id: string
+        }
+        Update: {
+          animal_id?: string | null
+          created_at?: string
+          dia?: string | null
+          id?: string
+          loss_type?: Database["public"]["Enums"]["animal_loss_type"]
+          lot_id?: string | null
+          occurred_on?: string
+          reason?: string
+          tag?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "animal_losses_animal_id_fkey"
+            columns: ["animal_id"]
+            isOneToOne: false
+            referencedRelation: "animals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "animal_losses_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "animal_lots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      animal_lot_losses: {
+        Row: {
+          created_at: string
+          id: string
+          loss_type: Database["public"]["Enums"]["animal_loss_type"]
+          lot_id: string
+          occurred_on: string
+          quantity: number
+          reason: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          loss_type: Database["public"]["Enums"]["animal_loss_type"]
+          lot_id: string
+          occurred_on: string
+          quantity: number
+          reason: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          loss_type?: Database["public"]["Enums"]["animal_loss_type"]
+          lot_id?: string
+          occurred_on?: string
+          quantity?: number
+          reason?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "animal_lot_losses_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "animal_lots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expense_allocations: {
+        Row: {
+          allocated_amount: number
+          basis_value: number
+          created_at: string
+          expense_id: string
+          id: string
+          lot_id: string
+          user_id: string
+        }
+        Insert: {
+          allocated_amount: number
+          basis_value: number
+          created_at?: string
+          expense_id: string
+          id?: string
+          lot_id: string
+          user_id: string
+        }
+        Update: {
+          allocated_amount?: number
+          basis_value?: number
+          created_at?: string
+          expense_id?: string
+          id?: string
+          lot_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expense_allocations_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expense_allocations_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "animal_lots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expenses: {
+        Row: {
+          allocation_method: Database["public"]["Enums"]["expense_allocation_method"]
+          amount: number
+          created_at: string
+          description: string
+          expense_date: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          allocation_method: Database["public"]["Enums"]["expense_allocation_method"]
+          amount: number
+          created_at?: string
+          description: string
+          expense_date: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          allocation_method?: Database["public"]["Enums"]["expense_allocation_method"]
+          amount?: number
+          created_at?: string
+          description?: string
+          expense_date?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      farms: {
+        Row: {
+          area_hectares: number
+          created_at: string
+          culture_type: Database["public"]["Enums"]["farm_culture_type"]
+          id: string
+          location: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          area_hectares: number
+          created_at?: string
+          culture_type: Database["public"]["Enums"]["farm_culture_type"]
+          id?: string
+          location: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          area_hectares?: number
+          created_at?: string
+          culture_type?: Database["public"]["Enums"]["farm_culture_type"]
+          id?: string
+          location?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: Record<string, never>
+    Functions: Record<string, never>
+    Enums: {
+      animal_loss_type: "perda" | "morte"
+      animal_health_status:
+        | "saudavel"
+        | "observacao"
+        | "tratamento"
+        | "quarentena"
+      animal_lot_age_range: "0_4" | "5_12" | "13_24" | "25_36" | "36_plus"
+      animal_lot_entry_type: "compra" | "nascimento"
+      animal_lot_sex: "macho" | "femea" | "misto"
+      animal_species:
+        | "bovino"
+        | "suino"
+        | "ovino"
+        | "caprino"
+        | "equino"
+        | "aves"
+        | "outro"
+      farm_culture_type:
+        | "soja"
+        | "milho"
+        | "cafe"
+        | "cana"
+        | "algodao"
+        | "pastagem"
+        | "recria_engorda"
+        | "misto"
+        | "outro"
+      expense_allocation_method: "cabecas" | "peso"
+    }
+    CompositeTypes: Record<string, never>
+  }
+}
+
+export type Farm = Database["public"]["Tables"]["farms"]["Row"]
+export type FarmInsert = Database["public"]["Tables"]["farms"]["Insert"]
+export type FarmUpdate = Database["public"]["Tables"]["farms"]["Update"]
+export type AnimalBreed = Database["public"]["Tables"]["animal_breeds"]["Row"]
+export type AnimalBreedInsert =
+  Database["public"]["Tables"]["animal_breeds"]["Insert"]
+export type AnimalBreedUpdate =
+  Database["public"]["Tables"]["animal_breeds"]["Update"]
+export type Animal = Database["public"]["Tables"]["animals"]["Row"]
+export type AnimalInsert = Database["public"]["Tables"]["animals"]["Insert"]
+export type AnimalUpdate = Database["public"]["Tables"]["animals"]["Update"]
+export type AnimalLoss = Database["public"]["Tables"]["animal_losses"]["Row"]
+export type AnimalLossInsert =
+  Database["public"]["Tables"]["animal_losses"]["Insert"]
+export type AnimalLot = Database["public"]["Tables"]["animal_lots"]["Row"]
+export type AnimalLotInsert =
+  Database["public"]["Tables"]["animal_lots"]["Insert"]
+export type AnimalLotUpdate =
+  Database["public"]["Tables"]["animal_lots"]["Update"]
+export type AnimalLotLoss =
+  Database["public"]["Tables"]["animal_lot_losses"]["Row"]
+export type AnimalLotLossInsert =
+  Database["public"]["Tables"]["animal_lot_losses"]["Insert"]
+export type Expense = Database["public"]["Tables"]["expenses"]["Row"]
+export type ExpenseInsert = Database["public"]["Tables"]["expenses"]["Insert"]
+export type ExpenseAllocation =
+  Database["public"]["Tables"]["expense_allocations"]["Row"]
+export type ExpenseAllocationInsert =
+  Database["public"]["Tables"]["expense_allocations"]["Insert"]
+export type CultureType = Database["public"]["Enums"]["farm_culture_type"]
+export type AnimalSpecies = Database["public"]["Enums"]["animal_species"]
+export type AnimalHealthStatus =
+  Database["public"]["Enums"]["animal_health_status"]
+export type AnimalLossType = Database["public"]["Enums"]["animal_loss_type"]
+export type AnimalLotEntryType =
+  Database["public"]["Enums"]["animal_lot_entry_type"]
+export type AnimalLotSex = Database["public"]["Enums"]["animal_lot_sex"]
+export type AnimalLotAgeRange =
+  Database["public"]["Enums"]["animal_lot_age_range"]
+export type ExpenseAllocationMethod =
+  Database["public"]["Enums"]["expense_allocation_method"]
