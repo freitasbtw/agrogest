@@ -3,7 +3,6 @@ import {
   BeefIcon,
   ChartNoAxesCombinedIcon,
   HandshakeIcon,
-  LeafIcon,
   LogOutIcon,
   MapPinnedIcon,
   ReceiptTextIcon,
@@ -12,6 +11,7 @@ import {
 } from "lucide-react"
 
 import { signOut } from "@/app/(app)/actions"
+import { BrandMark } from "@/components/brand-mark"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 
@@ -63,9 +63,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
     <div className="flex min-h-screen w-full max-w-full overflow-x-hidden bg-background">
       <aside className="hidden w-64 shrink-0 border-r bg-sidebar text-sidebar-foreground lg:flex lg:flex-col">
         <div className="flex h-16 items-center gap-2 px-5">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <LeafIcon aria-hidden="true" className="size-5" />
-          </div>
+          <BrandMark />
           <div className="flex flex-col">
             <span className="font-heading text-base font-semibold">AgroGest</span>
             <span className="text-xs text-muted-foreground">Gestao SaaS</span>
@@ -97,7 +95,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
       <div className="flex min-w-0 max-w-full flex-1 flex-col overflow-x-hidden">
         <header className="flex h-16 items-center justify-between border-b bg-background px-4 lg:hidden">
           <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
-            <LeafIcon aria-hidden="true" className="size-5" />
+            <BrandMark className="size-7" />
             AgroGest
           </Link>
           <form action={signOut}>
