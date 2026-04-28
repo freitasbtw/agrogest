@@ -8,7 +8,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Field,
-  FieldDescription,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
@@ -17,7 +16,6 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client"
 
 type AuthFormProps = {
   isSupabaseConfigured: boolean
-  mode: "login" | "register"
 }
 
 function safeNextPath(value: string | null): string {
@@ -28,17 +26,15 @@ function safeNextPath(value: string | null): string {
   return value
 }
 
-export function AuthForm({ isSupabaseConfigured, mode }: AuthFormProps) {
+export function AuthForm({ isSupabaseConfigured }: AuthFormProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
-    setSuccess(null)
     setIsPending(true)
 
     const formData = new FormData(event.currentTarget)
@@ -52,44 +48,19 @@ export function AuthForm({ isSupabaseConfigured, mode }: AuthFormProps) {
       return
     }
 
-    if (mode === "login") {
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-
-      if (signInError) {
-        setError(signInError.message)
-        setIsPending(false)
-        return
-      }
-
-      router.replace(safeNextPath(searchParams.get("next")))
-      router.refresh()
-      return
-    }
-
-    const emailRedirectTo = `${window.location.origin}/dashboard`
-    const { data, error: signUpError } = await supabase.auth.signUp({
+    const { error: signInError } = await supabase.auth.signInWithPassword({
       email,
       password,
-      options: { emailRedirectTo },
     })
 
-    if (signUpError) {
-      setError(signUpError.message)
+    if (signInError) {
+      setError(signInError.message)
       setIsPending(false)
       return
     }
 
-    if (data.session) {
-      router.replace("/dashboard")
-      router.refresh()
-      return
-    }
-
-    setSuccess("Conta criada. Verifique seu e-mail antes de entrar.")
-    setIsPending(false)
+    router.replace(safeNextPath(searchParams.get("next")))
+    router.refresh()
   }
 
   return (
@@ -108,12 +79,6 @@ export function AuthForm({ isSupabaseConfigured, mode }: AuthFormProps) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      {success && (
-        <Alert>
-          <AlertTitle>Registro recebido</AlertTitle>
-          <AlertDescription>{success}</AlertDescription>
-        </Alert>
-      )}
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="email">E-mail</FieldLabel>
@@ -122,23 +87,19 @@ export function AuthForm({ isSupabaseConfigured, mode }: AuthFormProps) {
         <Field>
           <FieldLabel htmlFor="password">Senha</FieldLabel>
           <Input
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
+            autoComplete="current-password"
             id="password"
             minLength={8}
             name="password"
             required
             type="password"
           />
-          {mode === "register" && (
-            <FieldDescription>Use pelo menos 8 caracteres.</FieldDescription>
-          )}
         </Field>
       </FieldGroup>
       <Button disabled={!isSupabaseConfigured || isPending} type="submit">
         {isPending && <LoaderCircleIcon data-icon="inline-start" />}
-        {mode === "login" ? "Entrar" : "Criar conta"}
+        Entrar
       </Button>
     </form>
   )
 }
-

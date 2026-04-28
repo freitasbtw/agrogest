@@ -24,7 +24,7 @@ export default function LoginPage() {
       </CardHeader>
       <CardContent>
         <Suspense fallback={<Skeleton className="h-44 w-full" />}>
-          <AuthForm isSupabaseConfigured={isSupabaseConfigured} mode="login" />
+          <AuthForm isSupabaseConfigured={isSupabaseConfigured} />
         </Suspense>
       </CardContent>
       <CardFooter className="justify-center gap-2 text-sm text-muted-foreground">

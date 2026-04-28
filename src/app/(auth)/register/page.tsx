@@ -1,8 +1,6 @@
 import Link from "next/link"
-import { Suspense } from "react"
 
-import { AuthForm } from "@/components/auth/auth-form"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   Card,
   CardContent,
@@ -11,21 +9,21 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { getSupabaseRuntimeConfig } from "@/lib/supabase/config"
 
 export default function RegisterPage() {
-  const isSupabaseConfigured = getSupabaseRuntimeConfig() !== null
-
   return (
     <Card>
       <CardHeader>
         <CardTitle>Criar conta</CardTitle>
-        <CardDescription>Registre sua equipe para comecar o controle agropecuario.</CardDescription>
+        <CardDescription>O cadastro de novas contas esta restrito no momento.</CardDescription>
       </CardHeader>
       <CardContent>
-        <Suspense fallback={<Skeleton className="h-48 w-full" />}>
-          <AuthForm isSupabaseConfigured={isSupabaseConfigured} mode="register" />
-        </Suspense>
+        <Alert>
+          <AlertTitle>Cadastro via administrador</AlertTitle>
+          <AlertDescription>
+            Entre em contato com o administrador para criar uma conta para voce.
+          </AlertDescription>
+        </Alert>
       </CardContent>
       <CardFooter className="justify-center gap-2 text-sm text-muted-foreground">
         <span>Ja tem conta?</span>
