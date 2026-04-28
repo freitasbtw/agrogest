@@ -6,6 +6,11 @@ export type ApiErrorBody = {
   issues?: string[]
 }
 
+type SupabaseErrorLike = {
+  code?: string
+  message?: string
+}
+
 export function jsonError(
   error: string,
   status: number,
@@ -29,3 +34,50 @@ export function zodIssues(error: ZodError): string[] {
   })
 }
 
+export function rpcErrorMessage(
+  error: SupabaseErrorLike,
+  fallback: string
+): string {
+  if (error.code === "P0001" && error.message) {
+    return error.message
+  }
+
+  return fallback
+}
+
+export function rpcErrorStatus(error: SupabaseErrorLike): number {
+  const message = error.message?.toLowerCase() ?? ""
+
+  if (message.includes("nao pertence")) {
+    return 403
+  }
+
+  if (message.includes("nao encontrado")) {
+    return 404
+  }
+
+  if (message.includes("ja foi") || message.includes("ja existe")) {
+    return 409
+  }
+
+  if (
+    message.includes("excede") ||
+    message.includes("insuficiente") ||
+    message.includes("invalida") ||
+    message.includes("repetidos") ||
+    message.includes("selecione") ||
+    message.includes("precisam")
+  ) {
+    return 422
+  }
+
+  if (error.code === "23503" || error.code === "23505") {
+    return 409
+  }
+
+  if (error.code === "23514" || error.code === "22P02") {
+    return 422
+  }
+
+  return 500
+}

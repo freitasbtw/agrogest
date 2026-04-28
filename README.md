@@ -32,6 +32,10 @@ A aplicacao roda em `http://localhost:3000`.
 
 As migrations ficam em `supabase/migrations`.
 
+## Autenticacao
+
+O cadastro publico esta desabilitado na interface. Enquanto as contas forem criadas manualmente, mantenha o signup publico desativado tambem no painel do Supabase Auth.
+
 Para aplicar em um projeto remoto com Supabase CLI:
 
 ```bash

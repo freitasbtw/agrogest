@@ -471,7 +471,56 @@ export type Database = {
       }
     }
     Views: Record<string, never>
-    Functions: Record<string, never>
+    Functions: {
+      create_animal_lot_with_animals: {
+        Args: {
+          p_age_range: Database["public"]["Enums"]["animal_lot_age_range"]
+          p_breed_id: string
+          p_entry_date: string
+          p_entry_type: Database["public"]["Enums"]["animal_lot_entry_type"]
+          p_entry_weight_kg: number
+          p_farm_id: string | null
+          p_gta: string | null
+          p_health_status: Database["public"]["Enums"]["animal_health_status"]
+          p_invoice_number: string | null
+          p_name: string
+          p_price_per_kg: number
+          p_quantity: number
+          p_sex: Database["public"]["Enums"]["animal_lot_sex"]
+          p_species: Database["public"]["Enums"]["animal_species"]
+        }
+        Returns: Json
+      }
+      create_expense_with_allocations: {
+        Args: {
+          p_allocation_method: Database["public"]["Enums"]["expense_allocation_method"]
+          p_amount: number
+          p_description: string
+          p_expense_date: string
+          p_lot_ids: string[]
+        }
+        Returns: Json
+      }
+      record_animal_loss: {
+        Args: {
+          p_animal_id: string
+          p_loss_type: Database["public"]["Enums"]["animal_loss_type"]
+          p_occurred_on: string
+          p_reason: string
+        }
+        Returns: Json
+      }
+      record_animal_lot_loss: {
+        Args: {
+          p_loss_type: Database["public"]["Enums"]["animal_loss_type"]
+          p_lot_id: string
+          p_occurred_on: string
+          p_quantity: number
+          p_reason: string
+        }
+        Returns: Json
+      }
+    }
     Enums: {
       animal_loss_type: "perda" | "morte"
       animal_health_status:

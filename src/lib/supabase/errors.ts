@@ -34,6 +34,20 @@ export function isMissingSupabaseColumn(
   )
 }
 
+export function isMissingSupabaseFunction(
+  error: SupabaseErrorLike | null | undefined,
+  functionName: string
+): boolean {
+  if (!error) {
+    return false
+  }
+
+  return (
+    error.code === "PGRST202" &&
+    (error.message?.includes(functionName) || false)
+  )
+}
+
 export function animalLotsMigrationMessage(): string {
   return "A tabela animal_lots nao existe no Supabase remoto. Aplique a migration supabase/migrations/20260424143000_create_animal_lots.sql no projeto configurado."
 }
@@ -44,4 +58,8 @@ export function animalBreedsMigrationMessage(): string {
 
 export function lotSalesMigrationMessage(): string {
   return "A tabela lot_sales ainda nao existe no Supabase remoto. Aplique a migration de vendas de lotes no projeto configurado."
+}
+
+export function atomicOperationsMigrationMessage(): string {
+  return "As funcoes transacionais ainda nao existem no Supabase remoto. Aplique a migration supabase/migrations/20260428120000_atomic_lot_expense_loss_functions.sql no projeto configurado."
 }

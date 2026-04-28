@@ -3,12 +3,18 @@ import { NextResponse } from "next/server"
 import type { User } from "@supabase/supabase-js"
 import { z } from "zod"
 
-import { jsonError, readJson, zodIssues } from "@/lib/api"
-import { animalLossInputSchema } from "@/lib/schemas/agro"
-import type {
-  AnimalLossInsert,
-  AnimalUpdate,
-} from "@/lib/supabase/database.types"
+import {
+  jsonError,
+  readJson,
+  rpcErrorMessage,
+  rpcErrorStatus,
+  zodIssues,
+} from "@/lib/api"
+import { animalLossInputSchema, animalLossResponseSchema } from "@/lib/schemas/agro"
+import {
+  atomicOperationsMigrationMessage,
+  isMissingSupabaseFunction,
+} from "@/lib/supabase/errors"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 const idSchema = z.string().uuid()
@@ -66,94 +72,33 @@ export async function POST(
     return jsonError("Dados da baixa invalidos.", 422, zodIssues(parsed.error))
   }
 
-  const { data: animal, error: animalError } = await auth.supabase
-    .from("animals")
-    .select("*")
-    .eq("id", id.data)
-    .eq("user_id", auth.user.id)
-    .single()
+  const { data, error } = await auth.supabase.rpc("record_animal_loss", {
+    p_animal_id: id.data,
+    p_loss_type: parsed.data.loss_type,
+    p_occurred_on: parsed.data.occurred_on,
+    p_reason: parsed.data.reason,
+  })
 
-  if (animalError) {
-    return jsonError("Animal nao encontrado.", 404)
+  if (error) {
+    return jsonError(
+      isMissingSupabaseFunction(error, "record_animal_loss")
+        ? atomicOperationsMigrationMessage()
+        : rpcErrorMessage(error, "Nao foi possivel registrar a baixa do animal."),
+      isMissingSupabaseFunction(error, "record_animal_loss")
+        ? 500
+        : rpcErrorStatus(error)
+    )
   }
 
-  if (!animal.is_active) {
-    return jsonError("Este animal ja foi baixado.", 409)
-  }
+  const response = animalLossResponseSchema.safeParse(data)
 
-  const lossPayload: AnimalLossInsert = {
-    animal_id: animal.id,
-    dia: animal.dia,
-    loss_type: parsed.data.loss_type,
-    lot_id: animal.lot_id,
-    occurred_on: parsed.data.occurred_on,
-    reason: parsed.data.reason,
-    tag: animal.tag,
-    user_id: auth.user.id,
-  }
-
-  const { data: loss, error: lossError } = await auth.supabase
-    .from("animal_losses")
-    .insert(lossPayload)
-    .select("*")
-    .single()
-
-  if (lossError) {
-    return jsonError("Nao foi possivel registrar a baixa do animal.", 500)
-  }
-
-  const animalUpdate: AnimalUpdate = {
-    exit_date: parsed.data.occurred_on,
-    exit_reason: parsed.data.reason,
-    exit_type: parsed.data.loss_type,
-    is_active: false,
-  }
-
-  const { data: updatedAnimal, error: updateAnimalError } = await auth.supabase
-    .from("animals")
-    .update(animalUpdate)
-    .eq("id", animal.id)
-    .eq("user_id", auth.user.id)
-    .select("*")
-    .single()
-
-  if (updateAnimalError) {
-    return jsonError("A baixa foi registrada, mas o animal nao foi atualizado.", 500)
-  }
-
-  let updatedLot = null
-
-  if (animal.lot_id) {
-    const { data: lot } = await auth.supabase
-      .from("animal_lots")
-      .select("*")
-      .eq("id", animal.lot_id)
-      .eq("user_id", auth.user.id)
-      .single()
-
-    if (lot && lot.quantity > 0) {
-      const { data: nextLot, error: updateLotError } = await auth.supabase
-        .from("animal_lots")
-        .update({ quantity: lot.quantity - 1 })
-        .eq("id", lot.id)
-        .eq("user_id", auth.user.id)
-        .select("*")
-        .single()
-
-      if (updateLotError) {
-        return jsonError("A baixa foi registrada, mas o saldo do lote nao foi atualizado.", 500)
-      }
-
-      updatedLot = nextLot
-    }
+  if (!response.success) {
+    return jsonError("A API retornou uma baixa em formato inesperado.", 500)
   }
 
   revalidatePath("/dashboard")
   revalidatePath("/animals")
   revalidatePath("/losses")
 
-  return NextResponse.json(
-    { animal: updatedAnimal, loss, lot: updatedLot },
-    { status: 201 }
-  )
+  return NextResponse.json(response.data, { status: 201 })
 }

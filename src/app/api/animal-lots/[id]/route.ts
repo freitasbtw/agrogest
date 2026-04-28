@@ -180,10 +180,7 @@ export async function PATCH(
     return jsonError("Raca nao pertence a conta atual ou nao combina com a especie.", 403)
   }
 
-  const updatePayload: AnimalLotUpdate = {
-    ...parsed.data,
-    initial_quantity: parsed.data.quantity ?? undefined,
-  }
+  const updatePayload: AnimalLotUpdate = parsed.data
 
   const { data, error } = await auth.supabase
     .from("animal_lots")
@@ -224,6 +221,23 @@ export async function DELETE(
 
   if ("response" in auth) {
     return auth.response
+  }
+
+  const { count: linkedAnimalsCount, error: linkedAnimalsError } = await auth.supabase
+    .from("animals")
+    .select("id", { count: "exact", head: true })
+    .eq("lot_id", id.data)
+    .eq("user_id", auth.user.id)
+
+  if (linkedAnimalsError) {
+    return jsonError("Nao foi possivel validar os animais vinculados ao lote.", 500)
+  }
+
+  if ((linkedAnimalsCount ?? 0) > 0) {
+    return jsonError(
+      "Nao e possivel remover um lote com animais vinculados.",
+      409
+    )
   }
 
   const { error } = await auth.supabase
