@@ -2,9 +2,12 @@
 
 import { useMemo, useState } from "react"
 import {
+  ChevronDownIcon,
+  ChevronUpIcon,
   LoaderCircleIcon,
   PencilIcon,
   PlusIcon,
+  SearchIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react"
@@ -46,6 +49,9 @@ import {
   farmResponseSchema,
 } from "@/lib/schemas/agro"
 import type { CultureType, Farm } from "@/lib/supabase/database.types"
+
+type SortField = "name" | "area_hectares" | "culture_type"
+type SortDir = "asc" | "desc"
 
 type FarmsManagerProps = {
   initialFarms: Farm[]
@@ -91,11 +97,56 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
+  const [search, setSearch] = useState("")
+  const [sortField, setSortField] = useState<SortField>("name")
+  const [sortDir, setSortDir] = useState<SortDir>("asc")
 
   const totalArea = useMemo(
     () => farms.reduce((total, farm) => total + farm.area_hectares, 0),
     [farms]
   )
+
+  const filteredFarms = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const filtered = term
+      ? farms.filter(
+          (farm) =>
+            farm.name.toLowerCase().includes(term) ||
+            farm.location.toLowerCase().includes(term) ||
+            cultureTypeLabels[farm.culture_type].toLowerCase().includes(term)
+        )
+      : farms
+
+    return [...filtered].sort((a, b) => {
+      const mul = sortDir === "asc" ? 1 : -1
+      if (sortField === "area_hectares") {
+        return (a.area_hectares - b.area_hectares) * mul
+      }
+      const aVal = sortField === "culture_type"
+        ? cultureTypeLabels[a.culture_type]
+        : a.name
+      const bVal = sortField === "culture_type"
+        ? cultureTypeLabels[b.culture_type]
+        : b.name
+      return aVal.localeCompare(bVal, "pt-BR") * mul
+    })
+  }, [farms, search, sortField, sortDir])
+
+  function toggleSort(field: SortField) {
+    if (sortField === field) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
+    } else {
+      setSortField(field)
+      setSortDir("asc")
+    }
+  }
+
+  function sortIcon(field: SortField) {
+    if (sortField !== field) return null
+    return sortDir === "asc"
+      ? <ChevronUpIcon aria-hidden="true" className="ml-1 inline size-3" />
+      : <ChevronDownIcon aria-hidden="true" className="ml-1 inline size-3" />
+  }
 
   function resetForm() {
     setDraft(emptyDraft)
@@ -304,20 +355,45 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
             {farms.length} propriedades, {formatArea(totalArea)} hectares totais.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-4">
+          <div className="relative max-w-xs">
+            <SearchIcon aria-hidden="true" className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+            <Input
+              className="pl-8"
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por nome, local ou cultura..."
+              type="search"
+              value={search}
+            />
+          </div>
           <Table className="min-w-[720px]">
             <TableHeader>
               <TableRow>
-                <TableHead>Nome</TableHead>
+                <TableHead
+                  className="cursor-pointer select-none hover:text-foreground"
+                  onClick={() => toggleSort("name")}
+                >
+                  Nome {sortIcon("name")}
+                </TableHead>
                 <TableHead>Localizacao</TableHead>
-                <TableHead>Cultura</TableHead>
-                <TableHead className="text-right">Area</TableHead>
+                <TableHead
+                  className="cursor-pointer select-none hover:text-foreground"
+                  onClick={() => toggleSort("culture_type")}
+                >
+                  Cultura {sortIcon("culture_type")}
+                </TableHead>
+                <TableHead
+                  className="cursor-pointer select-none text-right hover:text-foreground"
+                  onClick={() => toggleSort("area_hectares")}
+                >
+                  Area {sortIcon("area_hectares")}
+                </TableHead>
                 <TableHead className="text-right">Acoes</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {farms.length ? (
-                farms.map((farm) => (
+              {filteredFarms.length ? (
+                filteredFarms.map((farm) => (
                   <TableRow key={farm.id}>
                     <TableCell className="font-medium">{farm.name}</TableCell>
                     <TableCell>{farm.location}</TableCell>
@@ -353,7 +429,9 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
               ) : (
                 <TableRow>
                   <TableCell className="h-28 text-center text-muted-foreground" colSpan={5}>
-                    Nenhuma fazenda cadastrada.
+                    {search
+                      ? `Nenhuma fazenda encontrada para "${search}".`
+                      : "Nenhuma fazenda cadastrada. Use o formulario ao lado para comecar."}
                   </TableCell>
                 </TableRow>
               )}

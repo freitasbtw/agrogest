@@ -7,6 +7,7 @@ import {
   LoaderCircleIcon,
   PercentIcon,
   PlusIcon,
+  SearchIcon,
   TrendingUpIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -209,6 +210,7 @@ export function SalesManager({
   const [error, setError] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
   const [sales, setSales] = useState(initialSales)
+  const [saleSearch, setSaleSearch] = useState("")
 
   const allocatedAmountByLotId = useMemo(() => {
     const grouped = new Map<string, number>()
@@ -613,7 +615,17 @@ export function SalesManager({
               Receita, Funrural, desconto e resultado por lote.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
+            <div className="relative max-w-xs">
+              <SearchIcon aria-hidden="true" className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+              <Input
+                className="pl-8"
+                onChange={(e) => setSaleSearch(e.target.value)}
+                placeholder="Buscar por lote ou comprador..."
+                type="search"
+                value={saleSearch}
+              />
+            </div>
             <Table className="min-w-[980px]">
               <TableHeader>
                 <TableRow>
@@ -627,8 +639,14 @@ export function SalesManager({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {saleRows.length ? (
-                  saleRows.map(({ lot, sale, values }) => (
+                {saleRows.filter(({ lot, sale }) => {
+                  const term = saleSearch.trim().toLowerCase()
+                  return !term || (lot?.name ?? "").toLowerCase().includes(term) || sale.buyer_name.toLowerCase().includes(term)
+                }).length ? (
+                  saleRows.filter(({ lot, sale }) => {
+                    const term = saleSearch.trim().toLowerCase()
+                    return !term || (lot?.name ?? "").toLowerCase().includes(term) || sale.buyer_name.toLowerCase().includes(term)
+                  }).map(({ lot, sale, values }) => (
                     <TableRow key={sale.id}>
                       <TableCell>
                         <div className="flex flex-col gap-1">
@@ -674,7 +692,9 @@ export function SalesManager({
                       className="h-28 text-center text-muted-foreground"
                       colSpan={7}
                     >
-                      Nenhuma venda registrada.
+                      {saleSearch
+                        ? `Nenhuma venda encontrada para "${saleSearch}".`
+                        : "Nenhuma venda registrada."}
                     </TableCell>
                   </TableRow>
                 )}

@@ -7,6 +7,7 @@ import {
   LoaderCircleIcon,
   PencilIcon,
   PlusIcon,
+  SearchIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react"
@@ -502,13 +503,15 @@ export function AnimalsManager({
   const [editingLotRowId, setEditingLotRowId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [animalPage, setAnimalPage] = useState(1)
+  const [lotPage, setLotPage] = useState(1)
+  const [animalSearch, setAnimalSearch] = useState("")
+  const [lotSearch, setLotSearch] = useState("")
   const [inlineAnimalDraft, setInlineAnimalDraft] = useState<AnimalDraft | null>(null)
   const [inlineLotDraft, setInlineLotDraft] = useState<AnimalLotDraft | null>(null)
   const [isAnimalPending, setIsAnimalPending] = useState(false)
   const [isInlineAnimalPending, setIsInlineAnimalPending] = useState(false)
   const [isInlineLotPending, setIsInlineLotPending] = useState(false)
   const [isLotPending, setIsLotPending] = useState(false)
-  const [lotPage, setLotPage] = useState(1)
 
   const farmNameById = useMemo(() => {
     return new Map(farms.map((farm) => [farm.id, farm.name]))
@@ -584,12 +587,35 @@ export function AnimalsManager({
     lotDraft.entry_weight_kg,
     lotDraft.price_per_kg,
   ])
-  const animalPageCount = getPageCount(animals.length)
-  const lotPageCount = getPageCount(lots.length)
+  const filteredAnimals = useMemo(() => {
+    const term = animalSearch.trim().toLowerCase()
+    if (!term) return animals
+    return animals.filter(
+      (a) =>
+        a.tag.toLowerCase().includes(term) ||
+        (a.dia ?? "").toLowerCase().includes(term) ||
+        (a.farm_id ? (farmNameById.get(a.farm_id) ?? "").toLowerCase().includes(term) : false) ||
+        animalSpeciesLabels[a.species].toLowerCase().includes(term)
+    )
+  }, [animals, animalSearch, farmNameById])
+
+  const filteredLots = useMemo(() => {
+    const term = lotSearch.trim().toLowerCase()
+    if (!term) return lots
+    return lots.filter(
+      (l) =>
+        l.name.toLowerCase().includes(term) ||
+        (l.farm_id ? (farmNameById.get(l.farm_id) ?? "").toLowerCase().includes(term) : false) ||
+        animalSpeciesLabels[l.species].toLowerCase().includes(term)
+    )
+  }, [lots, lotSearch, farmNameById])
+
+  const animalPageCount = getPageCount(filteredAnimals.length)
+  const lotPageCount = getPageCount(filteredLots.length)
   const safeAnimalPage = Math.min(animalPage, animalPageCount)
   const safeLotPage = Math.min(lotPage, lotPageCount)
-  const visibleAnimals = pagedItems(animals, safeAnimalPage)
-  const visibleLots = pagedItems(lots, safeLotPage)
+  const visibleAnimals = pagedItems(filteredAnimals, safeAnimalPage)
+  const visibleLots = pagedItems(filteredLots, safeLotPage)
 
   function resetAnimalForm() {
     setAnimalDraft(emptyAnimalDraft)
@@ -1217,6 +1243,19 @@ export function AnimalsManager({
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
+                <div className="relative max-w-xs">
+                  <SearchIcon aria-hidden="true" className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                  <Input
+                    className="pl-8"
+                    onChange={(e) => {
+                      setAnimalSearch(e.target.value)
+                      setAnimalPage(1)
+                    }}
+                    placeholder="Buscar por tag, DIA, especie..."
+                    type="search"
+                    value={animalSearch}
+                  />
+                </div>
                 <Table className="min-w-[1180px]">
                   <TableHeader>
                     <TableRow>
@@ -1565,7 +1604,9 @@ export function AnimalsManager({
                           className="h-28 text-center text-muted-foreground"
                           colSpan={7}
                         >
-                          Nenhum animal individual cadastrado.
+                          {animalSearch
+                            ? `Nenhum animal encontrado para "${animalSearch}".`
+                            : "Nenhum animal individual cadastrado."}
                         </TableCell>
                       </TableRow>
                     )}
@@ -1574,7 +1615,7 @@ export function AnimalsManager({
                 <PaginationControls
                   currentPage={safeAnimalPage}
                   onPageChange={setAnimalPage}
-                  totalItems={animals.length}
+                  totalItems={filteredAnimals.length}
                 />
               </CardContent>
             </Card>
@@ -1835,6 +1876,19 @@ export function AnimalsManager({
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
+                  <div className="relative max-w-xs">
+                    <SearchIcon aria-hidden="true" className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                    <Input
+                      className="pl-8"
+                      onChange={(e) => {
+                        setLotSearch(e.target.value)
+                        setLotPage(1)
+                      }}
+                      placeholder="Buscar por nome, fazenda, especie..."
+                      type="search"
+                      value={lotSearch}
+                    />
+                  </div>
                   <Table className="min-w-[1220px]">
                     <TableHeader>
                       <TableRow>
@@ -2203,7 +2257,9 @@ export function AnimalsManager({
                             className="h-28 text-center text-muted-foreground"
                             colSpan={8}
                           >
-                            Nenhum lote cadastrado.
+                            {lotSearch
+                              ? `Nenhum lote encontrado para "${lotSearch}".`
+                              : "Nenhum lote cadastrado."}
                           </TableCell>
                         </TableRow>
                       )}
@@ -2212,7 +2268,7 @@ export function AnimalsManager({
                   <PaginationControls
                     currentPage={safeLotPage}
                     onPageChange={setLotPage}
-                    totalItems={lots.length}
+                    totalItems={filteredLots.length}
                   />
                 </CardContent>
               </Card>

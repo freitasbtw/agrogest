@@ -29,9 +29,11 @@ export type AgroDataResult<T> =
 
 export type DashboardMetrics = {
   animalCount: number
+  expenseTotal: number
   farmCount: number
   lotCount: number
   recentEntryCount: number
+  salesCount: number
   totalAreaHectares: number
   treatmentCount: number
 }
@@ -110,9 +112,11 @@ const emptyDashboardData: DashboardData = {
   lots: [],
   metrics: {
     animalCount: 0,
+    expenseTotal: 0,
     farmCount: 0,
     lotCount: 0,
     recentEntryCount: 0,
+    salesCount: 0,
     totalAreaHectares: 0,
     treatmentCount: 0,
   },
@@ -123,7 +127,9 @@ function buildDashboardData(
   farms: Farm[],
   animals: Animal[],
   breeds: AnimalBreed[],
-  lots: AnimalLot[]
+  lots: AnimalLot[],
+  expenses: Array<{ amount: number }>,
+  salesCount: number
 ): DashboardData {
   const healthTotals = new Map<string, number>()
   const speciesTotals = new Map<string, number>()
@@ -166,6 +172,20 @@ function buildDashboardData(
   const recentLotAnimalCount = lots
     .filter((lot) => new Date(`${lot.entry_date}T00:00:00`) >= thirtyDaysAgo)
     .reduce((total, lot) => total + lot.quantity, 0)
+  const expenseTotal = expenses.reduce((total, expense) => total + expense.amount, 0)
+  const treatmentCount =
+    standaloneAnimals.filter(
+      (animal) =>
+        animal.health_status === "tratamento" ||
+        animal.health_status === "quarentena"
+    ).length +
+    lots
+      .filter(
+        (lot) =>
+          lot.health_status === "tratamento" ||
+          lot.health_status === "quarentena"
+      )
+      .reduce((total, lot) => total + lot.quantity, 0)
 
   return {
     animals,
@@ -178,23 +198,13 @@ function buildDashboardData(
     lots,
     metrics: {
       animalCount,
+      expenseTotal,
       farmCount: farms.length,
       lotCount: lots.length,
       recentEntryCount: recentAnimalCount + recentLotAnimalCount,
+      salesCount,
       totalAreaHectares,
-      treatmentCount:
-        standaloneAnimals.filter(
-          (animal) =>
-            animal.health_status === "tratamento" ||
-            animal.health_status === "quarentena"
-        ).length +
-        lots
-          .filter(
-            (lot) =>
-              lot.health_status === "tratamento" ||
-              lot.health_status === "quarentena"
-          )
-          .reduce((total, lot) => total + lot.quantity, 0),
+      treatmentCount,
     },
     speciesChart: Array.from(speciesTotals, ([species, total]) => ({
       species,
@@ -570,9 +580,17 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     .eq("user_id", context.userId)
     .order("species", { ascending: true })
     .order("name", { ascending: true })
+  const expensesPromise = context.supabase
+    .from("expenses")
+    .select("id, amount")
+    .eq("user_id", context.userId)
+  const salesCountPromise = context.supabase
+    .from("lot_sales")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", context.userId)
 
-  const [farmsResult, animalsResult, breedsResult, lotsResult] =
-    await Promise.all([farmsPromise, animalsPromise, breedsPromise, lotsPromise])
+  const [farmsResult, animalsResult, breedsResult, lotsResult, expensesResult, salesCountResult] =
+    await Promise.all([farmsPromise, animalsPromise, breedsPromise, lotsPromise, expensesPromise, salesCountPromise])
 
   const errors: string[] = []
 
@@ -596,7 +614,9 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     farmsResult.data ?? [],
     animalsResult.data ?? [],
     breedsResult.data ?? [],
-    lotsResult.data ?? []
+    lotsResult.data ?? [],
+    (expensesResult.data ?? []) as Array<{ amount: number }>,
+    salesCountResult.count ?? 0
   )
 
   if (errors.length > 0) {

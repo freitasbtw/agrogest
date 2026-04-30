@@ -6,6 +6,7 @@ import {
   CalculatorIcon,
   LoaderCircleIcon,
   PlusIcon,
+  SearchIcon,
   TrendingUpIcon,
   WeightIcon,
 } from "lucide-react"
@@ -164,6 +165,7 @@ export function ExpensesManager({
   const [error, setError] = useState<string | null>(null)
   const [expenses, setExpenses] = useState(initialExpenses)
   const [isPending, setIsPending] = useState(false)
+  const [expenseSearch, setExpenseSearch] = useState("")
 
   const breedNameById = useMemo(() => {
     return new Map(breeds.map((breed) => [breed.id, breed.name]))
@@ -581,7 +583,17 @@ export function ExpensesManager({
             {expenses.length} despesas com rateio proporcional.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-4">
+          <div className="relative max-w-xs">
+            <SearchIcon aria-hidden="true" className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+            <Input
+              className="pl-8"
+              onChange={(e) => setExpenseSearch(e.target.value)}
+              placeholder="Buscar por descricao..."
+              type="search"
+              value={expenseSearch}
+            />
+          </div>
           <Table className="min-w-[760px]">
             <TableHeader>
               <TableRow>
@@ -592,8 +604,14 @@ export function ExpensesManager({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {expenses.length ? (
-                expenses.map((expense) => {
+              {expenses.filter((e) => {
+                const term = expenseSearch.trim().toLowerCase()
+                return !term || e.description.toLowerCase().includes(term)
+              }).length ? (
+                expenses.filter((e) => {
+                  const term = expenseSearch.trim().toLowerCase()
+                  return !term || e.description.toLowerCase().includes(term)
+                }).map((expense) => {
                   const expenseAllocations =
                     allocationsByExpenseId.get(expense.id) ?? []
 
@@ -637,7 +655,9 @@ export function ExpensesManager({
                     className="h-28 text-center text-muted-foreground"
                     colSpan={4}
                   >
-                    Nenhuma despesa lancada.
+                    {expenseSearch
+                      ? `Nenhuma despesa encontrada para "${expenseSearch}".`
+                      : "Nenhuma despesa lancada."}
                   </TableCell>
                 </TableRow>
               )}

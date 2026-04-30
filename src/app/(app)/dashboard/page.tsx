@@ -1,9 +1,11 @@
 import Link from "next/link"
 import {
   ActivityIcon,
+  AlertTriangleIcon,
   BeefIcon,
-  LeafIcon,
+  HandshakeIcon,
   MapPinnedIcon,
+  ReceiptTextIcon,
 } from "lucide-react"
 
 import {
@@ -49,6 +51,13 @@ function formatInteger(value: number): string {
   return new Intl.NumberFormat("pt-BR").format(value)
 }
 
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat("pt-BR", {
+    currency: "BRL",
+    style: "currency",
+  }).format(value)
+}
+
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
@@ -76,7 +85,7 @@ export default async function DashboardPage() {
 
       {result.error && <SetupNotice message={result.error} />}
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Fazendas</CardTitle>
@@ -87,26 +96,15 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-semibold">{metrics.farmCount}</div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {formatNumber(metrics.totalAreaHectares)} ha total
+            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Area total</CardTitle>
-            <CardDescription>Hectares em gestao</CardDescription>
-            <CardAction>
-              <LeafIcon aria-hidden="true" className="size-5 text-muted-foreground" />
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-semibold">
-              {formatNumber(metrics.totalAreaHectares)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Animais</CardTitle>
-            <CardDescription>Total do rebanho</CardDescription>
+            <CardTitle>Rebanho</CardTitle>
+            <CardDescription>Animais + saldo em lotes</CardDescription>
             <CardAction>
               <BeefIcon aria-hidden="true" className="size-5 text-muted-foreground" />
             </CardAction>
@@ -115,20 +113,43 @@ export default async function DashboardPage() {
             <div className="text-3xl font-semibold">
               {formatInteger(metrics.animalCount)}
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {formatInteger(metrics.lotCount)} lotes ativos
+            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Lotes</CardTitle>
-            <CardDescription>Lotes cadastrados</CardDescription>
+            <CardTitle>Despesas</CardTitle>
+            <CardDescription>Total lancado</CardDescription>
             <CardAction>
-              <ActivityIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+              <ReceiptTextIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-semibold">
+              {formatCurrency(metrics.expenseTotal)}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Vendas</CardTitle>
+            <CardDescription>Lotes negociados</CardDescription>
+            <CardAction>
+              <HandshakeIcon aria-hidden="true" className="size-5 text-muted-foreground" />
             </CardAction>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-semibold">
-              {formatInteger(metrics.lotCount)}
+              {formatInteger(metrics.salesCount)}
             </div>
+            {metrics.treatmentCount > 0 && (
+              <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
+                <AlertTriangleIcon aria-hidden="true" className="size-3" />
+                {formatInteger(metrics.treatmentCount)} em tratamento
+              </p>
+            )}
           </CardContent>
         </Card>
       </section>

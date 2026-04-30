@@ -5,6 +5,7 @@ import {
   BeefIcon,
   LayersIcon,
   LoaderCircleIcon,
+  SearchIcon,
   SkullIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -190,6 +191,8 @@ export function LossesManager({
   const [lotError, setLotError] = useState<string | null>(null)
   const [lotLosses, setLotLosses] = useState(initialLotLosses)
   const [lots, setLots] = useState(initialLots)
+  const [animalLossSearch, setAnimalLossSearch] = useState("")
+  const [lotLossSearch, setLotLossSearch] = useState("")
 
   const lotNameById = useMemo(() => {
     return new Map(lots.map((lot) => [lot.id, lot.name]))
@@ -598,7 +601,17 @@ export function LossesManager({
                 {animalLosses.length} registros por animal.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-col gap-4">
+              <div className="relative max-w-xs">
+                <SearchIcon aria-hidden="true" className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                <Input
+                  className="pl-8"
+                  onChange={(e) => setAnimalLossSearch(e.target.value)}
+                  placeholder="Buscar por DIA, motivo..."
+                  type="search"
+                  value={animalLossSearch}
+                />
+              </div>
               <Table className="min-w-[680px]">
                 <TableHeader>
                   <TableRow>
@@ -609,8 +622,14 @@ export function LossesManager({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {animalLosses.length ? (
-                    animalLosses.map((loss) => (
+                  {animalLosses.filter((l) => {
+                    const term = animalLossSearch.trim().toLowerCase()
+                    return !term || displayDia(l.dia).toLowerCase().includes(term) || l.reason.toLowerCase().includes(term) || l.tag.toLowerCase().includes(term)
+                  }).length ? (
+                    animalLosses.filter((l) => {
+                      const term = animalLossSearch.trim().toLowerCase()
+                      return !term || displayDia(l.dia).toLowerCase().includes(term) || l.reason.toLowerCase().includes(term) || l.tag.toLowerCase().includes(term)
+                    }).map((loss) => (
                       <TableRow key={loss.id}>
                         <TableCell>
                           <div className="flex flex-col gap-1">
@@ -644,7 +663,9 @@ export function LossesManager({
                         className="h-24 text-center text-muted-foreground"
                         colSpan={4}
                       >
-                        Nenhuma baixa individual registrada.
+                        {animalLossSearch
+                          ? `Nenhuma baixa encontrada para "${animalLossSearch}".`
+                          : "Nenhuma baixa individual registrada."}
                       </TableCell>
                     </TableRow>
                   )}
@@ -660,7 +681,17 @@ export function LossesManager({
                 {lotLosses.length} registros por lote.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-col gap-4">
+              <div className="relative max-w-xs">
+                <SearchIcon aria-hidden="true" className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                <Input
+                  className="pl-8"
+                  onChange={(e) => setLotLossSearch(e.target.value)}
+                  placeholder="Buscar por lote, motivo..."
+                  type="search"
+                  value={lotLossSearch}
+                />
+              </div>
               <Table className="min-w-[680px]">
                 <TableHeader>
                   <TableRow>
@@ -671,8 +702,14 @@ export function LossesManager({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {lotLosses.length ? (
-                    lotLosses.map((loss) => (
+                  {lotLosses.filter((l) => {
+                    const term = lotLossSearch.trim().toLowerCase()
+                    return !term || (lotNameById.get(l.lot_id) ?? "").toLowerCase().includes(term) || l.reason.toLowerCase().includes(term)
+                  }).length ? (
+                    lotLosses.filter((l) => {
+                      const term = lotLossSearch.trim().toLowerCase()
+                      return !term || (lotNameById.get(l.lot_id) ?? "").toLowerCase().includes(term) || l.reason.toLowerCase().includes(term)
+                    }).map((loss) => (
                       <TableRow key={loss.id}>
                         <TableCell>
                           <div className="flex flex-col gap-1">
@@ -701,7 +738,9 @@ export function LossesManager({
                         className="h-24 text-center text-muted-foreground"
                         colSpan={4}
                       >
-                        Nenhuma baixa por lote registrada.
+                        {lotLossSearch
+                          ? `Nenhuma baixa encontrada para "${lotLossSearch}".`
+                          : "Nenhuma baixa por lote registrada."}
                       </TableCell>
                     </TableRow>
                   )}

@@ -1,4 +1,7 @@
+"use client"
+
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import {
   BeefIcon,
   ChartNoAxesCombinedIcon,
@@ -14,6 +17,7 @@ import { signOut } from "@/app/(app)/actions"
 import { BrandMark } from "@/components/brand-mark"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
+import { cn } from "@/lib/utils"
 
 type AppShellProps = {
   children: React.ReactNode
@@ -59,6 +63,12 @@ const navigation = [
 ]
 
 export function AppShell({ children, userEmail }: AppShellProps) {
+  const pathname = usePathname()
+
+  function isActive(href: string) {
+    return pathname === href || pathname.startsWith(href + "/")
+  }
+
   return (
     <div className="flex min-h-screen w-full max-w-full overflow-x-hidden bg-background">
       <aside className="hidden w-64 shrink-0 border-r bg-sidebar text-sidebar-foreground lg:flex lg:flex-col">
@@ -75,7 +85,13 @@ export function AppShell({ children, userEmail }: AppShellProps) {
             <Link
               key={item.href}
               href={item.href}
-              className="flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              aria-current={isActive(item.href) ? "page" : undefined}
+              className={cn(
+                "flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors",
+                isActive(item.href)
+                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                  : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              )}
             >
               <item.icon aria-hidden="true" className="size-4" />
               {item.label}
@@ -109,7 +125,13 @@ export function AppShell({ children, userEmail }: AppShellProps) {
             <Link
               key={item.href}
               href={item.href}
-              className="flex h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium text-muted-foreground"
+              aria-current={isActive(item.href) ? "page" : undefined}
+              className={cn(
+                "flex h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors",
+                isActive(item.href)
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "text-muted-foreground"
+              )}
             >
               <item.icon aria-hidden="true" className="size-4" />
               {item.label}
