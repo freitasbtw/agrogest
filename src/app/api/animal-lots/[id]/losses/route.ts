@@ -14,6 +14,7 @@ import {
   animalLotLossInputSchema,
   animalLotLossResponseSchema,
 } from "@/lib/schemas/agro"
+import { writeLog } from "@/lib/supabase/logger"
 import {
   atomicOperationsMigrationMessage,
   isMissingSupabaseFunction,
@@ -103,6 +104,8 @@ export async function POST(
   revalidatePath("/dashboard")
   revalidatePath("/animals")
   revalidatePath("/losses")
+
+  writeLog({ action: "create", resourceType: "lot_loss", resourceId: id.data, userId: auth.user.id })
 
   return NextResponse.json(response.data, { status: 201 })
 }

@@ -505,6 +505,39 @@ export type Database = {
         }
         Relationships: []
       }
+      activity_logs: {
+        Row: {
+          action: string
+          created_at: string
+          details: Json | null
+          id: string
+          resource_id: string | null
+          resource_name: string | null
+          resource_type: string
+          user_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          resource_id?: string | null
+          resource_name?: string | null
+          resource_type: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          resource_id?: string | null
+          resource_name?: string | null
+          resource_type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {
@@ -662,3 +695,4 @@ export type AnimalLotAgeRange =
   Database["public"]["Enums"]["animal_lot_age_range"]
 export type ExpenseAllocationMethod =
   Database["public"]["Enums"]["expense_allocation_method"]
+export type ActivityLog = Database["public"]["Tables"]["activity_logs"]["Row"]

@@ -7,6 +7,7 @@ import { jsonError, readJson, zodIssues } from "@/lib/api"
 import { farmUpdateSchema } from "@/lib/schemas/agro"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import type { FarmUpdate } from "@/lib/supabase/database.types"
+import { writeLog } from "@/lib/supabase/logger"
 
 const idSchema = z.string().uuid()
 
@@ -116,6 +117,8 @@ export async function PATCH(
   revalidatePath("/farms")
   revalidatePath("/animals")
 
+  writeLog({ action: "update", resourceType: "farm", resourceId: data.id, resourceName: data.name, userId: auth.user.id })
+
   return NextResponse.json({ farm: data })
 }
 
@@ -149,6 +152,8 @@ export async function DELETE(
   revalidatePath("/dashboard")
   revalidatePath("/farms")
   revalidatePath("/animals")
+
+  writeLog({ action: "delete", resourceType: "farm", resourceId: id.data, userId: auth.user.id })
 
   return NextResponse.json({ ok: true })
 }

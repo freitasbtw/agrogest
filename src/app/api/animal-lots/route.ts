@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import type { User } from "@supabase/supabase-js"
 
 import { jsonError, readJson, rpcErrorMessage, rpcErrorStatus, zodIssues } from "@/lib/api"
+import { writeLog } from "@/lib/supabase/logger"
 import {
   animalLotCreateResponseSchema,
   animalLotCreateSchema,
@@ -120,6 +121,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   revalidatePath("/dashboard")
   revalidatePath("/animals")
   revalidatePath("/losses")
+
+  writeLog({ action: "create", resourceType: "animal_lot", resourceId: response.data.lot.id, resourceName: response.data.lot.name, userId: context.user.id })
 
   return NextResponse.json(response.data, { status: 201 })
 }

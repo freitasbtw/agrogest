@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js"
 
 import { jsonError, readJson, rpcErrorMessage, rpcErrorStatus, zodIssues } from "@/lib/api"
 import { expenseInputSchema, expenseResponseSchema } from "@/lib/schemas/agro"
+import { writeLog } from "@/lib/supabase/logger"
 import {
   atomicOperationsMigrationMessage,
   isMissingSupabaseFunction,
@@ -113,6 +114,8 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
+
+  writeLog({ action: "create", resourceType: "expense", resourceName: parsed.data.description, userId: context.user.id })
 
   return NextResponse.json(response.data, { status: 201 })
 }

@@ -5,16 +5,18 @@ import { usePathname } from "next/navigation"
 import {
   BeefIcon,
   ChartNoAxesCombinedIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   HandshakeIcon,
   MapPinnedIcon,
   ReceiptTextIcon,
   SkullIcon,
   SlidersHorizontalIcon,
 } from "lucide-react"
+import { useState } from "react"
 
 import { LogoutButton } from "@/components/auth/logout-button"
 import { BrandMark } from "@/components/brand-mark"
-import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 
 type AppShellProps = {
@@ -62,72 +64,120 @@ const navigation = [
 
 export function AppShell({ children, userEmail }: AppShellProps) {
   const pathname = usePathname()
+  const [collapsed, setCollapsed] = useState(false)
 
   function isActive(href: string) {
     return pathname === href || pathname.startsWith(href + "/")
   }
 
   return (
-    <div className="flex min-h-screen w-full max-w-full overflow-x-hidden bg-background">
-      <aside className="hidden w-64 shrink-0 border-r bg-sidebar text-sidebar-foreground lg:flex lg:flex-col">
-        <div className="flex h-16 items-center gap-2 px-5">
-          <BrandMark />
-          <div className="flex flex-col">
-            <span className="font-heading text-base font-semibold">AgroGest</span>
-            <span className="text-xs text-muted-foreground">Gestao SaaS</span>
-          </div>
+    <div className="flex h-screen w-full overflow-hidden bg-background">
+      {/* Sidebar desktop */}
+      <aside
+        className={cn(
+          "hidden shrink-0 overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-in-out lg:flex lg:flex-col",
+          collapsed ? "w-[52px]" : "w-60"
+        )}
+      >
+        {/* Logo + toggle */}
+        <div
+          className={cn(
+            "flex h-16 items-center",
+            collapsed ? "justify-center" : "justify-between px-4"
+          )}
+        >
+          {!collapsed && (
+            <Link href="/dashboard">
+              <BrandMark className="h-8 w-auto" />
+            </Link>
+          )}
+          <button
+            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            onClick={() => setCollapsed((v) => !v)}
+            className="flex size-8 items-center justify-center rounded-md text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          >
+            {collapsed ? (
+              <ChevronRightIcon className="size-4" />
+            ) : (
+              <ChevronLeftIcon className="size-4" />
+            )}
+          </button>
         </div>
-        <Separator />
-        <nav className="flex flex-1 flex-col gap-1 p-3">
+
+        <div className="mx-3 border-t border-sidebar-border" />
+
+        <nav className="flex flex-1 flex-col gap-0.5 p-2">
           {navigation.map((item) => (
             <Link
               key={item.href}
               href={item.href}
+              title={collapsed ? item.label : undefined}
               aria-current={isActive(item.href) ? "page" : undefined}
               className={cn(
-                "flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors",
+                "flex h-9 items-center gap-2.5 rounded-lg text-sm font-medium transition-colors",
+                collapsed ? "w-9 justify-center" : "px-3",
                 isActive(item.href)
                   ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                  : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               )}
             >
-              <item.icon aria-hidden="true" className="size-4" />
-              {item.label}
+              <item.icon aria-hidden="true" className="size-4 shrink-0" />
+              {!collapsed && item.label}
             </Link>
           ))}
         </nav>
-        <div className="flex flex-col gap-3 border-t p-3">
-          <div className="truncate text-xs text-muted-foreground">{userEmail}</div>
-          <LogoutButton className="w-full justify-start" />
+
+        {/* Footer */}
+        <div
+          className={cn(
+            "flex flex-col gap-2 border-t border-sidebar-border p-2",
+            collapsed && "items-center"
+          )}
+        >
+          {!collapsed && (
+            <p className="truncate px-1 text-xs text-sidebar-foreground/40">{userEmail}</p>
+          )}
+          <LogoutButton
+            iconOnly={collapsed}
+            className={cn(
+              "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              collapsed ? "size-9" : "w-full justify-start"
+            )}
+            variant="ghost"
+          />
         </div>
       </aside>
-      <div className="flex min-w-0 max-w-full flex-1 flex-col overflow-x-hidden">
-        <header className="flex h-16 items-center justify-between border-b bg-background px-4 lg:hidden">
-          <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
-            <BrandMark className="size-7" />
-            AgroGest
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Header mobile */}
+        <header className="flex h-14 items-center justify-between border-b bg-background px-4 lg:hidden">
+          <Link href="/dashboard">
+            <BrandMark className="h-7 w-auto" />
           </Link>
-          <LogoutButton iconOnly />
+          <LogoutButton iconOnly variant="outline" />
         </header>
-        <nav className="flex max-w-full gap-2 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden">
+
+        {/* Nav mobile */}
+        <nav className="flex max-w-full gap-1.5 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden">
           {navigation.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               aria-current={isActive(item.href) ? "page" : undefined}
               className={cn(
-                "flex h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors",
+                "flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors",
                 isActive(item.href)
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "text-muted-foreground"
+                  ? "bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:bg-muted"
               )}
             >
-              <item.icon aria-hidden="true" className="size-4" />
+              <item.icon aria-hidden="true" className="size-4 shrink-0" />
               {item.label}
             </Link>
           ))}
         </nav>
-        <main className="mx-auto flex w-full max-w-screen-2xl min-w-0 flex-1 flex-col overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+
+        <main className="mx-auto flex w-full max-w-screen-2xl min-w-0 flex-1 flex-col overflow-y-auto px-3 py-5 [scrollbar-gutter:stable] sm:px-6 sm:py-6 lg:px-8">
           {children}
         </main>
       </div>

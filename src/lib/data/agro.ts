@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import type {
+  ActivityLog,
   Animal,
   AnimalBreed,
   AnimalLoss,
@@ -730,3 +731,27 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     isConfigured: true,
   }
 }
+
+export const getActivityLogs = cache(async (): Promise<AgroDataResult<ActivityLog[]>> => {
+  const context = await getAuthenticatedDataContext()
+
+  if (context.status === "unconfigured") return emptyForMissingConfig([])
+  if (context.status === "unauthenticated") return emptyForInvalidSession([])
+
+  const { data, error } = await context.supabase
+    .from("activity_logs")
+    .select("*")
+    .eq("user_id", context.userId)
+    .order("created_at", { ascending: false })
+    .limit(500)
+
+  if (error) {
+    return {
+      data: [],
+      error: "Nao foi possivel carregar os logs de atividade.",
+      isConfigured: true,
+    }
+  }
+
+  return { data, error: null, isConfigured: true }
+})

@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import { animalBreedInputSchema } from "@/lib/schemas/agro"
 import type { AnimalBreedInsert } from "@/lib/supabase/database.types"
+import { writeLog } from "@/lib/supabase/logger"
 import {
   animalBreedsMigrationMessage,
   isMissingSupabaseTable,
@@ -99,6 +100,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   revalidatePath("/settings")
   revalidatePath("/animals")
   revalidatePath("/dashboard")
+
+  writeLog({ action: "create", resourceType: "animal_breed", resourceId: data.id, resourceName: data.name, userId: context.user.id })
 
   return NextResponse.json({ breed: data }, { status: 201 })
 }

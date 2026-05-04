@@ -1,6 +1,6 @@
 "use client"
 
-import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Cell, XAxis } from "recharts"
 
 import {
   animalHealthStatusLabels,
@@ -19,17 +19,36 @@ type DashboardChartsProps = {
   speciesChart: Array<{ species: string; total: number }>
 }
 
+/* Cores da identidade visual AgroGest */
+const BRAND_GREEN_DARK = "#0c502f"
+const BRAND_ORANGE = "#ff6f1e"
+const BRAND_GREEN_VIVID = "#00bf63"
+const BRAND_DESTRUCTIVE = "oklch(0.577 0.245 27.325)"
+
+const healthStatusColor: Record<string, string> = {
+  saudavel: BRAND_GREEN_VIVID,
+  vacinado: BRAND_GREEN_DARK,
+  quarentena: BRAND_ORANGE,
+  tratamento: BRAND_DESTRUCTIVE,
+}
+
+const speciesColors = [
+  BRAND_GREEN_DARK,
+  BRAND_ORANGE,
+  BRAND_GREEN_VIVID,
+  "#3b82f6",
+  "#8b5cf6",
+]
+
 const healthChartConfig = {
   total: {
     label: "Animais",
-    color: "var(--chart-1)",
   },
 } satisfies ChartConfig
 
 const speciesChartConfig = {
   total: {
     label: "Animais",
-    color: "var(--chart-2)",
   },
 } satisfies ChartConfig
 
@@ -49,10 +68,11 @@ export function HealthStatusChart({ healthChart }: DashboardChartsProps) {
   const data = healthChart.map((item) => ({
     name: healthLabel(item.status),
     total: item.total,
+    color: healthStatusColor[item.status] ?? BRAND_GREEN_DARK,
   }))
 
   return (
-    <ChartContainer className="h-64 w-full" config={healthChartConfig}>
+    <ChartContainer className="h-56 w-full" config={healthChartConfig}>
       <BarChart accessibilityLayer data={data}>
         <CartesianGrid vertical={false} />
         <XAxis
@@ -62,7 +82,11 @@ export function HealthStatusChart({ healthChart }: DashboardChartsProps) {
           tickMargin={10}
         />
         <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-        <Bar dataKey="total" fill="var(--color-total)" radius={6} />
+        <Bar dataKey="total" radius={6}>
+          {data.map((entry, index) => (
+            <Cell key={index} fill={entry.color} />
+          ))}
+        </Bar>
       </BarChart>
     </ChartContainer>
   )
@@ -75,7 +99,7 @@ export function SpeciesChart({ speciesChart }: DashboardChartsProps) {
   }))
 
   return (
-    <ChartContainer className="h-64 w-full" config={speciesChartConfig}>
+    <ChartContainer className="h-56 w-full" config={speciesChartConfig}>
       <BarChart accessibilityLayer data={data}>
         <CartesianGrid vertical={false} />
         <XAxis
@@ -85,9 +109,15 @@ export function SpeciesChart({ speciesChart }: DashboardChartsProps) {
           tickMargin={10}
         />
         <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-        <Bar dataKey="total" fill="var(--color-total)" radius={6} />
+        <Bar dataKey="total" radius={6}>
+          {data.map((_, index) => (
+            <Cell
+              key={index}
+              fill={speciesColors[index % speciesColors.length]}
+            />
+          ))}
+        </Bar>
       </BarChart>
     </ChartContainer>
   )
 }
-

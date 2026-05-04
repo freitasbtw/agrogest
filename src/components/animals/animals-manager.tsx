@@ -573,12 +573,7 @@ export function AnimalsManager({
     () => lots.reduce((total, lot) => total + lot.quantity, 0),
     [lots]
   )
-  const standaloneAnimalCount = useMemo(
-    () => animals.filter((animal) => animal.lot_id === null).length,
-    [animals]
-  )
-  const totalAnimals = standaloneAnimalCount + totalLotAnimals
-  const animalInitialCost = positiveProduct([
+const animalInitialCost = positiveProduct([
     animalDraft.weight_kg,
     animalDraft.price_per_kg,
   ])
@@ -956,37 +951,6 @@ export function AnimalsManager({
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Total no rebanho</CardTitle>
-            <CardDescription>Animais ativos cadastrados</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-semibold">
-              {formatInteger(totalAnimals)}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {formatInteger(standaloneAnimalCount)} individuais · {formatInteger(totalLotAnimals)} em lotes
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Lotes ativos</CardTitle>
-            <CardDescription>Grupos de entrada cadastrados</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-semibold">
-              {formatInteger(lots.length)}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {formatInteger(totalLotAnimals)} animais em saldo
-            </p>
-          </CardContent>
-        </Card>
-      </section>
-
       <Tabs value={mode} onValueChange={handleModeChange}>
         <TabsList className="w-full justify-stretch sm:w-fit">
           <TabsTrigger className="flex-1 px-3 sm:flex-none" value="single">

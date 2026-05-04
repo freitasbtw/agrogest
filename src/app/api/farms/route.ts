@@ -6,6 +6,7 @@ import { jsonError, readJson, zodIssues } from "@/lib/api"
 import { farmInputSchema } from "@/lib/schemas/agro"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import type { FarmInsert } from "@/lib/supabase/database.types"
+import { writeLog } from "@/lib/supabase/logger"
 
 async function getAuthenticatedContext(): Promise<
   | {
@@ -85,6 +86,8 @@ export async function POST(
 
   revalidatePath("/dashboard")
   revalidatePath("/farms")
+
+  writeLog({ action: "create", resourceType: "farm", resourceId: data.id, resourceName: data.name, userId: context.user.id })
 
   return NextResponse.json({ farm: data }, { status: 201 })
 }

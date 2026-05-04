@@ -1,4 +1,7 @@
+import { ReceiptTextIcon } from "lucide-react"
+
 import { ExpensesManager } from "@/components/expenses/expenses-manager"
+import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
 import {
   getAnimalBreeds,
@@ -21,14 +24,12 @@ export default async function ExpensesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-normal">
-          Financeiro de lotes
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Consolide custo inicial, despesas por lote e custo atualizado por animal.
-        </p>
-      </div>
+      <PageHeader
+        description="Consolide custo inicial, despesas por lote e custo atualizado por animal."
+        icon={ReceiptTextIcon}
+        stats={[{ value: expensesResult.data.expenses.length, label: "despesas" }]}
+        title="Financeiro"
+      />
       {error && <SetupNotice message={error} />}
       <ExpensesManager
         breeds={breedsResult.data}

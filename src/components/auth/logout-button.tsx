@@ -11,9 +11,10 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client"
 type LogoutButtonProps = {
   className?: string
   iconOnly?: boolean
+  variant?: "outline" | "ghost"
 }
 
-export function LogoutButton({ className, iconOnly }: LogoutButtonProps) {
+export function LogoutButton({ className, iconOnly, variant = "outline" }: LogoutButtonProps) {
   const router = useRouter()
   const [isPending, setIsPending] = useState(false)
 
@@ -38,7 +39,7 @@ export function LogoutButton({ className, iconOnly }: LogoutButtonProps) {
         onClick={handleLogout}
         size="icon"
         type="button"
-        variant="outline"
+        variant={variant}
       >
         {isPending ? (
           <LoaderCircleIcon aria-label="Saindo..." className="animate-spin" />
@@ -55,7 +56,7 @@ export function LogoutButton({ className, iconOnly }: LogoutButtonProps) {
       disabled={isPending}
       onClick={handleLogout}
       type="button"
-      variant="outline"
+      variant={variant}
     >
       {isPending ? (
         <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />

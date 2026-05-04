@@ -1,11 +1,11 @@
 import Link from "next/link"
 import {
-  ActivityIcon,
   AlertTriangleIcon,
   BeefIcon,
   HandshakeIcon,
   MapPinnedIcon,
   ReceiptTextIcon,
+  TrendingUpIcon,
 } from "lucide-react"
 
 import {
@@ -19,26 +19,16 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from "@/components/ui/card"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
   animalHealthStatusLabels,
-  animalLotAgeRangeLabels,
-  animalLotEntryTypeLabels,
-  animalLotSexLabels,
   animalSpeciesLabels,
   cultureTypeLabels,
 } from "@/lib/schemas/agro"
+import type { AnimalHealthStatus } from "@/lib/supabase/database.types"
 import { getDashboardData } from "@/lib/data/agro"
 
 function formatNumber(value: number): string {
@@ -65,107 +55,163 @@ function formatDate(value: string): string {
   }).format(new Date(`${value}T00:00:00`))
 }
 
+function healthStatusVariant(
+  status: AnimalHealthStatus
+): "destructive" | "secondary" | "outline" {
+  if (status === "tratamento") return "destructive"
+  if (status === "quarentena") return "outline"
+  return "secondary"
+}
+
 export default async function DashboardPage() {
   const result = await getDashboardData()
   const { breeds, farms, healthChart, lots, metrics, speciesChart } = result.data
+  const recentLots = lots.slice(0, 6)
   const recentFarms = farms.slice(0, 5)
-  const recentLots = lots.slice(0, 5)
   const breedNameById = new Map(breeds.map((breed) => [breed.id, breed.name]))
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-normal">
-          Dashboard operacional
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Indicadores rapidos de fazendas, area produtiva e rebanho.
-        </p>
-      </div>
-
       {result.error && <SetupNotice message={result.error} />}
 
+      {/* Hero banner — verde escuro da marca */}
+      <div className="relative overflow-hidden rounded-xl bg-primary px-6 py-6 text-primary-foreground">
+        <div className="pointer-events-none absolute -right-8 -top-8 size-48 rounded-full bg-white/5" />
+        <div className="pointer-events-none absolute -bottom-6 right-20 size-28 rounded-full bg-white/5" />
+
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-0.5">
+            <p className="text-xs font-medium uppercase tracking-widest text-primary-foreground/60">
+              Gestao que faz o campo avancar
+            </p>
+            <h1 className="font-heading text-xl font-bold">
+              Dashboard operacional
+            </h1>
+          </div>
+          {metrics.treatmentCount > 0 && (
+            <div className="flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm">
+              <AlertTriangleIcon aria-hidden="true" className="size-4 text-yellow-300" />
+              <span>
+                {formatInteger(metrics.treatmentCount)} animais requerem atencao
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="relative mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-2">
+          <span className="font-heading text-5xl font-bold tabular-nums">
+            {formatInteger(metrics.animalCount)}
+          </span>
+          <span className="text-sm text-primary-foreground/70">
+            animais no rebanho
+          </span>
+          <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium">
+            <TrendingUpIcon aria-hidden="true" className="size-3" />
+            {formatInteger(metrics.recentEntryCount)} entradas nos ultimos 30 dias
+          </span>
+        </div>
+
+        <div className="relative mt-3 flex flex-wrap gap-3">
+          <span className="rounded-md bg-white/10 px-2.5 py-1 text-xs">
+            {formatInteger(metrics.farmCount)} fazendas
+          </span>
+          <span className="rounded-md bg-white/10 px-2.5 py-1 text-xs">
+            {formatNumber(metrics.totalAreaHectares)} ha
+          </span>
+        </div>
+      </div>
+
+      {/* KPI cards */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="min-w-0">
+        <Card className="border-l-[3px] border-l-primary">
           <CardHeader>
             <CardTitle>Fazendas</CardTitle>
             <CardDescription>Unidades cadastradas</CardDescription>
             <CardAction>
-              <MapPinnedIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+              <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10">
+                <MapPinnedIcon aria-hidden="true" className="size-4 text-primary" />
+              </div>
             </CardAction>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-semibold">{metrics.farmCount}</div>
+            <div className="text-3xl font-semibold tabular-nums">
+              {metrics.farmCount}
+            </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              {formatNumber(metrics.totalAreaHectares)} ha total
+              {formatNumber(metrics.totalAreaHectares)} ha em producao
             </p>
           </CardContent>
         </Card>
-        <Card>
+
+        <Card className="border-l-[3px] border-l-primary">
           <CardHeader>
             <CardTitle>Rebanho</CardTitle>
-            <CardDescription>Total de animais ativos</CardDescription>
+            <CardDescription>Animais ativos</CardDescription>
             <CardAction>
-              <BeefIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+              <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10">
+                <BeefIcon aria-hidden="true" className="size-4 text-primary" />
+              </div>
             </CardAction>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-semibold">
+            <div className="text-3xl font-semibold tabular-nums">
               {formatInteger(metrics.animalCount)}
             </div>
-            {metrics.treatmentCount > 0 ? (
-              <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
-                <AlertTriangleIcon aria-hidden="true" className="size-3" />
-                {formatInteger(metrics.treatmentCount)} em tratamento
-              </p>
-            ) : (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {formatInteger(metrics.lotCount)} lotes · {formatInteger(metrics.recentEntryCount)} entradas recentes
-              </p>
-            )}
+            <p className="mt-1 text-xs text-muted-foreground">
+              {formatInteger(metrics.recentEntryCount)} entradas nos ultimos 30 dias
+            </p>
           </CardContent>
         </Card>
-        <Card>
+
+        <Card className="border-l-[3px] border-l-accent">
           <CardHeader>
             <CardTitle>Despesas</CardTitle>
             <CardDescription>Total lancado</CardDescription>
             <CardAction>
-              <ReceiptTextIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+              <div className="flex size-9 items-center justify-center rounded-lg bg-accent/10">
+                <ReceiptTextIcon aria-hidden="true" className="size-4 text-accent" />
+              </div>
             </CardAction>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-2xl font-semibold tabular-nums">
               {formatCurrency(metrics.expenseTotal)}
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">custo acumulado</p>
           </CardContent>
         </Card>
-        <Card>
+
+        <Card className="border-l-[3px] border-l-accent">
           <CardHeader>
             <CardTitle>Vendas</CardTitle>
             <CardDescription>Registros de venda</CardDescription>
             <CardAction>
-              <HandshakeIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+              <div className="flex size-9 items-center justify-center rounded-lg bg-accent/10">
+                <HandshakeIcon aria-hidden="true" className="size-4 text-accent" />
+              </div>
             </CardAction>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-semibold">
+            <div className="text-3xl font-semibold tabular-nums">
               {formatInteger(metrics.salesCount)}
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">negociacoes fechadas</p>
           </CardContent>
         </Card>
       </section>
 
+      {/* Gráficos */}
       <section className="grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Status sanitario</CardTitle>
-            <CardDescription>Distribuicao do rebanho por status</CardDescription>
+            <CardDescription>Distribuicao do rebanho por status de saude</CardDescription>
           </CardHeader>
           <CardContent>
             {healthChart.length ? (
               <HealthStatusChart healthChart={healthChart} speciesChart={speciesChart} />
             ) : (
-              <div className="flex h-64 items-center justify-center rounded-lg border text-sm text-muted-foreground">
+              <div className="flex h-56 items-center justify-center rounded-lg border text-sm text-muted-foreground">
                 Nenhum animal cadastrado.
               </div>
             )}
@@ -173,14 +219,14 @@ export default async function DashboardPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Especies</CardTitle>
-            <CardDescription>Composicao atual do rebanho</CardDescription>
+            <CardTitle>Composicao do rebanho</CardTitle>
+            <CardDescription>Distribuicao por especie animal</CardDescription>
           </CardHeader>
           <CardContent>
             {speciesChart.length ? (
               <SpeciesChart healthChart={healthChart} speciesChart={speciesChart} />
             ) : (
-              <div className="flex h-64 items-center justify-center rounded-lg border text-sm text-muted-foreground">
+              <div className="flex h-56 items-center justify-center rounded-lg border text-sm text-muted-foreground">
                 Nenhum animal cadastrado.
               </div>
             )}
@@ -188,132 +234,93 @@ export default async function DashboardPage() {
         </Card>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-2">
+      {/* Atividade recente + Fazendas */}
+      <section className="grid gap-4 xl:grid-cols-[1fr_300px]">
         <Card>
           <CardHeader>
-            <CardTitle>Fazendas recentes</CardTitle>
-            <CardDescription>Ultimos cadastros de propriedades</CardDescription>
+            <CardTitle>Ultimas entradas</CardTitle>
+            <CardDescription>Lotes cadastrados recentemente</CardDescription>
             <CardAction>
-              <Button
-                nativeButton={false}
-                render={<Link href="/farms" />}
-                variant="outline"
-              >
-                Ver fazendas
+              <Button nativeButton={false} render={<Link href="/animals" />} variant="outline">
+                Ver todos
               </Button>
             </CardAction>
           </CardHeader>
           <CardContent>
-            <Table className="min-w-[520px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Cultura</TableHead>
-                  <TableHead className="text-right">Area</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentFarms.length ? (
-                  recentFarms.map((farm) => (
-                    <TableRow key={farm.id}>
-                      <TableCell className="font-medium">{farm.name}</TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">
-                          {cultureTypeLabels[farm.culture_type]}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {formatNumber(farm.area_hectares)} ha
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell className="h-24 text-center text-muted-foreground" colSpan={3}>
-                      Nenhuma fazenda cadastrada.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+            {recentLots.length ? (
+              <ul className="flex flex-col divide-y">
+                {recentLots.map((lot) => (
+                  <li
+                    key={lot.id}
+                    className="flex items-center gap-4 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                      <BeefIcon aria-hidden="true" className="size-5 text-primary" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{lot.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {animalSpeciesLabels[lot.species]}
+                        {" · "}
+                        {breedNameById.get(lot.breed_id) ?? "Raca removida"}
+                        {" · "}
+                        {formatDate(lot.entry_date)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <span className="font-semibold tabular-nums">
+                        {formatInteger(lot.quantity)}
+                      </span>
+                      <Badge variant={healthStatusVariant(lot.health_status)}>
+                        {animalHealthStatusLabels[lot.health_status]}
+                      </Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+                Nenhum lote cadastrado.
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        <Card className="min-w-0">
+        <Card>
           <CardHeader>
-            <CardTitle>Lotes recentes</CardTitle>
-            <CardDescription>Ultimas entradas de lotes</CardDescription>
+            <CardTitle>Fazendas</CardTitle>
+            <CardDescription>Propriedades cadastradas</CardDescription>
             <CardAction>
-              <Button
-                nativeButton={false}
-                render={<Link href="/animals" />}
-                variant="outline"
-              >
-                Ver lotes
+              <Button nativeButton={false} render={<Link href="/farms" />} variant="outline">
+                Ver
               </Button>
             </CardAction>
           </CardHeader>
           <CardContent>
-            <Table className="min-w-[620px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Lote</TableHead>
-                  <TableHead>Entrada</TableHead>
-                  <TableHead className="text-right">Quantidade</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentLots.length ? (
-                  recentLots.map((lot) => (
-                    <TableRow key={lot.id}>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <span className="font-medium">{lot.name}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {animalSpeciesLabels[lot.species]} /{" "}
-                            {breedNameById.get(lot.breed_id) ?? "Raca removida"}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {animalLotSexLabels[lot.sex]} /{" "}
-                            {animalLotAgeRangeLabels[lot.age_range]} meses
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <Badge variant="secondary">
-                            {animalLotEntryTypeLabels[lot.entry_type]}
-                          </Badge>
-                          <Badge
-                            variant={
-                              lot.health_status === "tratamento" ||
-                              lot.health_status === "quarentena"
-                                ? "destructive"
-                                : "secondary"
-                            }
-                          >
-                            {animalHealthStatusLabels[lot.health_status]}
-                          </Badge>
-                          <span className="inline-flex items-center gap-1 text-muted-foreground">
-                            <ActivityIcon aria-hidden="true" className="size-4" />
-                            {formatDate(lot.entry_date)}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {formatInteger(lot.quantity)}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell className="h-24 text-center text-muted-foreground" colSpan={3}>
-                      Nenhum lote cadastrado.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+            {recentFarms.length ? (
+              <ul className="flex flex-col gap-2">
+                {recentFarms.map((farm) => (
+                  <li
+                    key={farm.id}
+                    className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{farm.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {cultureTypeLabels[farm.culture_type]}
+                      </p>
+                    </div>
+                    <span className="ml-3 shrink-0 text-sm font-medium text-muted-foreground">
+                      {formatNumber(farm.area_hectares)} ha
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+                Nenhuma fazenda cadastrada.
+              </div>
+            )}
           </CardContent>
         </Card>
       </section>

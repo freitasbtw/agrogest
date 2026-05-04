@@ -1,4 +1,7 @@
+import { MapPinnedIcon } from "lucide-react"
+
 import { FarmsManager } from "@/components/farms/farms-manager"
+import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
 import { getFarms } from "@/lib/data/agro"
 
@@ -7,17 +10,14 @@ export default async function FarmsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-normal">
-          Modulo de Fazendas
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          CRUD de propriedades com localizacao, area e cultura.
-        </p>
-      </div>
+      <PageHeader
+        description="Cadastre e gerencie propriedades com localizacao, area e tipo de cultura."
+        icon={MapPinnedIcon}
+        stats={[{ value: result.data.length, label: result.data.length === 1 ? "fazenda" : "fazendas" }]}
+        title="Fazendas"
+      />
       {result.error && <SetupNotice message={result.error} />}
       <FarmsManager initialFarms={result.data} />
     </div>
   )
 }
-

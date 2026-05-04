@@ -1,4 +1,7 @@
+import { HandshakeIcon } from "lucide-react"
+
 import { SalesManager } from "@/components/sales/sales-manager"
+import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
 import {
   getAnimalLots,
@@ -25,14 +28,12 @@ export default async function SalesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-normal">
-          Vendas de lotes
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Receita por arroba, Funrural, descontos e resultado liquido por lote.
-        </p>
-      </div>
+      <PageHeader
+        description="Gerencie receita por arroba, Funrural, descontos e resultado liquido por lote."
+        icon={HandshakeIcon}
+        stats={[{ value: salesResult.data.length, label: "vendas de lote" }]}
+        title="Vendas de Lotes"
+      />
       {error && <SetupNotice message={error} />}
       <SalesManager
         allocations={expensesResult.data.allocations}

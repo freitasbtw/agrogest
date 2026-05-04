@@ -6,6 +6,7 @@ import { jsonError, readJson, zodIssues } from "@/lib/api"
 import { animalInputSchema } from "@/lib/schemas/agro"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import type { AnimalInsert, AnimalSpecies } from "@/lib/supabase/database.types"
+import { writeLog } from "@/lib/supabase/logger"
 
 async function getAuthenticatedContext(): Promise<
   | {
@@ -171,6 +172,8 @@ export async function POST(
   revalidatePath("/dashboard")
   revalidatePath("/animals")
   revalidatePath("/losses")
+
+  writeLog({ action: "create", resourceType: "animal", resourceId: data.id, resourceName: data.tag, userId: context.user.id })
 
   return NextResponse.json({ animal: data }, { status: 201 })
 }

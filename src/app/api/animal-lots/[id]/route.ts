@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import { animalLotUpdateSchema } from "@/lib/schemas/agro"
+import { writeLog } from "@/lib/supabase/logger"
 import type { AnimalLotUpdate, AnimalSpecies } from "@/lib/supabase/database.types"
 import {
   animalLotsMigrationMessage,
@@ -203,6 +204,8 @@ export async function PATCH(
   revalidatePath("/animals")
   revalidatePath("/losses")
 
+  writeLog({ action: "update", resourceType: "animal_lot", resourceId: data.id, resourceName: data.name, userId: auth.user.id })
+
   return NextResponse.json({ lot: data })
 }
 
@@ -258,6 +261,8 @@ export async function DELETE(
   revalidatePath("/dashboard")
   revalidatePath("/animals")
   revalidatePath("/losses")
+
+  writeLog({ action: "delete", resourceType: "animal_lot", resourceId: id.data, userId: auth.user.id })
 
   return NextResponse.json({ ok: true })
 }

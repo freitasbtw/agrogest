@@ -11,6 +11,7 @@ import {
   zodIssues,
 } from "@/lib/api"
 import { animalLossInputSchema, animalLossResponseSchema } from "@/lib/schemas/agro"
+import { writeLog } from "@/lib/supabase/logger"
 import {
   atomicOperationsMigrationMessage,
   isMissingSupabaseFunction,
@@ -99,6 +100,8 @@ export async function POST(
   revalidatePath("/dashboard")
   revalidatePath("/animals")
   revalidatePath("/losses")
+
+  writeLog({ action: "create", resourceType: "animal_loss", resourceId: id.data, userId: auth.user.id })
 
   return NextResponse.json(response.data, { status: 201 })
 }

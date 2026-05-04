@@ -9,6 +9,7 @@ import {
   rpcErrorStatus,
   zodIssues,
 } from "@/lib/api"
+import { writeLog } from "@/lib/supabase/logger"
 import {
   funruralRates,
   lotSaleInputSchema,
@@ -355,6 +356,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   revalidatePath("/dashboard")
   revalidatePath("/animals")
 
+  writeLog({ action: "create", resourceType: "lot_sale", resourceName: parsed.data.buyer_name, userId: context.user.id })
+
   return NextResponse.json(response.data, { status: 201 })
 }
 
@@ -408,6 +411,8 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
   revalidatePath("/animals")
+
+  writeLog({ action: "delete", resourceType: "lot_sale", userId: context.user.id })
 
   return NextResponse.json(response.data)
 }

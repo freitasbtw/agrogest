@@ -1,4 +1,7 @@
+import { SkullIcon } from "lucide-react"
+
 import { LossesManager } from "@/components/losses/losses-manager"
+import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
 import {
   getAnimalLots,
@@ -21,14 +24,17 @@ export default async function LossesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-normal">
-          Baixas e Mortalidade
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Registre perdas ou mortes por animal individual ou por lote.
-        </p>
-      </div>
+      <PageHeader
+        description="Registre perdas ou mortes por animal individual ou por lote."
+        icon={SkullIcon}
+        stats={[
+          {
+            value: lossesResult.data.animalLosses.length + lossesResult.data.lotLosses.length,
+            label: "baixas registradas",
+          },
+        ]}
+        title="Baixas e Mortalidade"
+      />
       {error && <SetupNotice message={error} />}
       <LossesManager
         initialAnimalLosses={lossesResult.data.animalLosses}
