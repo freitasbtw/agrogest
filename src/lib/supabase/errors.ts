@@ -60,6 +60,14 @@ export function lotSalesMigrationMessage(): string {
   return "A tabela lot_sales ainda nao existe no Supabase remoto. Aplique a migration de vendas de lotes no projeto configurado."
 }
 
+export function salePriceReferencesMigrationMessage(): string {
+  return "A tabela sale_price_references ainda nao existe no Supabase remoto. Aplique a migration supabase/migrations/20260430120000_create_sale_price_references.sql no projeto configurado."
+}
+
+export function lotSaleOperationsMigrationMessage(): string {
+  return "As funcoes transacionais de venda de lotes ainda nao existem no Supabase remoto. Aplique a migration supabase/migrations/20260430123000_atomic_lot_sale_functions.sql no projeto configurado."
+}
+
 export function atomicOperationsMigrationMessage(): string {
   return "As funcoes transacionais ainda nao existem no Supabase remoto. Aplique a migration supabase/migrations/20260428120000_atomic_lot_expense_loss_functions.sql no projeto configurado."
 }

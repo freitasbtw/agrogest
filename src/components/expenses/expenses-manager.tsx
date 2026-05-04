@@ -217,6 +217,11 @@ export function ExpensesManager({
     [allocatedAmountByLotId, lots]
   )
 
+  const activeLots = useMemo(
+    () => lots.filter((lot) => lot.quantity > 0),
+    [lots]
+  )
+
   const costTotals = useMemo(() => {
     const initialCost = lotCostSummaries.reduce(
       (total, summary) => total + summary.lot.initial_cost,
@@ -238,7 +243,7 @@ export function ExpensesManager({
     }
   }, [lotCostSummaries, lots])
 
-  const selectedLots = lots.filter((lot) => draft.lot_ids.includes(lot.id))
+  const selectedLots = activeLots.filter((lot) => draft.lot_ids.includes(lot.id))
   const selectedBasis = selectedLots.reduce((total, lot) => {
     const basis =
       draft.allocation_method === "cabecas"
@@ -531,8 +536,8 @@ export function ExpensesManager({
               <Field>
                 <FieldLabel>Lotes selecionados</FieldLabel>
                 <div className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-lg border p-2">
-                  {lots.length ? (
-                    lots.map((lot) => (
+                  {activeLots.length ? (
+                    activeLots.map((lot) => (
                       <label
                         className="flex items-start gap-3 rounded-lg p-2 hover:bg-muted/50"
                         key={lot.id}
@@ -563,7 +568,7 @@ export function ExpensesManager({
               <div className="text-sm text-muted-foreground">
                 Base: {formatNumber(selectedBasis)}
               </div>
-              <Button disabled={isPending || !lots.length} type="submit">
+              <Button disabled={isPending || !activeLots.length} type="submit">
                 {isPending ? (
                   <LoaderCircleIcon data-icon="inline-start" />
                 ) : (

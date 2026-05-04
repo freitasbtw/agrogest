@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { LoaderCircleIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -59,6 +60,7 @@ export function AuthForm({ isSupabaseConfigured }: AuthFormProps) {
       return
     }
 
+    toast.success("Bem-vindo! Sessao iniciada com sucesso.")
     router.replace(safeNextPath(searchParams.get("next")))
     router.refresh()
   }

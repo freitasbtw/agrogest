@@ -398,6 +398,7 @@ export type Database = {
           id: string
           lot_id: string
           price_per_arroba: number
+          quantity_sold: number
           sale_date: string
           updated_at: string
           user_id: string
@@ -410,6 +411,7 @@ export type Database = {
           id?: string
           lot_id: string
           price_per_arroba: number
+          quantity_sold: number
           sale_date: string
           updated_at?: string
           user_id: string
@@ -422,6 +424,7 @@ export type Database = {
           id?: string
           lot_id?: string
           price_per_arroba?: number
+          quantity_sold?: number
           sale_date?: string
           updated_at?: string
           user_id?: string
@@ -435,6 +438,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      sale_price_references: {
+        Row: {
+          age_range: Database["public"]["Enums"]["animal_lot_age_range"]
+          average_weight_kg: number
+          created_at: string
+          id: string
+          price_per_arroba: number
+          sale_month: string
+          sex: Database["public"]["Enums"]["animal_lot_sex"]
+          species: Database["public"]["Enums"]["animal_species"]
+        }
+        Insert: {
+          age_range: Database["public"]["Enums"]["animal_lot_age_range"]
+          average_weight_kg: number
+          created_at?: string
+          id?: string
+          price_per_arroba: number
+          sale_month: string
+          sex: Database["public"]["Enums"]["animal_lot_sex"]
+          species: Database["public"]["Enums"]["animal_species"]
+        }
+        Update: {
+          age_range?: Database["public"]["Enums"]["animal_lot_age_range"]
+          average_weight_kg?: number
+          created_at?: string
+          id?: string
+          price_per_arroba?: number
+          sale_month?: string
+          sex?: Database["public"]["Enums"]["animal_lot_sex"]
+          species?: Database["public"]["Enums"]["animal_species"]
+        }
+        Relationships: []
       }
       farms: {
         Row: {
@@ -501,6 +537,17 @@ export type Database = {
         }
         Returns: Json
       }
+      record_lot_sale: {
+        Args: {
+          p_average_weight_kg: number
+          p_buyer_name: string
+          p_disclassification_discount: number
+          p_lot_id: string
+          p_price_per_arroba: number
+          p_sale_date: string
+        }
+        Returns: Json
+      }
       record_animal_loss: {
         Args: {
           p_animal_id: string
@@ -517,6 +564,18 @@ export type Database = {
           p_occurred_on: string
           p_quantity: number
           p_reason: string
+        }
+        Returns: Json
+      }
+      undo_lot_sale: {
+        Args: {
+          p_sale_id: string
+        }
+        Returns: Json
+      }
+      create_sale_price_reference: {
+        Args: {
+          p_sale_id: string
         }
         Returns: Json
       }
@@ -587,6 +646,10 @@ export type ExpenseAllocationInsert =
 export type LotSale = Database["public"]["Tables"]["lot_sales"]["Row"]
 export type LotSaleInsert = Database["public"]["Tables"]["lot_sales"]["Insert"]
 export type LotSaleUpdate = Database["public"]["Tables"]["lot_sales"]["Update"]
+export type SalePriceReference =
+  Database["public"]["Tables"]["sale_price_references"]["Row"]
+export type SalePriceReferenceInsert =
+  Database["public"]["Tables"]["sale_price_references"]["Insert"]
 export type CultureType = Database["public"]["Enums"]["farm_culture_type"]
 export type AnimalSpecies = Database["public"]["Enums"]["animal_species"]
 export type AnimalHealthStatus =

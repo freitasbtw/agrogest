@@ -956,38 +956,33 @@ export function AnimalsManager({
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>Animais individuais</CardTitle>
-            <CardDescription>Registros animal por animal</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-semibold">
-              {formatInteger(animals.length)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Lotes</CardTitle>
-            <CardDescription>Saldo atual por lote</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-semibold">
-              {formatInteger(lots.length)}
-            </div>
-          </CardContent>
-        </Card>
+      <section className="grid gap-4 sm:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Total no rebanho</CardTitle>
-            <CardDescription>Avulsos + saldo dos lotes</CardDescription>
+            <CardDescription>Animais ativos cadastrados</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-semibold">
               {formatInteger(totalAnimals)}
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {formatInteger(standaloneAnimalCount)} individuais · {formatInteger(totalLotAnimals)} em lotes
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Lotes ativos</CardTitle>
+            <CardDescription>Grupos de entrada cadastrados</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-semibold">
+              {formatInteger(lots.length)}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {formatInteger(totalLotAnimals)} animais em saldo
+            </p>
           </CardContent>
         </Card>
       </section>

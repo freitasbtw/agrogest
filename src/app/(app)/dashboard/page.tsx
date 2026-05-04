@@ -104,7 +104,7 @@ export default async function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Rebanho</CardTitle>
-            <CardDescription>Animais + saldo em lotes</CardDescription>
+            <CardDescription>Total de animais ativos</CardDescription>
             <CardAction>
               <BeefIcon aria-hidden="true" className="size-5 text-muted-foreground" />
             </CardAction>
@@ -113,9 +113,16 @@ export default async function DashboardPage() {
             <div className="text-3xl font-semibold">
               {formatInteger(metrics.animalCount)}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {formatInteger(metrics.lotCount)} lotes ativos
-            </p>
+            {metrics.treatmentCount > 0 ? (
+              <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
+                <AlertTriangleIcon aria-hidden="true" className="size-3" />
+                {formatInteger(metrics.treatmentCount)} em tratamento
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {formatInteger(metrics.lotCount)} lotes · {formatInteger(metrics.recentEntryCount)} entradas recentes
+              </p>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -135,7 +142,7 @@ export default async function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Vendas</CardTitle>
-            <CardDescription>Lotes negociados</CardDescription>
+            <CardDescription>Registros de venda</CardDescription>
             <CardAction>
               <HandshakeIcon aria-hidden="true" className="size-5 text-muted-foreground" />
             </CardAction>
@@ -144,12 +151,6 @@ export default async function DashboardPage() {
             <div className="text-3xl font-semibold">
               {formatInteger(metrics.salesCount)}
             </div>
-            {metrics.treatmentCount > 0 && (
-              <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
-                <AlertTriangleIcon aria-hidden="true" className="size-3" />
-                {formatInteger(metrics.treatmentCount)} em tratamento
-              </p>
-            )}
           </CardContent>
         </Card>
       </section>

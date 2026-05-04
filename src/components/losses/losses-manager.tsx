@@ -198,6 +198,11 @@ export function LossesManager({
     return new Map(lots.map((lot) => [lot.id, lot.name]))
   }, [lots])
 
+  const activeLots = useMemo(
+    () => lots.filter((lot) => lot.quantity > 0),
+    [lots]
+  )
+
   const animalItems = useMemo(
     () => [
       { label: "Selecione um animal", value: noAnimalValue },
@@ -212,12 +217,12 @@ export function LossesManager({
   const lotItems = useMemo(
     () => [
       { label: "Selecione um lote", value: noLotValue },
-      ...lots.map((lot) => ({
+      ...activeLots.map((lot) => ({
         label: `${lot.name} (${formatInteger(lot.quantity)} cabecas)`,
         value: lot.id,
       })),
     ],
-    [lots]
+    [activeLots]
   )
 
   const activeLotBalance = useMemo(

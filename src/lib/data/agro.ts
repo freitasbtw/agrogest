@@ -13,6 +13,7 @@ import type {
   ExpenseAllocation,
   Farm,
   LotSale,
+  SalePriceReference,
 } from "@/lib/supabase/database.types"
 import {
   animalBreedsMigrationMessage,
@@ -20,6 +21,7 @@ import {
   isMissingSupabaseColumn,
   isMissingSupabaseTable,
   lotSalesMigrationMessage,
+  salePriceReferencesMigrationMessage,
 } from "@/lib/supabase/errors"
 
 export type AgroDataResult<T> =
@@ -213,6 +215,23 @@ function buildDashboardData(
   }
 }
 
+function normalizeSoldLotBalances(
+  lots: AnimalLot[],
+  sales: Array<Pick<LotSale, "lot_id">>
+): AnimalLot[] {
+  if (sales.length === 0) {
+    return lots
+  }
+
+  const soldLotIds = new Set(sales.map((sale) => sale.lot_id))
+
+  return lots.map((lot) =>
+    soldLotIds.has(lot.id) && lot.quantity !== 0
+      ? { ...lot, quantity: 0 }
+      : lot
+  )
+}
+
 function animalLotsLoadError(error: SupabaseLoadError): string {
   if (isMissingSupabaseTable(error, "animal_lots")) {
     return animalLotsMigrationMessage()
@@ -315,7 +334,26 @@ export async function getAnimalLots(): Promise<AgroDataResult<AnimalLot[]>> {
     }
   }
 
-  return { data, error: null, isConfigured: true }
+  const salesResult = await context.supabase
+    .from("lot_sales")
+    .select("lot_id")
+    .eq("user_id", context.userId)
+
+  if (salesResult.error) {
+    return {
+      data,
+      error: isMissingSupabaseTable(salesResult.error, "lot_sales")
+        ? lotSalesMigrationMessage()
+        : "Nao foi possivel aplicar o saldo vendido dos lotes.",
+      isConfigured: true,
+    }
+  }
+
+  return {
+    data: normalizeSoldLotBalances(data, salesResult.data ?? []),
+    error: null,
+    isConfigured: true,
+  }
 }
 
 export async function getAnimalBreeds(): Promise<AgroDataResult<AnimalBreed[]>> {
@@ -544,6 +582,39 @@ export async function getLotSales(): Promise<AgroDataResult<LotSale[]>> {
   return { data, error: null, isConfigured: true }
 }
 
+export async function getSalePriceReferences(): Promise<
+  AgroDataResult<SalePriceReference[]>
+> {
+  const context = await getAuthenticatedDataContext()
+
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig([])
+  }
+
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession([])
+  }
+
+  const { data, error } = await context.supabase
+    .from("sale_price_references")
+    .select("*")
+    .order("sale_month", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(30)
+
+  if (error) {
+    return {
+      data: [],
+      error: isMissingSupabaseTable(error, "sale_price_references")
+        ? salePriceReferencesMigrationMessage()
+        : "Nao foi possivel carregar as referencias anonimas de preco.",
+      isConfigured: true,
+    }
+  }
+
+  return { data, error: null, isConfigured: true }
+}
+
 export async function getDashboardData(): Promise<AgroDataResult<DashboardData>> {
   const context = await getAuthenticatedDataContext()
 
@@ -584,13 +655,26 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     .from("expenses")
     .select("id, amount")
     .eq("user_id", context.userId)
-  const salesCountPromise = context.supabase
+  const salesPromise = context.supabase
     .from("lot_sales")
-    .select("id", { count: "exact", head: true })
+    .select("id, lot_id")
     .eq("user_id", context.userId)
 
-  const [farmsResult, animalsResult, breedsResult, lotsResult, expensesResult, salesCountResult] =
-    await Promise.all([farmsPromise, animalsPromise, breedsPromise, lotsPromise, expensesPromise, salesCountPromise])
+  const [
+    farmsResult,
+    animalsResult,
+    breedsResult,
+    lotsResult,
+    expensesResult,
+    salesResult,
+  ] = await Promise.all([
+    farmsPromise,
+    animalsPromise,
+    breedsPromise,
+    lotsPromise,
+    expensesPromise,
+    salesPromise,
+  ])
 
   const errors: string[] = []
 
@@ -610,13 +694,26 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     errors.push(animalBreedsLoadError(breedsResult.error))
   }
 
+  if (salesResult.error) {
+    errors.push(
+      isMissingSupabaseTable(salesResult.error, "lot_sales")
+        ? lotSalesMigrationMessage()
+        : "Nao foi possivel carregar as vendas dos lotes."
+    )
+  }
+
+  const lots = normalizeSoldLotBalances(
+    lotsResult.data ?? [],
+    (salesResult.data ?? []) as Array<Pick<LotSale, "lot_id">>
+  )
+
   const data = buildDashboardData(
     farmsResult.data ?? [],
     animalsResult.data ?? [],
     breedsResult.data ?? [],
-    lotsResult.data ?? [],
+    lots,
     (expensesResult.data ?? []) as Array<{ amount: number }>,
-    salesCountResult.count ?? 0
+    salesResult.data?.length ?? 0
   )
 
   if (errors.length > 0) {

@@ -235,6 +235,14 @@ export const lotSaleInputSchema = z.object({
   sale_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 })
 
+export const salePriceReferenceInputSchema = z.object({
+  sale_id: z.string().uuid(),
+})
+
+export const lotSaleUndoInputSchema = z.object({
+  sale_id: z.string().uuid(),
+})
+
 export const farmRowSchema = z.object({
   area_hectares: z.number(),
   created_at: z.string(),
@@ -357,9 +365,21 @@ export const lotSaleRowSchema = z.object({
   id: z.string().uuid(),
   lot_id: z.string().uuid(),
   price_per_arroba: z.number(),
+  quantity_sold: z.number(),
   sale_date: z.string(),
   updated_at: z.string(),
   user_id: z.string().uuid(),
+})
+
+export const salePriceReferenceRowSchema = z.object({
+  age_range: z.enum(animalLotAgeRanges),
+  average_weight_kg: z.number(),
+  created_at: z.string(),
+  id: z.string().uuid(),
+  price_per_arroba: z.number(),
+  sale_month: z.string(),
+  sex: z.enum(animalLotSexes),
+  species: z.enum(animalSpecies),
 })
 
 export const farmsResponseSchema = z.object({
@@ -433,6 +453,19 @@ export const lotSaleResponseSchema = z.object({
   sale: lotSaleRowSchema,
 })
 
+export const lotSaleMutationResponseSchema = z.object({
+  lot: animalLotRowSchema,
+  sale: lotSaleRowSchema,
+})
+
+export const salePriceReferencesResponseSchema = z.object({
+  references: z.array(salePriceReferenceRowSchema),
+})
+
+export const salePriceReferenceResponseSchema = z.object({
+  reference: salePriceReferenceRowSchema,
+})
+
 export const apiErrorSchema = z.object({
   error: z.string(),
   issues: z.array(z.string()).optional(),
@@ -445,3 +478,7 @@ export type AnimalLossInput = z.infer<typeof animalLossInputSchema>
 export type AnimalLotInput = z.infer<typeof animalLotInputSchema>
 export type ExpenseInput = z.infer<typeof expenseInputSchema>
 export type LotSaleInput = z.infer<typeof lotSaleInputSchema>
+export type LotSaleUndoInput = z.infer<typeof lotSaleUndoInputSchema>
+export type SalePriceReferenceInput = z.infer<
+  typeof salePriceReferenceInputSchema
+>

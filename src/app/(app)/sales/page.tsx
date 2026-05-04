@@ -4,18 +4,22 @@ import {
   getAnimalLots,
   getExpenseData,
   getLotSales,
+  getSalePriceReferences,
 } from "@/lib/data/agro"
 
 export default async function SalesPage() {
-  const [salesResult, lotsResult, expensesResult] = await Promise.all([
-    getLotSales(),
-    getAnimalLots(),
-    getExpenseData(),
-  ])
+  const [salesResult, lotsResult, expensesResult, referencesResult] =
+    await Promise.all([
+      getLotSales(),
+      getAnimalLots(),
+      getExpenseData(),
+      getSalePriceReferences(),
+    ])
   const errors = [
     salesResult.error,
     lotsResult.error,
     expensesResult.error,
+    referencesResult.error,
   ].filter(Boolean)
   const error = errors.length > 0 ? errors.join(" ") : null
 
@@ -32,6 +36,7 @@ export default async function SalesPage() {
       {error && <SetupNotice message={error} />}
       <SalesManager
         allocations={expensesResult.data.allocations}
+        initialPriceReferences={referencesResult.data}
         initialSales={salesResult.data}
         lots={lotsResult.data}
       />

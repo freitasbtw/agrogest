@@ -6,16 +6,14 @@ import {
   BeefIcon,
   ChartNoAxesCombinedIcon,
   HandshakeIcon,
-  LogOutIcon,
   MapPinnedIcon,
   ReceiptTextIcon,
   SkullIcon,
   SlidersHorizontalIcon,
 } from "lucide-react"
 
-import { signOut } from "@/app/(app)/actions"
+import { LogoutButton } from "@/components/auth/logout-button"
 import { BrandMark } from "@/components/brand-mark"
-import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 
@@ -100,12 +98,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
         </nav>
         <div className="flex flex-col gap-3 border-t p-3">
           <div className="truncate text-xs text-muted-foreground">{userEmail}</div>
-          <form action={signOut}>
-            <Button className="w-full justify-start" type="submit" variant="outline">
-              <LogOutIcon data-icon="inline-start" />
-              Sair
-            </Button>
-          </form>
+          <LogoutButton className="w-full justify-start" />
         </div>
       </aside>
       <div className="flex min-w-0 max-w-full flex-1 flex-col overflow-x-hidden">
@@ -114,11 +107,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
             <BrandMark className="size-7" />
             AgroGest
           </Link>
-          <form action={signOut}>
-            <Button size="icon" type="submit" variant="outline">
-              <LogOutIcon aria-label="Sair" />
-            </Button>
-          </form>
+          <LogoutButton iconOnly />
         </header>
         <nav className="flex max-w-full gap-2 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden">
           {navigation.map((item) => (
