@@ -28,7 +28,7 @@ export default async function ExpensesPage() {
         description="Consolide custo inicial, despesas por lote e custo atualizado por animal."
         icon={ReceiptTextIcon}
         stats={[{ value: expensesResult.data.expenses.length, label: "despesas" }]}
-        title="Financeiro"
+        title="Despesas"
       />
       {error && <SetupNotice message={error} />}
       <ExpensesManager

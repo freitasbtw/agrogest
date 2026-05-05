@@ -41,6 +41,13 @@ export type DashboardMetrics = {
   treatmentCount: number
 }
 
+export type MonthlyFinancial = {
+  cost: number
+  month: string
+  result: number
+  revenue: number
+}
+
 export type DashboardData = {
   animals: Animal[]
   breeds: AnimalBreed[]
@@ -48,6 +55,7 @@ export type DashboardData = {
   healthChart: Array<{ status: string; total: number }>
   lots: AnimalLot[]
   metrics: DashboardMetrics
+  monthlyFinancials: MonthlyFinancial[]
   speciesChart: Array<{ species: string; total: number }>
 }
 
@@ -123,7 +131,46 @@ const emptyDashboardData: DashboardData = {
     totalAreaHectares: 0,
     treatmentCount: 0,
   },
+  monthlyFinancials: [],
   speciesChart: [],
+}
+
+function buildMonthlyFinancials(
+  sales: Array<{
+    lot_id: string
+    sale_date: string
+    price_per_arroba: number
+    average_weight_kg: number
+    disclassification_discount: number
+  }>,
+  expenses: Array<{ amount: number; expense_date: string }>,
+  lotInitialQuantityById: Map<string, number>
+): MonthlyFinancial[] {
+  const monthMap = new Map<string, { revenue: number; cost: number }>()
+
+  for (const sale of sales) {
+    const month = sale.sale_date.substring(0, 7)
+    const quantity = lotInitialQuantityById.get(sale.lot_id) ?? 0
+    const grossRevenue = (quantity * sale.average_weight_kg / 15) * sale.price_per_arroba
+    const current = monthMap.get(month) ?? { revenue: 0, cost: 0 }
+    monthMap.set(month, { ...current, revenue: current.revenue + grossRevenue })
+  }
+
+  for (const expense of expenses) {
+    const month = expense.expense_date.substring(0, 7)
+    const current = monthMap.get(month) ?? { revenue: 0, cost: 0 }
+    monthMap.set(month, { ...current, cost: current.cost + expense.amount })
+  }
+
+  return Array.from(monthMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-6)
+    .map(([month, { revenue, cost }]) => ({
+      cost,
+      month,
+      result: revenue - cost,
+      revenue,
+    }))
 }
 
 function buildDashboardData(
@@ -209,6 +256,7 @@ function buildDashboardData(
       totalAreaHectares,
       treatmentCount,
     },
+    monthlyFinancials: [],
     speciesChart: Array.from(speciesTotals, ([species, total]) => ({
       species,
       total,
@@ -654,11 +702,11 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     .order("name", { ascending: true })
   const expensesPromise = context.supabase
     .from("expenses")
-    .select("id, amount")
+    .select("id, amount, expense_date")
     .eq("user_id", context.userId)
   const salesPromise = context.supabase
     .from("lot_sales")
-    .select("id, lot_id")
+    .select("id, lot_id, sale_date, price_per_arroba, average_weight_kg, disclassification_discount")
     .eq("user_id", context.userId)
 
   const [
@@ -708,7 +756,11 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     (salesResult.data ?? []) as Array<Pick<LotSale, "lot_id">>
   )
 
-  const data = buildDashboardData(
+  const lotInitialQuantityById = new Map(
+    (lotsResult.data ?? []).map((lot) => [lot.id, lot.initial_quantity])
+  )
+
+  const baseData = buildDashboardData(
     farmsResult.data ?? [],
     animalsResult.data ?? [],
     breedsResult.data ?? [],
@@ -716,6 +768,21 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     (expensesResult.data ?? []) as Array<{ amount: number }>,
     salesResult.data?.length ?? 0
   )
+
+  const data: DashboardData = {
+    ...baseData,
+    monthlyFinancials: buildMonthlyFinancials(
+      (salesResult.data ?? []) as Array<{
+        lot_id: string
+        sale_date: string
+        price_per_arroba: number
+        average_weight_kg: number
+        disclassification_discount: number
+      }>,
+      (expensesResult.data ?? []) as Array<{ amount: number; expense_date: string }>,
+      lotInitialQuantityById
+    ),
+  }
 
   if (errors.length > 0) {
     return {

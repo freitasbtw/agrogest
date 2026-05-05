@@ -69,6 +69,40 @@ function isQuantityZeroConstraintError(error: { code?: string; message?: string 
   )
 }
 
+async function deactivateLotAnimals(
+  context: AuthenticatedContext,
+  lotId: string,
+  saleDate: string
+): Promise<void> {
+  await context.supabase
+    .from("animals")
+    .update({
+      exit_date: saleDate,
+      exit_reason: "Venda do lote",
+      is_active: false,
+    })
+    .eq("is_active", true)
+    .eq("lot_id", lotId)
+    .eq("user_id", context.user.id)
+}
+
+async function reactivateLotAnimals(
+  context: AuthenticatedContext,
+  lotId: string
+): Promise<void> {
+  await context.supabase
+    .from("animals")
+    .update({
+      exit_date: null,
+      exit_reason: null,
+      exit_type: null,
+      is_active: true,
+    })
+    .eq("exit_reason", "Venda do lote")
+    .eq("lot_id", lotId)
+    .eq("user_id", context.user.id)
+}
+
 async function recordLotSaleWithoutRpc(
   context: AuthenticatedContext,
   input: LotSaleInput
@@ -159,6 +193,7 @@ async function recordLotSaleWithoutRpc(
 
   if (lotUpdateError) {
     if (isQuantityZeroConstraintError(lotUpdateError)) {
+      await deactivateLotAnimals(context, lot.id, input.sale_date)
       return NextResponse.json(
         {
           lot: { ...lot, quantity: 0 },
@@ -182,6 +217,7 @@ async function recordLotSaleWithoutRpc(
     )
   }
 
+  await deactivateLotAnimals(context, lot.id, input.sale_date)
   return NextResponse.json(
     {
       lot: updatedLot,
@@ -272,6 +308,7 @@ async function undoLotSaleWithoutRpc(
     )
   }
 
+  await reactivateLotAnimals(context, lot.id)
   return NextResponse.json({
     lot: updatedLot,
     sale: saleWithQuantity(sale, quantitySold),
@@ -351,6 +388,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonError("A API retornou uma venda em formato inesperado.", 500)
   }
 
+  await deactivateLotAnimals(context, response.data.lot.id, response.data.sale.sale_date)
+
   revalidatePath("/sales")
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
@@ -406,6 +445,8 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   if (!response.success) {
     return jsonError("A API retornou uma venda em formato inesperado.", 500)
   }
+
+  await reactivateLotAnimals(context, response.data.lot.id)
 
   revalidatePath("/sales")
   revalidatePath("/expenses")

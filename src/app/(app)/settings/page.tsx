@@ -1,39 +1,23 @@
 import { SlidersHorizontalIcon } from "lucide-react"
 
+import { BreedsManager } from "@/components/settings/breeds-manager"
 import { PageHeader } from "@/components/page-header"
-import { SettingsManager } from "@/components/settings/settings-manager"
 import { SetupNotice } from "@/components/setup-notice"
-import { getActivityLogs, getAnimalBreeds } from "@/lib/data/agro"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { getAnimalBreeds } from "@/lib/data/agro"
 
 export default async function SettingsPage() {
-  const supabase = await createSupabaseServerClient()
-  const userEmail =
-    supabase !== null
-      ? ((await supabase.auth.getClaims()).data?.claims?.email ?? "")
-      : ""
-
-  const [breedsResult, logsResult] = await Promise.all([
-    getAnimalBreeds(),
-    getActivityLogs(),
-  ])
-
-  const error = breedsResult.error ?? logsResult.error ?? null
+  const breedsResult = await getAnimalBreeds()
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        description="Racas, auditoria, perfil e gestao de dados."
+        description="Cadastro de racas de animais."
         icon={SlidersHorizontalIcon}
         stats={[{ value: breedsResult.data.length, label: "racas cadastradas" }]}
         title="Parametros"
       />
-      {error && <SetupNotice message={error} />}
-      <SettingsManager
-        initialBreeds={breedsResult.data}
-        initialLogs={logsResult.data}
-        userEmail={userEmail}
-      />
+      {breedsResult.error && <SetupNotice message={breedsResult.error} />}
+      <BreedsManager initialBreeds={breedsResult.data} />
     </div>
   )
 }

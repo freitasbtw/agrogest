@@ -10,6 +10,7 @@ import {
 
 import {
   HealthStatusChart,
+  ProfitabilityChart,
   SpeciesChart,
 } from "@/components/dashboard/dashboard-charts"
 import { SetupNotice } from "@/components/setup-notice"
@@ -228,6 +229,25 @@ export default async function DashboardPage() {
             ) : (
               <div className="flex h-56 items-center justify-center rounded-lg border text-sm text-muted-foreground">
                 Nenhum animal cadastrado.
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Rentabilidade mensal */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Rentabilidade mensal</CardTitle>
+            <CardDescription>Receita bruta de vendas vs despesas lancadas por mes</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {result.data.monthlyFinancials.length ? (
+              <ProfitabilityChart monthlyFinancials={result.data.monthlyFinancials} />
+            ) : (
+              <div className="flex h-56 items-center justify-center rounded-lg border text-sm text-muted-foreground">
+                Sem dados financeiros para exibir.
               </div>
             )}
           </CardContent>

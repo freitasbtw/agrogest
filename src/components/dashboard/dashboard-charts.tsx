@@ -1,12 +1,13 @@
 "use client"
 
-import { Bar, BarChart, CartesianGrid, Cell, XAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Cell, Legend, XAxis, YAxis } from "recharts"
 
 import {
   animalHealthStatusLabels,
   animalSpeciesLabels,
 } from "@/lib/schemas/agro"
 import type { AnimalHealthStatus, AnimalSpecies } from "@/lib/supabase/database.types"
+import type { MonthlyFinancial } from "@/lib/data/agro"
 import {
   ChartContainer,
   ChartTooltip,
@@ -87,6 +88,69 @@ export function HealthStatusChart({ healthChart }: DashboardChartsProps) {
             <Cell key={index} fill={entry.color} />
           ))}
         </Bar>
+      </BarChart>
+    </ChartContainer>
+  )
+}
+
+const profitabilityChartConfig = {
+  revenue: { color: BRAND_GREEN_DARK, label: "Receita" },
+  cost: { color: BRAND_ORANGE, label: "Custo" },
+} satisfies ChartConfig
+
+function formatMonthLabel(value: string): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    month: "short",
+    year: "2-digit",
+  }).format(new Date(`${value}-01T00:00:00`))
+}
+
+function formatCurrencyShort(value: number): string {
+  if (Math.abs(value) >= 1000) {
+    return new Intl.NumberFormat("pt-BR", {
+      currency: "BRL",
+      maximumFractionDigits: 0,
+      notation: "compact",
+      style: "currency",
+    }).format(value)
+  }
+  return new Intl.NumberFormat("pt-BR", {
+    currency: "BRL",
+    maximumFractionDigits: 0,
+    style: "currency",
+  }).format(value)
+}
+
+export function ProfitabilityChart({
+  monthlyFinancials,
+}: {
+  monthlyFinancials: MonthlyFinancial[]
+}) {
+  const data = monthlyFinancials.map((item) => ({
+    ...item,
+    name: formatMonthLabel(item.month),
+  }))
+
+  return (
+    <ChartContainer className="h-56 w-full" config={profitabilityChartConfig}>
+      <BarChart accessibilityLayer data={data}>
+        <CartesianGrid vertical={false} />
+        <XAxis
+          axisLine={false}
+          dataKey="name"
+          tickLine={false}
+          tickMargin={10}
+        />
+        <YAxis
+          axisLine={false}
+          tickFormatter={formatCurrencyShort}
+          tickLine={false}
+          width={72}
+        />
+        <ChartTooltip content={<ChartTooltipContent />} />
+        <Legend />
+        <Bar dataKey="revenue" fill={BRAND_GREEN_DARK} name="Receita" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="cost" fill={BRAND_ORANGE} name="Custo" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ChartContainer>
   )

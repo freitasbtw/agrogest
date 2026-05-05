@@ -7,11 +7,13 @@ import {
   ChartNoAxesCombinedIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClipboardListIcon,
   HandshakeIcon,
   MapPinnedIcon,
   ReceiptTextIcon,
   SkullIcon,
   SlidersHorizontalIcon,
+  UserIcon,
 } from "lucide-react"
 import { useState } from "react"
 
@@ -25,41 +27,15 @@ type AppShellProps = {
 }
 
 const navigation = [
-  {
-    href: "/dashboard",
-    icon: ChartNoAxesCombinedIcon,
-    label: "Dashboard",
-  },
-  {
-    href: "/farms",
-    icon: MapPinnedIcon,
-    label: "Fazendas",
-  },
-  {
-    href: "/animals",
-    icon: BeefIcon,
-    label: "Animais",
-  },
-  {
-    href: "/losses",
-    icon: SkullIcon,
-    label: "Baixas",
-  },
-  {
-    href: "/expenses",
-    icon: ReceiptTextIcon,
-    label: "Financeiro",
-  },
-  {
-    href: "/sales",
-    icon: HandshakeIcon,
-    label: "Vendas",
-  },
-  {
-    href: "/settings",
-    icon: SlidersHorizontalIcon,
-    label: "Parametros",
-  },
+  { href: "/dashboard", icon: ChartNoAxesCombinedIcon, label: "Dashboard" },
+  { href: "/farms", icon: MapPinnedIcon, label: "Fazendas" },
+  { href: "/animals", icon: BeefIcon, label: "Animais" },
+  { href: "/losses", icon: SkullIcon, label: "Baixas" },
+  { href: "/expenses", icon: ReceiptTextIcon, label: "Despesas" },
+  { href: "/sales", icon: HandshakeIcon, label: "Vendas" },
+  { href: "/settings", icon: SlidersHorizontalIcon, label: "Parametros" },
+  { href: "/audit", icon: ClipboardListIcon, label: "Logs" },
+  { href: "/account", icon: UserIcon, label: "Configuracoes" },
 ]
 
 export function AppShell({ children, userEmail }: AppShellProps) {

@@ -642,7 +642,7 @@ export function SalesManager({
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Card>
           <CardHeader>
             <CardTitle>Receita bruta</CardTitle>
@@ -655,15 +655,16 @@ export function SalesManager({
             </CardAction>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-2xl font-semibold tabular-nums">
               {formatCurrency(totals.grossRevenue)}
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">base de calculo</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle>Funrural</CardTitle>
-            <CardDescription>1,63% sobre receita</CardDescription>
+            <CardDescription>INSS + RAT + Senar</CardDescription>
             <CardAction>
               <PercentIcon
                 aria-hidden="true"
@@ -672,15 +673,20 @@ export function SalesManager({
             </CardAction>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-2xl font-semibold tabular-nums">
               {formatCurrency(totals.funruralAmount)}
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {totals.grossRevenue > 0
+                ? `${formatNumber((totals.funruralAmount / totals.grossRevenue) * 100)}% da ROB`
+                : "—"}
+            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Liquido</CardTitle>
-            <CardDescription>Apos descontos e encargos</CardDescription>
+            <CardTitle>Receita liquida</CardTitle>
+            <CardDescription>Apos Funrural e descontos</CardDescription>
             <CardAction>
               <HandshakeIcon
                 aria-hidden="true"
@@ -689,15 +695,42 @@ export function SalesManager({
             </CardAction>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-2xl font-semibold tabular-nums">
               {formatCurrency(totals.netRevenue)}
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {totals.grossRevenue > 0
+                ? `${formatNumber((totals.netRevenue / totals.grossRevenue) * 100)}% da ROB`
+                : "—"}
+            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Resultado</CardTitle>
-            <CardDescription>Liquido menos custo</CardDescription>
+            <CardTitle>CPV</CardTitle>
+            <CardDescription>Custo do produto vendido</CardDescription>
+            <CardAction>
+              <DatabaseIcon
+                aria-hidden="true"
+                className="size-5 text-muted-foreground"
+              />
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-semibold tabular-nums">
+              {formatCurrency(totals.costTotal)}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {totals.grossRevenue > 0
+                ? `${formatNumber((totals.costTotal / totals.grossRevenue) * 100)}% da ROB`
+                : "—"}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Resultado liquido</CardTitle>
+            <CardDescription>Receita liquida menos CPV</CardDescription>
             <CardAction>
               <TrendingUpIcon
                 aria-hidden="true"
@@ -706,9 +739,14 @@ export function SalesManager({
             </CardAction>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-2xl font-semibold tabular-nums">
               {formatCurrency(totals.result)}
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {totals.grossRevenue > 0
+                ? `${formatNumber((totals.result / totals.grossRevenue) * 100)}% da ROB`
+                : "—"}
+            </p>
           </CardContent>
         </Card>
       </section>
