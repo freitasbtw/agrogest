@@ -142,16 +142,17 @@ function buildMonthlyFinancials(
     price_per_arroba: number
     average_weight_kg: number
     disclassification_discount: number
+    quantity_sold: number
   }>,
-  expenses: Array<{ amount: number; expense_date: string }>,
-  lotInitialQuantityById: Map<string, number>
+  expenses: Array<{ amount: number; expense_date: string }>
 ): MonthlyFinancial[] {
   const monthMap = new Map<string, { revenue: number; cost: number }>()
 
   for (const sale of sales) {
     const month = sale.sale_date.substring(0, 7)
-    const quantity = lotInitialQuantityById.get(sale.lot_id) ?? 0
-    const grossRevenue = (quantity * sale.average_weight_kg / 15) * sale.price_per_arroba
+    const grossRevenue =
+      (sale.quantity_sold * sale.average_weight_kg / 15) *
+      sale.price_per_arroba
     const current = monthMap.get(month) ?? { revenue: 0, cost: 0 }
     monthMap.set(month, { ...current, revenue: current.revenue + grossRevenue })
   }
@@ -264,23 +265,6 @@ function buildDashboardData(
   }
 }
 
-function normalizeSoldLotBalances(
-  lots: AnimalLot[],
-  sales: Array<Pick<LotSale, "lot_id">>
-): AnimalLot[] {
-  if (sales.length === 0) {
-    return lots
-  }
-
-  const soldLotIds = new Set(sales.map((sale) => sale.lot_id))
-
-  return lots.map((lot) =>
-    soldLotIds.has(lot.id) && lot.quantity !== 0
-      ? { ...lot, quantity: 0 }
-      : lot
-  )
-}
-
 function animalLotsLoadError(error: SupabaseLoadError): string {
   if (isMissingSupabaseTable(error, "animal_lots")) {
     return animalLotsMigrationMessage()
@@ -383,23 +367,8 @@ export async function getAnimalLots(): Promise<AgroDataResult<AnimalLot[]>> {
     }
   }
 
-  const salesResult = await context.supabase
-    .from("lot_sales")
-    .select("lot_id")
-    .eq("user_id", context.userId)
-
-  if (salesResult.error) {
-    return {
-      data,
-      error: isMissingSupabaseTable(salesResult.error, "lot_sales")
-        ? lotSalesMigrationMessage()
-        : "Nao foi possivel aplicar o saldo vendido dos lotes.",
-      isConfigured: true,
-    }
-  }
-
   return {
-    data: normalizeSoldLotBalances(data, salesResult.data ?? []),
+    data,
     error: null,
     isConfigured: true,
   }
@@ -462,6 +431,72 @@ export async function getAnimals(): Promise<AgroDataResult<Animal[]>> {
   }
 
   return { data, error: null, isConfigured: true }
+}
+
+export async function getAllAnimals(): Promise<AgroDataResult<Animal[]>> {
+  const context = await getAuthenticatedDataContext()
+
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig([])
+  }
+
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession([])
+  }
+
+  const { data, error } = await context.supabase
+    .from("animals")
+    .select("*")
+    .eq("user_id", context.userId)
+    .order("entry_date", { ascending: false })
+    .order("created_at", { ascending: false })
+
+  if (error) {
+    return {
+      data: [],
+      error: animalsLoadError(error),
+      isConfigured: true,
+    }
+  }
+
+  return { data, error: null, isConfigured: true }
+}
+
+export async function getSoldAnimals(): Promise<AgroDataResult<Animal[]>> {
+  const context = await getAuthenticatedDataContext()
+
+  if (context.status === "unconfigured") {
+    return emptyForMissingConfig([])
+  }
+
+  if (context.status === "unauthenticated") {
+    return emptyForInvalidSession([])
+  }
+
+  const { data, error } = await context.supabase
+    .from("animals")
+    .select("*")
+    .eq("user_id", context.userId)
+    .eq("is_active", false)
+    .not("exit_reason", "is", null)
+    .order("exit_date", { ascending: false })
+    .order("updated_at", { ascending: false })
+
+  if (error) {
+    return {
+      data: [],
+      error: animalsLoadError(error),
+      isConfigured: true,
+    }
+  }
+
+  return {
+    data: (data ?? []).filter((animal) =>
+      animal.exit_reason?.startsWith("Venda do lote")
+    ),
+    error: null,
+    isConfigured: true,
+  }
 }
 
 export async function getAnimalLotLosses(): Promise<AgroDataResult<AnimalLotLoss[]>> {
@@ -706,7 +741,7 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     .eq("user_id", context.userId)
   const salesPromise = context.supabase
     .from("lot_sales")
-    .select("id, lot_id, sale_date, price_per_arroba, average_weight_kg, disclassification_discount")
+    .select("id, lot_id, sale_date, price_per_arroba, average_weight_kg, disclassification_discount, quantity_sold")
     .eq("user_id", context.userId)
 
   const [
@@ -751,14 +786,7 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     )
   }
 
-  const lots = normalizeSoldLotBalances(
-    lotsResult.data ?? [],
-    (salesResult.data ?? []) as Array<Pick<LotSale, "lot_id">>
-  )
-
-  const lotInitialQuantityById = new Map(
-    (lotsResult.data ?? []).map((lot) => [lot.id, lot.initial_quantity])
-  )
+  const lots = lotsResult.data ?? []
 
   const baseData = buildDashboardData(
     farmsResult.data ?? [],
@@ -778,9 +806,9 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
         price_per_arroba: number
         average_weight_kg: number
         disclassification_discount: number
+        quantity_sold: number
       }>,
-      (expensesResult.data ?? []) as Array<{ amount: number; expense_date: string }>,
-      lotInitialQuantityById
+      (expensesResult.data ?? []) as Array<{ amount: number; expense_date: string }>
     ),
   }
 

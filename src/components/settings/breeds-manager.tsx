@@ -2,11 +2,11 @@
 
 import { useMemo, useState } from "react"
 import {
+  CheckIcon,
   LoaderCircleIcon,
   PencilIcon,
   PlusIcon,
   Trash2Icon,
-  XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -21,6 +21,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -76,7 +84,8 @@ function breedToDraft(breed: AnimalBreed): BreedDraft {
 export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
   const [breeds, setBreeds] = useState(initialBreeds)
   const [draft, setDraft] = useState<BreedDraft>(emptyDraft)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingBreed, setEditingBreed] = useState<AnimalBreed | null>(null)
+  const [editDraft, setEditDraft] = useState<BreedDraft>(emptyDraft)
   const [error, setError] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
 
@@ -88,15 +97,14 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
     return totals
   }, [breeds])
 
-  function resetForm() {
-    setDraft(emptyDraft)
-    setEditingId(null)
+  function startEdit(breed: AnimalBreed) {
+    setEditDraft(breedToDraft(breed))
+    setEditingBreed(breed)
     setError(null)
   }
 
-  function startEdit(breed: AnimalBreed) {
-    setDraft(breedToDraft(breed))
-    setEditingId(breed.id)
+  function cancelEdit() {
+    setEditingBreed(null)
     setError(null)
   }
 
@@ -104,7 +112,6 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
     event.preventDefault()
     setError(null)
     setIsPending(true)
-    const isEditing = editingId !== null
 
     const payload = {
       name: draft.name,
@@ -112,14 +119,11 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
     }
 
     try {
-      const response = await fetch(
-        editingId ? `/api/animal-breeds/${editingId}` : "/api/animal-breeds",
-        {
-          body: JSON.stringify(payload),
-          headers: { "Content-Type": "application/json" },
-          method: editingId ? "PATCH" : "POST",
-        }
-      )
+      const response = await fetch("/api/animal-breeds", {
+        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      })
 
       const body = await readResponseJson(response)
 
@@ -138,17 +142,9 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
         return
       }
 
-      setBreeds((current) =>
-        editingId
-          ? current.map((breed) =>
-              breed.id === parsed.data.breed.id ? parsed.data.breed : breed
-            )
-          : [parsed.data.breed, ...current]
-      )
-      resetForm()
-      toast.success(
-        isEditing ? "Raca atualizada com sucesso." : "Raca cadastrada com sucesso."
-      )
+      setBreeds((current) => [parsed.data.breed, ...current])
+      setDraft(emptyDraft)
+      toast.success("Raca cadastrada com sucesso.")
     } catch {
       setError("Nao foi possivel conectar a API de racas.")
       toast.error("Nao foi possivel conectar a API de racas.")
@@ -157,9 +153,51 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
     }
   }
 
-  async function deleteBreed(breed: AnimalBreed) {
-    setError(null)
+  async function handleSaveEdit() {
+    if (!editingBreed) return
+    setIsPending(true)
 
+    const payload = {
+      name: editDraft.name,
+      species: editDraft.species,
+    }
+
+    try {
+      const response = await fetch(`/api/animal-breeds/${editingBreed.id}`, {
+        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        const message = apiErrorMessage(body, "Nao foi possivel atualizar a raca.")
+        toast.error(message)
+        return
+      }
+
+      const parsed = animalBreedResponseSchema.safeParse(body)
+
+      if (!parsed.success) {
+        toast.error("A API retornou uma raca em formato inesperado.")
+        return
+      }
+
+      setBreeds((current) =>
+        current.map((breed) =>
+          breed.id === parsed.data.breed.id ? parsed.data.breed : breed
+        )
+      )
+      cancelEdit()
+      toast.success("Raca atualizada com sucesso.")
+    } catch {
+      toast.error("Nao foi possivel conectar a API de racas.")
+    } finally {
+      setIsPending(false)
+    }
+  }
+
+  async function deleteBreed(breed: AnimalBreed) {
     try {
       const response = await fetch(`/api/animal-breeds/${breed.id}`, {
         method: "DELETE",
@@ -168,18 +206,14 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
 
       if (!response.ok) {
         const message = apiErrorMessage(body, "Nao foi possivel remover a raca.")
-        setError(message)
         toast.error(message)
         return
       }
 
       setBreeds((current) => current.filter((item) => item.id !== breed.id))
-      if (editingId === breed.id) {
-        resetForm()
-      }
+      if (editingBreed?.id === breed.id) cancelEdit()
       toast.success("Raca removida com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de racas.")
       toast.error("Nao foi possivel conectar a API de racas.")
     }
   }
@@ -188,7 +222,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
     <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
       <Card>
         <CardHeader>
-          <CardTitle>{editingId ? "Editar raca" : "Nova raca"}</CardTitle>
+          <CardTitle>Nova raca</CardTitle>
           <CardDescription>
             As racas cadastradas aparecem nos menus de animal e lote.
           </CardDescription>
@@ -243,27 +277,14 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
                 </Select>
               </Field>
             </FieldGroup>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button disabled={isPending} type="submit">
-                {isPending ? (
-                  <LoaderCircleIcon data-icon="inline-start" />
-                ) : (
-                  <PlusIcon data-icon="inline-start" />
-                )}
-                {editingId ? "Salvar" : "Cadastrar"}
-              </Button>
-              {editingId && (
-                <Button
-                  disabled={isPending}
-                  onClick={resetForm}
-                  type="button"
-                  variant="outline"
-                >
-                  <XIcon data-icon="inline-start" />
-                  Cancelar
-                </Button>
+            <Button disabled={isPending} type="submit">
+              {isPending ? (
+                <LoaderCircleIcon data-icon="inline-start" />
+              ) : (
+                <PlusIcon data-icon="inline-start" />
               )}
-            </div>
+              Cadastrar
+            </Button>
           </form>
         </CardContent>
       </Card>
@@ -276,12 +297,12 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table className="min-w-[560px]">
+          <Table className="min-w-[480px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Raca</TableHead>
                 <TableHead>Especie</TableHead>
-                <TableHead className="text-right">Acoes</TableHead>
+                <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -295,24 +316,27 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-col justify-end gap-2 sm:flex-row">
+                      <div className="flex items-center justify-end gap-1">
                         <Button
                           onClick={() => startEdit(breed)}
-                          size="sm"
-                          variant="outline"
+                          size="icon"
+                          title="Editar"
+                          variant="ghost"
                         >
-                          <PencilIcon data-icon="inline-start" />
-                          Editar
+                          <PencilIcon aria-hidden="true" className="size-4" />
                         </Button>
                         <ConfirmAction
                           confirmLabel="Remover"
-                          description={`A raca ${breed.name} sera removida do cadastro.`}
+                          description={`A raca "${breed.name}" sera removida do cadastro.`}
                           onConfirm={() => deleteBreed(breed)}
                           title="Remover raca?"
                         >
-                          <Button size="sm" variant="destructive">
-                            <Trash2Icon data-icon="inline-start" />
-                            Remover
+                          <Button
+                            size="icon"
+                            title="Remover"
+                            variant="ghost"
+                          >
+                            <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
                           </Button>
                         </ConfirmAction>
                       </div>
@@ -333,6 +357,64 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
           </Table>
         </CardContent>
       </Card>
+
+      {/* Edit dialog */}
+      <Dialog
+        onOpenChange={(open) => { if (!open) cancelEdit() }}
+        open={editingBreed !== null}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar raca</DialogTitle>
+          </DialogHeader>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="edit-breed-name">Nome da raca</FieldLabel>
+              <Input
+                id="edit-breed-name"
+                maxLength={80}
+                onChange={(e) => setEditDraft((d) => ({ ...d, name: e.target.value }))}
+                required
+                value={editDraft.name}
+              />
+            </Field>
+            <Field>
+              <FieldLabel>Especie</FieldLabel>
+              <Select<AnimalSpecies>
+                items={speciesItems}
+                onValueChange={(value) => {
+                  if (value !== null) setEditDraft((d) => ({ ...d, species: value }))
+                }}
+                value={editDraft.species}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {speciesItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <DialogClose disabled={isPending}>Cancelar</DialogClose>
+            <Button disabled={isPending} onClick={handleSaveEdit}>
+              {isPending ? (
+                <LoaderCircleIcon data-icon="inline-start" />
+              ) : (
+                <CheckIcon data-icon="inline-start" />
+              )}
+              Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

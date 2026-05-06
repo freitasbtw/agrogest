@@ -226,12 +226,19 @@ export const expenseInputSchema = z.object({
   lot_ids: z.array(z.string().uuid()).min(1).max(200),
 })
 
+export const expenseUpdateSchema = z.object({
+  amount: z.number().finite().positive().max(9999999999).optional(),
+  description: z.string().trim().min(2).max(160).optional(),
+  expense_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+})
+
 export const lotSaleInputSchema = z.object({
   average_weight_kg: z.number().finite().positive().max(99999999),
   buyer_name: z.string().trim().min(2).max(160),
   disclassification_discount: z.number().finite().min(0).max(9999999999),
   lot_id: z.string().uuid(),
   price_per_arroba: z.number().finite().positive().max(9999999999),
+  quantity_sold: z.number().int().positive().max(999999),
   sale_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 })
 
@@ -477,6 +484,7 @@ export type AnimalInput = z.infer<typeof animalInputSchema>
 export type AnimalLossInput = z.infer<typeof animalLossInputSchema>
 export type AnimalLotInput = z.infer<typeof animalLotInputSchema>
 export type ExpenseInput = z.infer<typeof expenseInputSchema>
+export type ExpenseUpdateInput = z.infer<typeof expenseUpdateSchema>
 export type LotSaleInput = z.infer<typeof lotSaleInputSchema>
 export type LotSaleUndoInput = z.infer<typeof lotSaleUndoInputSchema>
 export type SalePriceReferenceInput = z.infer<

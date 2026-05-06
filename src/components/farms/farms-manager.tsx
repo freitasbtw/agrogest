@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import {
+  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   LoaderCircleIcon,
@@ -9,7 +10,6 @@ import {
   PlusIcon,
   SearchIcon,
   Trash2Icon,
-  XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -24,6 +24,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -94,7 +102,8 @@ function formatArea(value: number): string {
 export function FarmsManager({ initialFarms }: FarmsManagerProps) {
   const [farms, setFarms] = useState(initialFarms)
   const [draft, setDraft] = useState<FarmDraft>(emptyDraft)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingFarm, setEditingFarm] = useState<Farm | null>(null)
+  const [editDraft, setEditDraft] = useState<FarmDraft>(emptyDraft)
   const [error, setError] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
   const [search, setSearch] = useState("")
@@ -148,15 +157,14 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
       : <ChevronDownIcon aria-hidden="true" className="ml-1 inline size-3" />
   }
 
-  function resetForm() {
-    setDraft(emptyDraft)
-    setEditingId(null)
+  function startEdit(farm: Farm) {
+    setEditDraft(farmToDraft(farm))
+    setEditingFarm(farm)
     setError(null)
   }
 
-  function startEdit(farm: Farm) {
-    setDraft(farmToDraft(farm))
-    setEditingId(farm.id)
+  function cancelEdit() {
+    setEditingFarm(null)
     setError(null)
   }
 
@@ -164,7 +172,6 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
     event.preventDefault()
     setError(null)
     setIsPending(true)
-    const isEditing = editingId !== null
 
     const payload = {
       area_hectares: Number(draft.area_hectares),
@@ -173,71 +180,103 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
       name: draft.name,
     }
 
-    const response = await fetch(
-      editingId ? `/api/farms/${editingId}` : "/api/farms",
-      {
+    try {
+      const response = await fetch("/api/farms", {
         body: JSON.stringify(payload),
         headers: { "Content-Type": "application/json" },
-        method: editingId ? "PATCH" : "POST",
+        method: "POST",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        const message = apiErrorMessage(body, "Nao foi possivel salvar a fazenda.")
+        setError(message)
+        toast.error(message)
+        return
       }
-    )
 
-    const body = await readResponseJson(response)
+      const parsed = farmResponseSchema.safeParse(body)
 
-    if (!response.ok) {
-      const message = apiErrorMessage(body, "Nao foi possivel salvar a fazenda.")
-      setError(message)
-      toast.error(message)
+      if (!parsed.success) {
+        setError("A API retornou uma fazenda em formato inesperado.")
+        toast.error("A API retornou uma fazenda em formato inesperado.")
+        return
+      }
+
+      setFarms((current) => [parsed.data.farm, ...current])
+      setDraft(emptyDraft)
+      toast.success("Fazenda cadastrada com sucesso.")
+    } catch {
+      setError("Nao foi possivel conectar a API de fazendas.")
+      toast.error("Nao foi possivel conectar a API de fazendas.")
+    } finally {
       setIsPending(false)
-      return
+    }
+  }
+
+  async function handleSaveEdit() {
+    if (!editingFarm) return
+    const farmId = editingFarm.id
+    setError(null)
+    setIsPending(true)
+
+    const payload = {
+      area_hectares: Number(editDraft.area_hectares),
+      culture_type: editDraft.culture_type,
+      location: editDraft.location,
+      name: editDraft.name,
     }
 
-    const parsed = farmResponseSchema.safeParse(body)
+    try {
+      const response = await fetch(`/api/farms/${farmId}`, {
+        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      })
+      const body = await readResponseJson(response)
 
-    if (!parsed.success) {
-      setError("A API retornou uma fazenda em formato inesperado.")
-      toast.error("A API retornou uma fazenda em formato inesperado.")
+      if (!response.ok) {
+        const message = apiErrorMessage(body, "Nao foi possivel atualizar a fazenda.")
+        toast.error(message)
+        return
+      }
+
+      const parsed = farmResponseSchema.safeParse(body)
+
+      if (!parsed.success) {
+        toast.error("A API retornou uma fazenda em formato inesperado.")
+        return
+      }
+
+      setFarms((current) =>
+        current.map((farm) =>
+          farm.id === parsed.data.farm.id ? parsed.data.farm : farm
+        )
+      )
+      cancelEdit()
+      toast.success("Fazenda atualizada com sucesso.")
+    } catch {
+      toast.error("Nao foi possivel conectar a API de fazendas.")
+    } finally {
       setIsPending(false)
-      return
     }
-
-    setFarms((current) =>
-      editingId
-        ? current.map((farm) =>
-            farm.id === parsed.data.farm.id ? parsed.data.farm : farm
-          )
-        : [parsed.data.farm, ...current]
-    )
-    resetForm()
-    toast.success(
-      isEditing
-        ? "Fazenda atualizada com sucesso."
-        : "Fazenda cadastrada com sucesso."
-    )
-    setIsPending(false)
   }
 
   async function deleteFarm(farm: Farm) {
-    setError(null)
-
     try {
       const response = await fetch(`/api/farms/${farm.id}`, { method: "DELETE" })
       const body = await readResponseJson(response)
 
       if (!response.ok) {
         const message = apiErrorMessage(body, "Nao foi possivel remover a fazenda.")
-        setError(message)
         toast.error(message)
         return
       }
 
       setFarms((current) => current.filter((item) => item.id !== farm.id))
-      if (editingId === farm.id) {
-        resetForm()
-      }
+      if (editingFarm?.id === farm.id) cancelEdit()
       toast.success("Fazenda removida com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de fazendas.")
       toast.error("Nao foi possivel conectar a API de fazendas.")
     }
   }
@@ -246,7 +285,7 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
     <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
       <Card>
         <CardHeader>
-          <CardTitle>{editingId ? "Editar fazenda" : "Nova fazenda"}</CardTitle>
+          <CardTitle>Nova fazenda</CardTitle>
           <CardDescription>Cadastre propriedades, area e cultura principal.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -328,22 +367,14 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
                 </Select>
               </Field>
             </FieldGroup>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button disabled={isPending} type="submit">
-                {isPending ? (
-                  <LoaderCircleIcon data-icon="inline-start" />
-                ) : (
-                  <PlusIcon data-icon="inline-start" />
-                )}
-                {editingId ? "Salvar" : "Cadastrar"}
-              </Button>
-              {editingId && (
-                <Button disabled={isPending} onClick={resetForm} type="button" variant="outline">
-                  <XIcon data-icon="inline-start" />
-                  Cancelar
-                </Button>
+            <Button disabled={isPending} type="submit">
+              {isPending ? (
+                <LoaderCircleIcon data-icon="inline-start" />
+              ) : (
+                <PlusIcon data-icon="inline-start" />
               )}
-            </div>
+              Cadastrar
+            </Button>
           </form>
         </CardContent>
       </Card>
@@ -388,7 +419,7 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
                 >
                   Area {sortIcon("area_hectares")}
                 </TableHead>
-                <TableHead className="text-right">Acoes</TableHead>
+                <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -406,20 +437,27 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
                       {formatArea(farm.area_hectares)} ha
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-col justify-end gap-2 sm:flex-row">
-                        <Button onClick={() => startEdit(farm)} size="sm" variant="outline">
-                          <PencilIcon data-icon="inline-start" />
-                          Editar
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          onClick={() => startEdit(farm)}
+                          size="icon"
+                          title="Editar"
+                          variant="ghost"
+                        >
+                          <PencilIcon aria-hidden="true" className="size-4" />
                         </Button>
                         <ConfirmAction
                           confirmLabel="Remover"
-                          description={`A fazenda ${farm.name} sera removida do cadastro.`}
+                          description={`A fazenda "${farm.name}" sera removida do cadastro.`}
                           onConfirm={() => deleteFarm(farm)}
                           title="Remover fazenda?"
                         >
-                          <Button size="sm" variant="destructive">
-                            <Trash2Icon data-icon="inline-start" />
-                            Remover
+                          <Button
+                            size="icon"
+                            title="Remover"
+                            variant="ghost"
+                          >
+                            <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
                           </Button>
                         </ConfirmAction>
                       </div>
@@ -439,6 +477,86 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
           </Table>
         </CardContent>
       </Card>
+
+      {/* Edit dialog */}
+      <Dialog
+        onOpenChange={(open) => { if (!open) cancelEdit() }}
+        open={editingFarm !== null}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar fazenda</DialogTitle>
+          </DialogHeader>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="edit-farm-name">Nome</FieldLabel>
+              <Input
+                id="edit-farm-name"
+                maxLength={120}
+                onChange={(e) => setEditDraft((d) => ({ ...d, name: e.target.value }))}
+                required
+                value={editDraft.name}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="edit-farm-location">Localizacao</FieldLabel>
+              <Input
+                id="edit-farm-location"
+                maxLength={160}
+                onChange={(e) => setEditDraft((d) => ({ ...d, location: e.target.value }))}
+                required
+                value={editDraft.location}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="edit-farm-area">Area em hectares</FieldLabel>
+              <Input
+                id="edit-farm-area"
+                min="0"
+                onChange={(e) => setEditDraft((d) => ({ ...d, area_hectares: e.target.value }))}
+                required
+                step="0.01"
+                type="number"
+                value={editDraft.area_hectares}
+              />
+            </Field>
+            <Field>
+              <FieldLabel>Tipo de cultura</FieldLabel>
+              <Select<CultureType>
+                items={cultureItems}
+                onValueChange={(value) => {
+                  if (value !== null) setEditDraft((d) => ({ ...d, culture_type: value }))
+                }}
+                value={editDraft.culture_type}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {cultureItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <DialogClose disabled={isPending}>Cancelar</DialogClose>
+            <Button disabled={isPending} onClick={handleSaveEdit}>
+              {isPending ? (
+                <LoaderCircleIcon data-icon="inline-start" />
+              ) : (
+                <CheckIcon data-icon="inline-start" />
+              )}
+              Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

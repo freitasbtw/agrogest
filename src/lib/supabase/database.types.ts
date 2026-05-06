@@ -577,6 +577,7 @@ export type Database = {
           p_disclassification_discount: number
           p_lot_id: string
           p_price_per_arroba: number
+          p_quantity_sold: number
           p_sale_date: string
         }
         Returns: Json
@@ -672,6 +673,7 @@ export type AnimalLotLossInsert =
   Database["public"]["Tables"]["animal_lot_losses"]["Insert"]
 export type Expense = Database["public"]["Tables"]["expenses"]["Row"]
 export type ExpenseInsert = Database["public"]["Tables"]["expenses"]["Insert"]
+export type ExpenseUpdate = Database["public"]["Tables"]["expenses"]["Update"]
 export type ExpenseAllocation =
   Database["public"]["Tables"]["expense_allocations"]["Row"]
 export type ExpenseAllocationInsert =

@@ -65,7 +65,7 @@ export function salePriceReferencesMigrationMessage(): string {
 }
 
 export function lotSaleOperationsMigrationMessage(): string {
-  return "As funcoes transacionais de venda de lotes ainda nao existem no Supabase remoto. Aplique a migration supabase/migrations/20260430123000_atomic_lot_sale_functions.sql no projeto configurado."
+  return "As funcoes transacionais de venda de lotes ainda nao estao atualizadas no Supabase remoto. Aplique as migrations de vendas, incluindo supabase/migrations/20260505120000_allow_partial_lot_sales.sql."
 }
 
 export function atomicOperationsMigrationMessage(): string {

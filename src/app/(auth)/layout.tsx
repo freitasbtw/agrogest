@@ -20,7 +20,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
 
         <div className="relative flex flex-col gap-4">
           <blockquote className="font-heading text-3xl font-bold leading-tight">
-            "Gestao que faz o campo avancar"
+            &quot;Gestao que faz o campo avancar&quot;
           </blockquote>
           <p className="text-base text-primary-foreground/70">
             Plataforma de gestao agropecuaria para produtores que buscam

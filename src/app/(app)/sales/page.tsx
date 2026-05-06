@@ -8,21 +8,30 @@ import {
   getExpenseData,
   getLotSales,
   getSalePriceReferences,
+  getSoldAnimals,
 } from "@/lib/data/agro"
 
 export default async function SalesPage() {
-  const [salesResult, lotsResult, expensesResult, referencesResult] =
+  const [
+    salesResult,
+    lotsResult,
+    expensesResult,
+    referencesResult,
+    soldAnimalsResult,
+  ] =
     await Promise.all([
       getLotSales(),
       getAnimalLots(),
       getExpenseData(),
       getSalePriceReferences(),
+      getSoldAnimals(),
     ])
   const errors = [
     salesResult.error,
     lotsResult.error,
     expensesResult.error,
     referencesResult.error,
+    soldAnimalsResult.error,
   ].filter(Boolean)
   const error = errors.length > 0 ? errors.join(" ") : null
 
@@ -31,7 +40,6 @@ export default async function SalesPage() {
       <PageHeader
         description="Gerencie receita por arroba, Funrural, descontos e resultado liquido por lote."
         icon={HandshakeIcon}
-        stats={[{ value: salesResult.data.length, label: "vendas de lote" }]}
         title="Vendas de Lotes"
       />
       {error && <SetupNotice message={error} />}
@@ -39,6 +47,7 @@ export default async function SalesPage() {
         allocations={expensesResult.data.allocations}
         initialPriceReferences={referencesResult.data}
         initialSales={salesResult.data}
+        initialSoldAnimals={soldAnimalsResult.data}
         lots={lotsResult.data}
       />
     </div>

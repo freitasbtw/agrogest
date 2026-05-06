@@ -28,6 +28,31 @@ export async function DELETE() {
   const { error: e4 } = await supabase.from("expenses").delete().eq("user_id", uid)
   if (e4) return jsonError(`Erro ao limpar expenses: ${e4.message}`, 500)
 
+  const [
+    { count: remainingExpenseAllocations, error: remainingAllocationsError },
+    { count: remainingExpenses, error: remainingExpensesError },
+  ] = await Promise.all([
+    supabase
+      .from("expense_allocations")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", uid),
+    supabase
+      .from("expenses")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", uid),
+  ])
+
+  if (remainingAllocationsError || remainingExpensesError) {
+    return jsonError("Nao foi possivel confirmar a limpeza das despesas.", 500)
+  }
+
+  if ((remainingExpenseAllocations ?? 0) > 0 || (remainingExpenses ?? 0) > 0) {
+    return jsonError(
+      "As despesas nao foram removidas. Aplique a migration de permissao de exclusao de despesas.",
+      500
+    )
+  }
+
   const { error: e5 } = await supabase.from("animal_lot_losses").delete().eq("user_id", uid)
   if (e5) return jsonError(`Erro ao limpar animal_lot_losses: ${e5.message}`, 500)
 

@@ -17,7 +17,6 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client"
 
 export function ProfileForm({ userEmail }: { userEmail: string }) {
   const [name, setName] = useState("")
-  const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [savingName, setSavingName] = useState(false)
@@ -71,7 +70,6 @@ export function ProfileForm({ userEmail }: { userEmail: string }) {
         toast.error("Nao foi possivel atualizar a senha.")
       } else {
         toast.success("Senha atualizada com sucesso.")
-        setCurrentPassword("")
         setNewPassword("")
         setConfirmPassword("")
       }

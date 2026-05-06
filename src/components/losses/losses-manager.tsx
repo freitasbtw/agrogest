@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react"
 import {
-  BeefIcon,
   LoaderCircleIcon,
   SearchIcon,
   SkullIcon,

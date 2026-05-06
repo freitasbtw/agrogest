@@ -2,16 +2,15 @@
 
 import { useMemo, useState } from "react"
 import {
-  BadgeDollarSignIcon,
   DatabaseIcon,
-  HandshakeIcon,
+  HistoryIcon,
+  LayoutListIcon,
   LoaderCircleIcon,
-  PercentIcon,
   PlusIcon,
   RotateCcwIcon,
   SearchIcon,
   Share2Icon,
-  TrendingUpIcon,
+  UsersIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -27,6 +26,7 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
 import {
   Card,
   CardAction,
@@ -61,6 +61,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
+import { CurrencyInput } from "@/components/ui/currency-input"
 import { apiErrorMessage, readResponseJson } from "@/lib/client/api"
 import {
   animalLotAgeRangeLabels,
@@ -71,6 +78,7 @@ import {
   salePriceReferenceResponseSchema,
 } from "@/lib/schemas/agro"
 import type {
+  Animal,
   AnimalLot,
   ExpenseAllocation,
   LotSale,
@@ -81,6 +89,7 @@ type SalesManagerProps = {
   allocations: ExpenseAllocation[]
   initialPriceReferences: SalePriceReference[]
   initialSales: LotSale[]
+  initialSoldAnimals: Animal[]
   lots: AnimalLot[]
 }
 
@@ -90,6 +99,7 @@ type SaleDraft = {
   disclassification_discount: string
   lot_id: string
   price_per_arroba: string
+  quantity_sold: string
   sale_date: string
 }
 
@@ -112,6 +122,17 @@ type SaleValues = {
   totalArrobas: number
 }
 
+type SaleAnimalRow = {
+  animal: Animal | null
+  buyerName: string
+  id: string
+  identifier: string
+  index: number
+  profile: string
+  sale: LotSale
+  values: SaleValues
+}
+
 const noLotValue = "selecione-lote"
 const priceReferenceContributionSuppressedKey =
   "agrogest:price-reference-contribution-suppressed"
@@ -122,6 +143,7 @@ const emptyDraft: SaleDraft = {
   disclassification_discount: "0",
   lot_id: noLotValue,
   price_per_arroba: "",
+  quantity_sold: "",
   sale_date: "",
 }
 
@@ -193,8 +215,16 @@ function formatNumber(value: number): string {
   }).format(value)
 }
 
+function formatAnimalIdentifier(animal: Animal): string {
+  return animal.dia ?? animal.tag
+}
+
 function numberFromDraft(value: string): number {
   return Number(value || 0)
+}
+
+function integerFromDraft(value: string): number {
+  return Number.parseInt(value || "0", 10)
 }
 
 function getSaleQuantity(sale: LotSale, lot: AnimalLot | null): number {
@@ -209,6 +239,20 @@ function getSaleQuantity(sale: LotSale, lot: AnimalLot | null): number {
   }
 
   return lot?.initial_quantity ?? 0
+}
+
+function calculateSoldCostShare(
+  lot: AnimalLot | null,
+  allocatedExpenses: number,
+  quantitySold: number
+): number {
+  if (!lot || lot.initial_quantity <= 0 || quantitySold <= 0) {
+    return 0
+  }
+
+  const lotCost = lot.initial_cost + allocatedExpenses
+
+  return lotCost * (quantitySold / lot.initial_quantity)
 }
 
 function formatLotProfile(
@@ -262,7 +306,11 @@ function calculateSaleValues({
   quantity?: number
 }): SaleValues {
   const saleQuantity = quantity ?? lot?.quantity ?? 0
-  const costTotal = (lot?.initial_cost ?? 0) + allocatedExpenses
+  const costTotal = calculateSoldCostShare(
+    lot,
+    allocatedExpenses,
+    saleQuantity
+  )
   const arrobasPerAnimal = averageWeightKg / 15
   const totalArrobas = saleQuantity * arrobasPerAnimal
   const grossRevenue = totalArrobas * pricePerArroba
@@ -292,6 +340,7 @@ export function SalesManager({
   allocations,
   initialPriceReferences,
   initialSales,
+  initialSoldAnimals,
   lots,
 }: SalesManagerProps) {
   const [draft, setDraft] = useState<SaleDraft>(emptyDraft)
@@ -305,6 +354,7 @@ export function SalesManager({
     sale: LotSale
   } | null>(null)
   const [priceReferences, setPriceReferences] = useState(initialPriceReferences)
+  const [soldAnimals] = useState(initialSoldAnimals)
   const [lotSnapshots, setLotSnapshots] = useState(lots)
   const [sales, setSales] = useState(initialSales)
   const [saleSearch, setSaleSearch] = useState("")
@@ -335,14 +385,9 @@ export function SalesManager({
     return new Map(lotSnapshots.map((lot) => [lot.id, lot]))
   }, [lotSnapshots])
 
-  const soldLotIds = useMemo(() => {
-    return new Set(sales.map((sale) => sale.lot_id))
-  }, [sales])
-
   const availableLots = useMemo(
-    () =>
-      lotSnapshots.filter((lot) => lot.quantity > 0 && !soldLotIds.has(lot.id)),
-    [lotSnapshots, soldLotIds]
+    () => lotSnapshots.filter((lot) => lot.quantity > 0),
+    [lotSnapshots]
   )
 
   const lotItems = useMemo(
@@ -361,13 +406,65 @@ export function SalesManager({
   const selectedAllocatedExpenses = selectedLot
     ? allocatedAmountByLotId.get(selectedLot.id) ?? 0
     : 0
+  const selectedQuantity = integerFromDraft(draft.quantity_sold)
   const preview = calculateSaleValues({
     allocatedExpenses: selectedAllocatedExpenses,
     averageWeightKg: numberFromDraft(draft.average_weight_kg),
     disclassificationDiscount: numberFromDraft(draft.disclassification_discount),
     lot: selectedLot,
     pricePerArroba: numberFromDraft(draft.price_per_arroba),
+    quantity: selectedQuantity,
   })
+
+  const soldAnimalsBySaleId = useMemo(() => {
+    const grouped = new Map<string, Animal[]>()
+    const legacyByLotAndDate = new Map<string, Animal[]>()
+
+    soldAnimals.forEach((animal) => {
+      const reason = animal.exit_reason ?? ""
+
+      if (reason.startsWith("Venda do lote:")) {
+        const saleId = reason.slice("Venda do lote:".length)
+        const current = grouped.get(saleId) ?? []
+        current.push(animal)
+        grouped.set(saleId, current)
+        return
+      }
+
+      if (reason === "Venda do lote" && animal.lot_id && animal.exit_date) {
+        const key = `${animal.lot_id}__${animal.exit_date}`
+        const current = legacyByLotAndDate.get(key) ?? []
+        current.push(animal)
+        legacyByLotAndDate.set(key, current)
+      }
+    })
+
+    sales.forEach((sale) => {
+      if (grouped.has(sale.id)) {
+        return
+      }
+
+      const legacyAnimals =
+        legacyByLotAndDate.get(`${sale.lot_id}__${sale.sale_date}`) ?? []
+
+      if (legacyAnimals.length > 0) {
+        grouped.set(
+          sale.id,
+          legacyAnimals.slice(0, getSaleQuantity(sale, lotById.get(sale.lot_id) ?? null))
+        )
+      }
+    })
+
+    grouped.forEach((animals) => {
+      animals.sort(
+        (a, b) =>
+          formatAnimalIdentifier(a).localeCompare(formatAnimalIdentifier(b)) ||
+          a.id.localeCompare(b.id)
+      )
+    })
+
+    return grouped
+  }, [lotById, sales, soldAnimals])
 
   const saleRows = useMemo(
     () =>
@@ -410,6 +507,162 @@ export function SalesManager({
     })
   }, [saleRows, saleSearch])
 
+  const saleLotRows = useMemo(() => {
+    const grouped = new Map<
+      string,
+      {
+        buyerNames: Set<string>
+        lastSaleDate: string
+        lot: AnimalLot | null
+        lotId: string
+        quantitySold: number
+        saleCount: number
+        values: SaleValues
+      }
+    >()
+
+    saleRows.forEach(({ lot, quantitySold, sale, values }) => {
+      const current = grouped.get(sale.lot_id) ?? {
+        buyerNames: new Set<string>(),
+        lastSaleDate: sale.sale_date,
+        lot,
+        lotId: sale.lot_id,
+        quantitySold: 0,
+        saleCount: 0,
+        values: {
+          arrobasPerAnimal: 0,
+          costTotal: 0,
+          disclassificationDiscount: 0,
+          funruralAmount: 0,
+          grossRevenue: 0,
+          inssAmount: 0,
+          netRevenue: 0,
+          ratAmount: 0,
+          result: 0,
+          senarAmount: 0,
+          totalArrobas: 0,
+        },
+      }
+
+      current.buyerNames.add(sale.buyer_name)
+      current.lastSaleDate =
+        sale.sale_date > current.lastSaleDate
+          ? sale.sale_date
+          : current.lastSaleDate
+      current.lot = current.lot ?? lot
+      current.quantitySold += quantitySold
+      current.saleCount += 1
+      current.values = {
+        arrobasPerAnimal: 0,
+        costTotal: current.values.costTotal + values.costTotal,
+        disclassificationDiscount:
+          current.values.disclassificationDiscount +
+          values.disclassificationDiscount,
+        funruralAmount: current.values.funruralAmount + values.funruralAmount,
+        grossRevenue: current.values.grossRevenue + values.grossRevenue,
+        inssAmount: current.values.inssAmount + values.inssAmount,
+        netRevenue: current.values.netRevenue + values.netRevenue,
+        ratAmount: current.values.ratAmount + values.ratAmount,
+        result: current.values.result + values.result,
+        senarAmount: current.values.senarAmount + values.senarAmount,
+        totalArrobas: current.values.totalArrobas + values.totalArrobas,
+      }
+      grouped.set(sale.lot_id, current)
+    })
+
+    return Array.from(grouped.values()).sort((a, b) =>
+      b.lastSaleDate.localeCompare(a.lastSaleDate)
+    )
+  }, [saleRows])
+
+  const filteredSaleLotRows = useMemo(() => {
+    const term = saleSearch.trim().toLowerCase()
+
+    if (!term) {
+      return saleLotRows
+    }
+
+    return saleLotRows.filter((row) => {
+      const lotName = row.lot?.name ?? ""
+      const buyerNames = Array.from(row.buyerNames).join(" ")
+
+      return (
+        lotName.toLowerCase().includes(term) ||
+        buyerNames.toLowerCase().includes(term)
+      )
+    })
+  }, [saleLotRows, saleSearch])
+
+  const saleAnimalRows = useMemo(() => {
+    return saleRows.flatMap(({ lot, quantitySold, sale }) => {
+      const soldSaleAnimals = soldAnimalsBySaleId.get(sale.id) ?? []
+      const missingCount = Math.max(0, quantitySold - soldSaleAnimals.length)
+      const rows: SaleAnimalRow[] = soldSaleAnimals.map((animal, index) => ({
+        animal,
+        buyerName: sale.buyer_name,
+        id: animal.id,
+        identifier: formatAnimalIdentifier(animal),
+        index: index + 1,
+        profile: lot ? formatLotProfile(lot) : "Perfil removido",
+        sale,
+        values: calculateSaleValues({
+          allocatedExpenses: lot
+            ? allocatedAmountByLotId.get(lot.id) ?? 0
+            : 0,
+          averageWeightKg: sale.average_weight_kg,
+          disclassificationDiscount:
+            sale.disclassification_discount / Math.max(1, quantitySold),
+          lot,
+          pricePerArroba: sale.price_per_arroba,
+          quantity: 1,
+        }),
+      }))
+
+      for (let index = 0; index < missingCount; index += 1) {
+        rows.push({
+          animal: null,
+          buyerName: sale.buyer_name,
+          id: `${sale.id}__animal-${soldSaleAnimals.length + index + 1}`,
+          identifier: `Animal vendido ${soldSaleAnimals.length + index + 1}`,
+          index: soldSaleAnimals.length + index + 1,
+          profile: lot ? formatLotProfile(lot) : "Perfil removido",
+          sale,
+          values: calculateSaleValues({
+            allocatedExpenses: lot
+              ? allocatedAmountByLotId.get(lot.id) ?? 0
+              : 0,
+            averageWeightKg: sale.average_weight_kg,
+            disclassificationDiscount:
+              sale.disclassification_discount / Math.max(1, quantitySold),
+            lot,
+            pricePerArroba: sale.price_per_arroba,
+            quantity: 1,
+          }),
+        })
+      }
+
+      return rows
+    }).sort((a, b) =>
+      b.sale.sale_date.localeCompare(a.sale.sale_date) ||
+      a.identifier.localeCompare(b.identifier)
+    )
+  }, [allocatedAmountByLotId, saleRows, soldAnimalsBySaleId])
+
+  const filteredSaleAnimalRows = useMemo(() => {
+    const term = saleSearch.trim().toLowerCase()
+
+    if (!term) {
+      return saleAnimalRows
+    }
+
+    return saleAnimalRows.filter(
+      (row) =>
+        row.identifier.toLowerCase().includes(term) ||
+        row.profile.toLowerCase().includes(term) ||
+        row.buyerName.toLowerCase().includes(term)
+    )
+  }, [saleAnimalRows, saleSearch])
+
   const priceReferenceStats = useMemo(() => {
     if (priceReferences.length === 0) {
       return null
@@ -432,31 +685,33 @@ export function SalesManager({
     [priceReferences]
   )
 
-  const totals = useMemo(() => {
-    return saleRows.reduce(
-      (current, row) => ({
-        costTotal: current.costTotal + row.values.costTotal,
-        funruralAmount: current.funruralAmount + row.values.funruralAmount,
-        grossRevenue: current.grossRevenue + row.values.grossRevenue,
-        netRevenue: current.netRevenue + row.values.netRevenue,
-        result: current.result + row.values.result,
-      }),
-      {
-        costTotal: 0,
-        funruralAmount: 0,
-        grossRevenue: 0,
-        netRevenue: 0,
-        result: 0,
-      }
-    )
-  }, [saleRows])
-
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
 
     if (draft.lot_id === noLotValue) {
       setError("Selecione um lote para registrar a venda.")
+      return
+    }
+
+    if (!selectedLot) {
+      setError("Lote selecionado nao encontrado.")
+      return
+    }
+
+    const quantitySold = integerFromDraft(draft.quantity_sold)
+
+    if (!Number.isInteger(quantitySold) || quantitySold <= 0) {
+      setError("Informe uma quantidade vendida maior que zero.")
+      return
+    }
+
+    if (quantitySold > selectedLot.quantity) {
+      setError(
+        `O lote selecionado possui apenas ${formatNumber(
+          selectedLot.quantity
+        )} cabecas disponiveis.`
+      )
       return
     }
 
@@ -468,6 +723,7 @@ export function SalesManager({
       disclassification_discount: Number(draft.disclassification_discount || 0),
       lot_id: draft.lot_id,
       price_per_arroba: Number(draft.price_per_arroba),
+      quantity_sold: quantitySold,
       sale_date: draft.sale_date,
     }
 
@@ -642,114 +898,6 @@ export function SalesManager({
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Card>
-          <CardHeader>
-            <CardTitle>Receita bruta</CardTitle>
-            <CardDescription>Valor antes de encargos</CardDescription>
-            <CardAction>
-              <BadgeDollarSignIcon
-                aria-hidden="true"
-                className="size-5 text-muted-foreground"
-              />
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-semibold tabular-nums">
-              {formatCurrency(totals.grossRevenue)}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">base de calculo</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Funrural</CardTitle>
-            <CardDescription>INSS + RAT + Senar</CardDescription>
-            <CardAction>
-              <PercentIcon
-                aria-hidden="true"
-                className="size-5 text-muted-foreground"
-              />
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-semibold tabular-nums">
-              {formatCurrency(totals.funruralAmount)}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {totals.grossRevenue > 0
-                ? `${formatNumber((totals.funruralAmount / totals.grossRevenue) * 100)}% da ROB`
-                : "—"}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Receita liquida</CardTitle>
-            <CardDescription>Apos Funrural e descontos</CardDescription>
-            <CardAction>
-              <HandshakeIcon
-                aria-hidden="true"
-                className="size-5 text-muted-foreground"
-              />
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-semibold tabular-nums">
-              {formatCurrency(totals.netRevenue)}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {totals.grossRevenue > 0
-                ? `${formatNumber((totals.netRevenue / totals.grossRevenue) * 100)}% da ROB`
-                : "—"}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>CPV</CardTitle>
-            <CardDescription>Custo do produto vendido</CardDescription>
-            <CardAction>
-              <DatabaseIcon
-                aria-hidden="true"
-                className="size-5 text-muted-foreground"
-              />
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-semibold tabular-nums">
-              {formatCurrency(totals.costTotal)}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {totals.grossRevenue > 0
-                ? `${formatNumber((totals.costTotal / totals.grossRevenue) * 100)}% da ROB`
-                : "—"}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Resultado liquido</CardTitle>
-            <CardDescription>Receita liquida menos CPV</CardDescription>
-            <CardAction>
-              <TrendingUpIcon
-                aria-hidden="true"
-                className="size-5 text-muted-foreground"
-              />
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-semibold tabular-nums">
-              {formatCurrency(totals.result)}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {totals.grossRevenue > 0
-                ? `${formatNumber((totals.result / totals.grossRevenue) * 100)}% da ROB`
-                : "—"}
-            </p>
-          </CardContent>
-        </Card>
-      </section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(320px,440px)_1fr]">
         <div className="flex flex-col gap-5">
@@ -757,7 +905,7 @@ export function SalesManager({
             <CardHeader>
               <CardTitle>Registrar venda do lote</CardTitle>
               <CardDescription>
-                Informe peso medio, arroba, comprador e desconto manual.
+                Informe quantidade, peso medio, arroba, comprador e desconto manual.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -772,11 +920,42 @@ export function SalesManager({
                   <SelectField
                     items={lotItems}
                     label="Lote vendido"
-                    onValueChange={(value) =>
-                      setDraft((current) => ({ ...current, lot_id: value }))
-                    }
+                    onValueChange={(value) => {
+                      const nextLot = lotById.get(value) ?? null
+
+                      setDraft((current) => ({
+                        ...current,
+                        lot_id: value,
+                        quantity_sold: nextLot ? String(nextLot.quantity) : "",
+                      }))
+                    }}
                     value={draft.lot_id}
                   />
+                  <Field>
+                    <FieldLabel htmlFor="sale-quantity">
+                      Quantidade vendida
+                    </FieldLabel>
+                    <Input
+                      disabled={!selectedLot}
+                      id="sale-quantity"
+                      max={selectedLot?.quantity ?? undefined}
+                      min="1"
+                      onChange={(event) =>
+                        setDraft((current) => ({
+                          ...current,
+                          quantity_sold: event.target.value,
+                        }))
+                      }
+                      required
+                      step="1"
+                      type="number"
+                      value={draft.quantity_sold}
+                    />
+                    <FieldDescription>
+                      Saldo disponivel:{" "}
+                      {formatNumber(selectedLot?.quantity ?? 0)} cabecas.
+                    </FieldDescription>
+                  </Field>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field>
                       <FieldLabel htmlFor="sale-date">
@@ -835,18 +1014,16 @@ export function SalesManager({
                       <FieldLabel htmlFor="sale-arroba-price">
                         Preco da arroba
                       </FieldLabel>
-                      <Input
+                      <CurrencyInput
                         id="sale-arroba-price"
-                        min="0.01"
-                        onChange={(event) =>
+                        onChange={(value) =>
                           setDraft((current) => ({
                             ...current,
-                            price_per_arroba: event.target.value,
+                            price_per_arroba: value,
                           }))
                         }
+                        placeholder="R$ 0,00"
                         required
-                        step="0.01"
-                        type="number"
                         value={draft.price_per_arroba}
                       />
                     </Field>
@@ -855,24 +1032,42 @@ export function SalesManager({
                     <FieldLabel htmlFor="sale-discount">
                       Desconto por desclassificacao
                     </FieldLabel>
-                    <Input
+                    <CurrencyInput
                       id="sale-discount"
-                      min="0"
-                      onChange={(event) =>
+                      onChange={(value) =>
                         setDraft((current) => ({
                           ...current,
-                          disclassification_discount: event.target.value,
+                          disclassification_discount: value,
                         }))
                       }
-                      required
-                      step="0.01"
-                      type="number"
+                      placeholder="R$ 0,00"
                       value={draft.disclassification_discount}
                     />
                   </Field>
                 </FieldGroup>
 
                 <div className="grid gap-2 rounded-lg bg-muted/40 p-3 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">
+                      Cabecas vendidas
+                    </span>
+                    <span className="font-medium">
+                      {formatNumber(selectedQuantity)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">
+                      Saldo apos venda
+                    </span>
+                    <span className="font-medium">
+                      {formatNumber(
+                        Math.max(
+                          0,
+                          (selectedLot?.quantity ?? 0) - selectedQuantity
+                        )
+                      )}
+                    </span>
+                  </div>
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-muted-foreground">
                       Arrobas por animal
@@ -915,7 +1110,7 @@ export function SalesManager({
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-muted-foreground">
-                      Custo do lote
+                      CPV proporcional
                     </span>
                     <span className="font-medium">
                       {formatCurrency(preview.costTotal)}
@@ -930,7 +1125,12 @@ export function SalesManager({
                 </div>
 
                 <Button
-                  disabled={isPending || !availableLots.length}
+                  disabled={
+                    isPending ||
+                    !availableLots.length ||
+                    !selectedLot ||
+                    selectedQuantity <= 0
+                  }
                   type="submit"
                 >
                   {isPending ? (
@@ -1017,7 +1217,7 @@ export function SalesManager({
           <CardHeader>
             <CardTitle>Vendas registradas</CardTitle>
             <CardDescription>
-              Receita, Funrural, desconto e resultado por lote.
+              Consolide vendas por lote, por animal ou consulte o historico completo.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -1026,95 +1226,302 @@ export function SalesManager({
               <Input
                 className="pl-8"
                 onChange={(e) => setSaleSearch(e.target.value)}
-                placeholder="Buscar por lote ou comprador..."
+                placeholder="Buscar por lote, animal ou comprador..."
                 type="search"
                 value={saleSearch}
               />
             </div>
-            <Table className="min-w-[1080px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Lote</TableHead>
-                  <TableHead>Comprador</TableHead>
-                  <TableHead className="text-right">Peso / arrobas</TableHead>
-                  <TableHead className="text-right">Receita</TableHead>
-                  <TableHead className="text-right">Encargos</TableHead>
-                  <TableHead className="text-right">Liquido</TableHead>
-                  <TableHead className="text-right">Resultado</TableHead>
-                  <TableHead className="w-[120px] text-right">Acoes</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredSaleRows.length ? (
-                  filteredSaleRows.map(({ lot, quantitySold, sale, values }) => (
-                    <TableRow key={sale.id}>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <span className="font-medium">
-                            {lot?.name ?? "Lote removido"}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {formatNumber(quantitySold)} cabecas -{" "}
-                            {formatDate(sale.sale_date)}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>{sale.buyer_name}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex flex-col gap-1">
-                          <span>{formatNumber(sale.average_weight_kg)} kg</span>
-                          <span className="text-xs text-muted-foreground">
-                            {formatNumber(values.totalArrobas)} @
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {formatCurrency(values.grossRevenue)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex flex-col gap-1">
-                          <span>{formatCurrency(values.funruralAmount)}</span>
-                          <span className="text-xs text-muted-foreground">
-                            Desc. {formatCurrency(values.disclassificationDiscount)}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right font-medium">
-                        {formatCurrency(values.netRevenue)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {formatCurrency(values.result)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          aria-label={`Desfazer venda ${lot?.name ?? sale.buyer_name}`}
-                          disabled={isUndoingSale}
-                          onClick={() => setSaleToUndo({ lot, sale, values })}
-                          size="sm"
-                          title="Desfazer venda"
-                          type="button"
-                          variant="destructive"
-                        >
-                          <RotateCcwIcon data-icon="inline-start" />
-                          Desfazer
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      className="h-28 text-center text-muted-foreground"
-                      colSpan={8}
-                    >
-                      {saleSearch
-                        ? `Nenhuma venda encontrada para "${saleSearch}".`
-                        : "Nenhuma venda registrada."}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+            <Tabs defaultValue="lote">
+              <TabsList>
+                <TabsTrigger value="lote">
+                  <LayoutListIcon data-icon="inline-start" />
+                  Por lote
+                  {saleLotRows.length > 0 && (
+                    <Badge className="ml-1" variant="secondary">
+                      {saleLotRows.length}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="animal">
+                  <UsersIcon data-icon="inline-start" />
+                  Por animal
+                  {saleAnimalRows.length > 0 && (
+                    <Badge className="ml-1" variant="secondary">
+                      {saleAnimalRows.length}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="historico">
+                  <HistoryIcon data-icon="inline-start" />
+                  Historico
+                  {saleRows.length > 0 && (
+                    <Badge className="ml-1" variant="secondary">
+                      {saleRows.length}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="lote">
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[980px]">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Lote</TableHead>
+                        <TableHead>Compradores</TableHead>
+                        <TableHead className="text-right">
+                          Cabecas vendidas
+                        </TableHead>
+                        <TableHead className="text-right">Receita</TableHead>
+                        <TableHead className="text-right">Liquido</TableHead>
+                        <TableHead className="text-right">Resultado</TableHead>
+                        <TableHead className="text-right">Saldo atual</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredSaleLotRows.length ? (
+                        filteredSaleLotRows.map((row) => {
+                          const buyerCount = row.buyerNames.size
+
+                          return (
+                            <TableRow key={row.lotId}>
+                              <TableCell>
+                                <div className="flex flex-col gap-1">
+                                  <span className="font-medium">
+                                    {row.lot?.name ?? "Lote removido"}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    Ultima venda em{" "}
+                                    {formatDate(row.lastSaleDate)}
+                                  </span>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                {buyerCount === 1
+                                  ? Array.from(row.buyerNames)[0]
+                                  : `${buyerCount} compradores`}
+                                <span className="ml-2 text-xs text-muted-foreground">
+                                  ({row.saleCount} vendas)
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {formatNumber(row.quantitySold)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {formatCurrency(row.values.grossRevenue)}
+                              </TableCell>
+                              <TableCell className="text-right font-medium">
+                                {formatCurrency(row.values.netRevenue)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {formatCurrency(row.values.result)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {row.lot
+                                  ? formatNumber(row.lot.quantity)
+                                  : "Lote removido"}
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })
+                      ) : (
+                        <TableRow>
+                          <TableCell
+                            className="h-28 text-center text-muted-foreground"
+                            colSpan={7}
+                          >
+                            {saleSearch
+                              ? `Nenhuma venda encontrada para "${saleSearch}".`
+                              : "Nenhuma venda registrada."}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="animal">
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[900px]">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Animal</TableHead>
+                        <TableHead>Perfil</TableHead>
+                        <TableHead>Comprador</TableHead>
+                        <TableHead>Data</TableHead>
+                        <TableHead className="text-right">
+                          Peso medio / arrobas
+                        </TableHead>
+                        <TableHead className="text-right">Receita</TableHead>
+                        <TableHead className="text-right">Liquido</TableHead>
+                        <TableHead className="text-right">Resultado</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredSaleAnimalRows.length ? (
+                        filteredSaleAnimalRows.map((row) => (
+                          <TableRow key={row.id}>
+                            <TableCell>
+                              <div className="flex flex-col gap-1">
+                                <span className="font-medium">
+                                  {row.identifier}
+                                </span>
+                                {row.animal?.tag &&
+                                  row.animal.tag !== row.identifier && (
+                                    <span className="text-xs text-muted-foreground">
+                                      {row.animal.tag}
+                                    </span>
+                                  )}
+                              </div>
+                            </TableCell>
+                            <TableCell>{row.profile}</TableCell>
+                            <TableCell>{row.buyerName}</TableCell>
+                            <TableCell>{formatDate(row.sale.sale_date)}</TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex flex-col gap-1">
+                                <span>
+                                  {formatNumber(row.sale.average_weight_kg)} kg
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  {formatNumber(row.values.totalArrobas)} @
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {formatCurrency(row.values.grossRevenue)}
+                            </TableCell>
+                            <TableCell className="text-right font-medium">
+                              {formatCurrency(row.values.netRevenue)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {formatCurrency(row.values.result)}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell
+                            className="h-28 text-center text-muted-foreground"
+                            colSpan={8}
+                          >
+                            {saleSearch
+                              ? `Nenhuma venda encontrada para "${saleSearch}".`
+                              : "Nenhuma venda registrada."}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="historico">
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[1080px]">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Lote</TableHead>
+                        <TableHead>Comprador</TableHead>
+                        <TableHead className="text-right">
+                          Peso / arrobas
+                        </TableHead>
+                        <TableHead className="text-right">Receita</TableHead>
+                        <TableHead className="text-right">Encargos</TableHead>
+                        <TableHead className="text-right">Liquido</TableHead>
+                        <TableHead className="text-right">Resultado</TableHead>
+                        <TableHead className="w-[120px] text-right">
+                          Acoes
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredSaleRows.length ? (
+                        filteredSaleRows.map(
+                          ({ lot, quantitySold, sale, values }) => (
+                            <TableRow key={sale.id}>
+                              <TableCell>
+                                <div className="flex flex-col gap-1">
+                                  <span className="font-medium">
+                                    {lot?.name ?? "Lote removido"}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {formatNumber(quantitySold)} cabecas -{" "}
+                                    {formatDate(sale.sale_date)}
+                                  </span>
+                                </div>
+                              </TableCell>
+                              <TableCell>{sale.buyer_name}</TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex flex-col gap-1">
+                                  <span>
+                                    {formatNumber(sale.average_weight_kg)} kg
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {formatNumber(values.totalArrobas)} @
+                                  </span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {formatCurrency(values.grossRevenue)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex flex-col gap-1">
+                                  <span>
+                                    {formatCurrency(values.funruralAmount)}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    Desc.{" "}
+                                    {formatCurrency(
+                                      values.disclassificationDiscount
+                                    )}
+                                  </span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-right font-medium">
+                                {formatCurrency(values.netRevenue)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {formatCurrency(values.result)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button
+                                  aria-label={`Desfazer venda ${
+                                    lot?.name ?? sale.buyer_name
+                                  }`}
+                                  disabled={isUndoingSale}
+                                  onClick={() =>
+                                    setSaleToUndo({ lot, sale, values })
+                                  }
+                                  size="sm"
+                                  title="Desfazer venda"
+                                  type="button"
+                                  variant="destructive"
+                                >
+                                  <RotateCcwIcon data-icon="inline-start" />
+                                  Desfazer
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          )
+                        )
+                      ) : (
+                        <TableRow>
+                          <TableCell
+                            className="h-28 text-center text-muted-foreground"
+                            colSpan={8}
+                          >
+                            {saleSearch
+                              ? `Nenhuma venda encontrada para "${saleSearch}".`
+                              : "Nenhuma venda registrada."}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
       </div>
@@ -1130,8 +1537,8 @@ export function SalesManager({
             </AlertDialogMedia>
             <AlertDialogTitle>Desfazer venda?</AlertDialogTitle>
             <AlertDialogDescription>
-              A venda sera removida e o lote voltara a ficar disponivel para um
-              novo registro. Os totais financeiros serao recalculados.
+              A venda sera removida e a quantidade vendida voltara para o saldo
+              do lote. Os totais financeiros serao recalculados.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -1153,6 +1560,12 @@ export function SalesManager({
                 <span className="text-muted-foreground">Data</span>
                 <span className="font-medium">
                   {formatDate(saleToUndo.sale.sale_date)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">Cabecas</span>
+                <span className="font-medium">
+                  {formatNumber(getSaleQuantity(saleToUndo.sale, saleToUndo.lot))}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 border-t pt-2">

@@ -4,12 +4,12 @@ import { useMemo, useState } from "react"
 import {
   ActivityIcon,
   BeefIcon,
+  CheckIcon,
   LoaderCircleIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
   Trash2Icon,
-  XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -24,6 +24,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { CurrencyInput } from "@/components/ui/currency-input"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -234,41 +243,6 @@ function SelectField<T extends string>({
         </SelectContent>
       </Select>
     </Field>
-  )
-}
-
-function InlineSelect<T extends string>({
-  items,
-  onValueChange,
-  value,
-}: {
-  items: Array<SelectItemOption<T>>
-  onValueChange: (value: T) => void
-  value: T
-}) {
-  return (
-    <Select<T>
-      items={items}
-      onValueChange={(nextValue) => {
-        if (nextValue !== null) {
-          onValueChange(nextValue)
-        }
-      }}
-      value={value}
-    >
-      <SelectTrigger className="h-8 w-full min-w-36">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectGroup>
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
   )
 }
 
@@ -499,19 +473,19 @@ export function AnimalsManager({
   const [lots, setLots] = useState(initialLots)
   const [animalDraft, setAnimalDraft] = useState<AnimalDraft>(emptyAnimalDraft)
   const [lotDraft, setLotDraft] = useState<AnimalLotDraft>(emptyLotDraft)
-  const [editingAnimalRowId, setEditingAnimalRowId] = useState<string | null>(null)
-  const [editingLotRowId, setEditingLotRowId] = useState<string | null>(null)
+  const [editingAnimal, setEditingAnimal] = useState<Animal | null>(null)
+  const [editingLot, setEditingLot] = useState<AnimalLot | null>(null)
+  const [editAnimalDraft, setEditAnimalDraft] = useState<AnimalDraft>(emptyAnimalDraft)
+  const [editLotDraft, setEditLotDraft] = useState<AnimalLotDraft>(emptyLotDraft)
   const [error, setError] = useState<string | null>(null)
   const [animalPage, setAnimalPage] = useState(1)
   const [lotPage, setLotPage] = useState(1)
   const [animalSearch, setAnimalSearch] = useState("")
   const [lotSearch, setLotSearch] = useState("")
-  const [inlineAnimalDraft, setInlineAnimalDraft] = useState<AnimalDraft | null>(null)
-  const [inlineLotDraft, setInlineLotDraft] = useState<AnimalLotDraft | null>(null)
   const [isAnimalPending, setIsAnimalPending] = useState(false)
-  const [isInlineAnimalPending, setIsInlineAnimalPending] = useState(false)
-  const [isInlineLotPending, setIsInlineLotPending] = useState(false)
   const [isLotPending, setIsLotPending] = useState(false)
+  const [isSavingAnimal, setIsSavingAnimal] = useState(false)
+  const [isSavingLot, setIsSavingLot] = useState(false)
 
   const farmNameById = useMemo(() => {
     return new Map(farms.map((farm) => [farm.id, farm.name]))
@@ -556,24 +530,27 @@ export function AnimalsManager({
     breedItemsBySpecies.get(lotDraft.species) ?? [
       { label: "Selecione uma raca", value: noBreedValue },
     ]
-  const inlineAnimalBreedItems =
-    inlineAnimalDraft === null
-      ? [{ label: "Selecione uma raca", value: noBreedValue }]
-      : breedItemsBySpecies.get(inlineAnimalDraft.species) ?? [
-          { label: "Selecione uma raca", value: noBreedValue },
-        ]
-  const inlineLotBreedItems =
-    inlineLotDraft === null
-      ? [{ label: "Selecione uma raca", value: noBreedValue }]
-      : breedItemsBySpecies.get(inlineLotDraft.species) ?? [
-          { label: "Selecione uma raca", value: noBreedValue },
-        ]
+  const editAnimalBreedItems = useMemo(
+    () =>
+      breedItemsBySpecies.get(editAnimalDraft.species) ?? [
+        { label: "Selecione uma raca", value: noBreedValue },
+      ],
+    [breedItemsBySpecies, editAnimalDraft.species]
+  )
+  const editLotBreedItems = useMemo(
+    () =>
+      breedItemsBySpecies.get(editLotDraft.species) ?? [
+        { label: "Selecione uma raca", value: noBreedValue },
+      ],
+    [breedItemsBySpecies, editLotDraft.species]
+  )
 
   const totalLotAnimals = useMemo(
     () => lots.reduce((total, lot) => total + lot.quantity, 0),
     [lots]
   )
-const animalInitialCost = positiveProduct([
+
+  const animalInitialCost = positiveProduct([
     animalDraft.weight_kg,
     animalDraft.price_per_kg,
   ])
@@ -582,6 +559,7 @@ const animalInitialCost = positiveProduct([
     lotDraft.entry_weight_kg,
     lotDraft.price_per_kg,
   ])
+
   const filteredAnimals = useMemo(() => {
     const term = animalSearch.trim().toLowerCase()
     if (!term) return animals
@@ -623,25 +601,13 @@ const animalInitialCost = positiveProduct([
   }
 
   function startEditAnimal(animal: Animal) {
-    setEditingAnimalRowId(animal.id)
-    setInlineAnimalDraft(animalToDraft(animal))
-    setError(null)
+    setEditAnimalDraft(animalToDraft(animal))
+    setEditingAnimal(animal)
   }
 
   function startEditLot(lot: AnimalLot) {
-    setEditingLotRowId(lot.id)
-    setInlineLotDraft(lotToDraft(lot))
-    setError(null)
-  }
-
-  function cancelInlineAnimalEdit() {
-    setEditingAnimalRowId(null)
-    setInlineAnimalDraft(null)
-  }
-
-  function cancelInlineLotEdit() {
-    setEditingLotRowId(null)
-    setInlineLotDraft(null)
+    setEditLotDraft(lotToDraft(lot))
+    setEditingLot(lot)
   }
 
   function handleModeChange(value: unknown) {
@@ -729,9 +695,7 @@ const animalInitialCost = positiveProduct([
         return
       }
 
-      setAnimals((current) =>
-        [parsed.data.animal, ...current]
-      )
+      setAnimals((current) => [parsed.data.animal, ...current])
       resetAnimalForm()
       setAnimalPage(1)
       toast.success("Animal cadastrado com sucesso.")
@@ -785,7 +749,6 @@ const animalInitialCost = positiveProduct([
       }
 
       toast.success("Lote cadastrado e animais individuais gerados.")
-
       resetLotForm()
     } catch {
       setError("Nao foi possivel conectar a API de lotes.")
@@ -795,22 +758,19 @@ const animalInitialCost = positiveProduct([
     }
   }
 
-  async function saveInlineAnimal(animalId: string) {
-    if (!inlineAnimalDraft) {
-      return
-    }
+  async function handleSaveAnimal() {
+    if (!editingAnimal) return
 
-    if (inlineAnimalDraft.breed_id === noBreedValue) {
+    if (editAnimalDraft.breed_id === noBreedValue) {
       toast.error("Selecione uma raca cadastrada para o animal.")
       return
     }
 
-    setIsInlineAnimalPending(true)
-    setError(null)
+    setIsSavingAnimal(true)
 
     try {
-      const response = await fetch(`/api/animals/${animalId}`, {
-        body: JSON.stringify(animalPayloadFromDraft(inlineAnimalDraft)),
+      const response = await fetch(`/api/animals/${editingAnimal.id}`, {
+        body: JSON.stringify(animalPayloadFromDraft(editAnimalDraft)),
         headers: { "Content-Type": "application/json" },
         method: "PATCH",
       })
@@ -818,7 +778,6 @@ const animalInitialCost = positiveProduct([
 
       if (!response.ok) {
         const message = apiErrorMessage(body, "Nao foi possivel atualizar o animal.")
-        setError(message)
         toast.error(message)
         return
       }
@@ -835,32 +794,28 @@ const animalInitialCost = positiveProduct([
           animal.id === parsed.data.animal.id ? parsed.data.animal : animal
         )
       )
-      cancelInlineAnimalEdit()
+      setEditingAnimal(null)
       toast.success("Animal atualizado com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de animais.")
       toast.error("Nao foi possivel conectar a API de animais.")
     } finally {
-      setIsInlineAnimalPending(false)
+      setIsSavingAnimal(false)
     }
   }
 
-  async function saveInlineLot(lotId: string) {
-    if (!inlineLotDraft) {
-      return
-    }
+  async function handleSaveLot() {
+    if (!editingLot) return
 
-    if (inlineLotDraft.breed_id === noBreedValue) {
+    if (editLotDraft.breed_id === noBreedValue) {
       toast.error("Selecione uma raca cadastrada para o lote.")
       return
     }
 
-    setIsInlineLotPending(true)
-    setError(null)
+    setIsSavingLot(true)
 
     try {
-      const response = await fetch(`/api/animal-lots/${lotId}`, {
-        body: JSON.stringify(lotPayloadFromDraft(inlineLotDraft)),
+      const response = await fetch(`/api/animal-lots/${editingLot.id}`, {
+        body: JSON.stringify(lotPayloadFromDraft(editLotDraft)),
         headers: { "Content-Type": "application/json" },
         method: "PATCH",
       })
@@ -868,7 +823,6 @@ const animalInitialCost = positiveProduct([
 
       if (!response.ok) {
         const message = apiErrorMessage(body, "Nao foi possivel atualizar o lote.")
-        setError(message)
         toast.error(message)
         return
       }
@@ -885,19 +839,16 @@ const animalInitialCost = positiveProduct([
           lot.id === parsed.data.lot.id ? parsed.data.lot : lot
         )
       )
-      cancelInlineLotEdit()
+      setEditingLot(null)
       toast.success("Lote atualizado com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de lotes.")
       toast.error("Nao foi possivel conectar a API de lotes.")
     } finally {
-      setIsInlineLotPending(false)
+      setIsSavingLot(false)
     }
   }
 
   async function deleteAnimal(animal: Animal) {
-    setError(null)
-
     try {
       const response = await fetch(`/api/animals/${animal.id}`, {
         method: "DELETE",
@@ -906,25 +857,19 @@ const animalInitialCost = positiveProduct([
 
       if (!response.ok) {
         const message = apiErrorMessage(body, "Nao foi possivel remover o animal.")
-        setError(message)
         toast.error(message)
         return
       }
 
       setAnimals((current) => current.filter((item) => item.id !== animal.id))
-      if (editingAnimalRowId === animal.id) {
-        cancelInlineAnimalEdit()
-      }
+      if (editingAnimal?.id === animal.id) setEditingAnimal(null)
       toast.success("Animal removido com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de animais.")
       toast.error("Nao foi possivel conectar a API de animais.")
     }
   }
 
   async function deleteLot(lot: AnimalLot) {
-    setError(null)
-
     try {
       const response = await fetch(`/api/animal-lots/${lot.id}`, {
         method: "DELETE",
@@ -933,18 +878,14 @@ const animalInitialCost = positiveProduct([
 
       if (!response.ok) {
         const message = apiErrorMessage(body, "Nao foi possivel remover o lote.")
-        setError(message)
         toast.error(message)
         return
       }
 
       setLots((current) => current.filter((item) => item.id !== lot.id))
-      if (editingLotRowId === lot.id) {
-        cancelInlineLotEdit()
-      }
+      if (editingLot?.id === lot.id) setEditingLot(null)
       toast.success("Lote removido com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de lotes.")
       toast.error("Nao foi possivel conectar a API de lotes.")
     }
   }
@@ -1158,18 +1099,16 @@ const animalInitialCost = positiveProduct([
                         <FieldLabel htmlFor="animal-price-per-kg">
                           Preco por kg vivo
                         </FieldLabel>
-                        <Input
+                        <CurrencyInput
                           id="animal-price-per-kg"
-                          min="0"
-                          onChange={(event) =>
+                          onChange={(value) =>
                             setAnimalDraft((current) => ({
                               ...current,
-                              price_per_kg: event.target.value,
+                              price_per_kg: value,
                             }))
                           }
+                          placeholder="R$ 0,00"
                           required
-                          step="0.01"
-                          type="number"
                           value={animalDraft.price_per_kg}
                         />
                       </Field>
@@ -1179,16 +1118,14 @@ const animalInitialCost = positiveProduct([
                     <div className="text-sm text-muted-foreground">
                       Custo inicial: {formatCurrency(animalInitialCost)}
                     </div>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <Button disabled={isAnimalPending} type="submit">
-                        {isAnimalPending ? (
-                          <LoaderCircleIcon data-icon="inline-start" />
-                        ) : (
-                          <PlusIcon data-icon="inline-start" />
-                        )}
-                        Cadastrar
-                      </Button>
-                    </div>
+                    <Button disabled={isAnimalPending} type="submit">
+                      {isAnimalPending ? (
+                        <LoaderCircleIcon data-icon="inline-start" />
+                      ) : (
+                        <PlusIcon data-icon="inline-start" />
+                      )}
+                      Cadastrar
+                    </Button>
                   </div>
                 </form>
               </CardContent>
@@ -1215,7 +1152,7 @@ const animalInitialCost = positiveProduct([
                     value={animalSearch}
                   />
                 </div>
-                <Table className="min-w-[1180px]">
+                <Table className="min-w-[900px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Animal</TableHead>
@@ -1224,339 +1161,97 @@ const animalInitialCost = positiveProduct([
                       <TableHead>Perfil</TableHead>
                       <TableHead>Documentos</TableHead>
                       <TableHead className="text-right">Peso / Custo</TableHead>
-                      <TableHead className="text-right">Acoes</TableHead>
+                      <TableHead className="w-20" />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {animals.length ? (
-                      visibleAnimals.map((animal) => {
-                        const isEditing = editingAnimalRowId === animal.id
-                        const draft = isEditing ? inlineAnimalDraft : null
-
-                        return (
-                          <TableRow key={animal.id}>
-                            <TableCell>
-                              {isEditing && draft ? (
-                                <div className="flex min-w-48 flex-col gap-2">
-                                  <Input
-                                    className="h-8"
-                                    maxLength={80}
-                                    onChange={(event) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? { ...current, dia: event.target.value }
-                                          : current
-                                      )
-                                    }
-                                    placeholder="DIA"
-                                    value={draft.dia}
-                                  />
-                                  <Input
-                                    className="h-8"
-                                    maxLength={80}
-                                    onChange={(event) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? { ...current, tag: event.target.value }
-                                          : current
-                                      )
-                                    }
-                                    placeholder="Identificacao"
-                                    required
-                                    value={draft.tag}
-                                  />
-                                  <InlineSelect
-                                    items={healthStatusItems}
-                                    onValueChange={(value) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? { ...current, health_status: value }
-                                          : current
-                                      )
-                                    }
-                                    value={draft.health_status}
-                                  />
-                                </div>
-                              ) : (
-                                <div className="flex flex-col gap-1">
-                                  <span className="font-medium">
-                                    {displayDia(animal.dia)}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {animal.tag}
-                                  </span>
-                                  <Badge
-                                    variant={statusVariant(animal.health_status)}
-                                  >
-                                    {
-                                      animalHealthStatusLabels[
-                                        animal.health_status
-                                      ]
-                                    }
-                                  </Badge>
-                                </div>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {isEditing && draft ? (
-                                <InlineSelect
-                                  items={farmItems}
-                                  onValueChange={(value) =>
-                                    setInlineAnimalDraft((current) =>
-                                      current
-                                        ? { ...current, farm_id: value }
-                                        : current
-                                    )
-                                  }
-                                  value={draft.farm_id}
-                                />
-                              ) : animal.farm_id ? (
-                                farmNameById.get(animal.farm_id) ??
-                                "Fazenda removida"
-                              ) : (
-                                "Sem vinculo"
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {isEditing && draft ? (
-                                <div className="flex min-w-40 flex-col gap-2">
-                                  <InlineSelect
-                                    items={entryTypeItems}
-                                    onValueChange={(value) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? { ...current, entry_type: value }
-                                          : current
-                                      )
-                                    }
-                                    value={draft.entry_type}
-                                  />
-                                  <Input
-                                    className="h-8"
-                                    onChange={(event) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? {
-                                              ...current,
-                                              entry_date: event.target.value,
-                                            }
-                                          : current
-                                      )
-                                    }
-                                    type="date"
-                                    value={draft.entry_date}
-                                  />
-                                </div>
-                              ) : (
-                                <div className="flex flex-col gap-1">
-                                  <Badge variant="secondary">
-                                    {animalLotEntryTypeLabels[animal.entry_type]}
-                                  </Badge>
-                                  <span className="text-xs text-muted-foreground">
-                                    {formatDate(animal.entry_date)}
-                                  </span>
-                                </div>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {isEditing && draft ? (
-                                <div className="flex min-w-44 flex-col gap-2">
-                                  <InlineSelect
-                                    items={speciesItems}
-                                    onValueChange={(value) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? {
-                                              ...current,
-                                              breed_id: noBreedValue,
-                                              species: value,
-                                            }
-                                          : current
-                                      )
-                                    }
-                                    value={draft.species}
-                                  />
-                                  <InlineSelect
-                                    items={inlineAnimalBreedItems}
-                                    onValueChange={(value) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? { ...current, breed_id: value }
-                                          : current
-                                      )
-                                    }
-                                    value={draft.breed_id}
-                                  />
-                                  <InlineSelect
-                                    items={ageRangeItems}
-                                    onValueChange={(value) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? { ...current, age_range: value }
-                                          : current
-                                      )
-                                    }
-                                    value={draft.age_range}
-                                  />
-                                </div>
-                              ) : (
-                                <div className="flex flex-col gap-1">
-                                  <span>{animalSpeciesLabels[animal.species]}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {breedName(animal.breed_id)}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {ageRangeLabel(animal.age_range)}
-                                  </span>
-                                </div>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {isEditing && draft ? (
-                                <div className="flex min-w-36 flex-col gap-2">
-                                  <Input
-                                    className="h-8"
-                                    maxLength={80}
-                                    onChange={(event) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? { ...current, gta: event.target.value }
-                                          : current
-                                      )
-                                    }
-                                    placeholder="GTA"
-                                    value={draft.gta}
-                                  />
-                                  <Input
-                                    className="h-8"
-                                    maxLength={80}
-                                    onChange={(event) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? {
-                                              ...current,
-                                              invoice_number: event.target.value,
-                                            }
-                                          : current
-                                      )
-                                    }
-                                    placeholder="Nota Fiscal"
-                                    value={draft.invoice_number}
-                                  />
-                                </div>
-                              ) : (
-                                <div className="flex flex-col gap-1">
-                                  <span>{animal.gta ?? "GTA pendente"}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    NF {animal.invoice_number ?? "pendente"}
-                                  </span>
-                                </div>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {isEditing && draft ? (
-                                <div className="ml-auto flex min-w-36 flex-col gap-2">
-                                  <Input
-                                    className="h-8 text-right"
-                                    min="0.01"
-                                    onChange={(event) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? {
-                                              ...current,
-                                              weight_kg: event.target.value,
-                                            }
-                                          : current
-                                      )
-                                    }
-                                    step="0.01"
-                                    type="number"
-                                    value={draft.weight_kg}
-                                  />
-                                  <Input
-                                    className="h-8 text-right"
-                                    min="0"
-                                    onChange={(event) =>
-                                      setInlineAnimalDraft((current) =>
-                                        current
-                                          ? {
-                                              ...current,
-                                              price_per_kg: event.target.value,
-                                            }
-                                          : current
-                                      )
-                                    }
-                                    step="0.01"
-                                    type="number"
-                                    value={draft.price_per_kg}
-                                  />
-                                </div>
-                              ) : (
-                                <div className="flex flex-col gap-1">
-                                  <span>{formatWeight(animal.weight_kg)}</span>
-                                  <span>{formatCurrency(animal.initial_cost)}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {formatCurrency(animal.price_per_kg)}/kg
-                                  </span>
-                                </div>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex flex-col justify-end gap-2 sm:flex-row">
-                                {isEditing ? (
-                                  <>
-                                    <Button
-                                      disabled={isInlineAnimalPending}
-                                      onClick={() => saveInlineAnimal(animal.id)}
-                                      size="sm"
-                                    >
-                                      {isInlineAnimalPending ? (
-                                        <LoaderCircleIcon data-icon="inline-start" />
-                                      ) : (
-                                        <PlusIcon data-icon="inline-start" />
-                                      )}
-                                      Salvar
-                                    </Button>
-                                    <Button
-                                      disabled={isInlineAnimalPending}
-                                      onClick={cancelInlineAnimalEdit}
-                                      size="sm"
-                                      variant="outline"
-                                    >
-                                      <XIcon data-icon="inline-start" />
-                                      Cancelar
-                                    </Button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Button
-                                      onClick={() => startEditAnimal(animal)}
-                                      size="sm"
-                                      variant="outline"
-                                    >
-                                      <PencilIcon data-icon="inline-start" />
-                                      Editar
-                                    </Button>
-                                    <ConfirmAction
-                                      confirmLabel="Remover"
-                                      description={`O animal ${displayDia(
-                                        animal.dia
-                                      )} sera removido do cadastro.`}
-                                      onConfirm={() => deleteAnimal(animal)}
-                                      title="Remover animal?"
-                                    >
-                                      <Button size="sm" variant="destructive">
-                                        <Trash2Icon data-icon="inline-start" />
-                                        Remover
-                                      </Button>
-                                    </ConfirmAction>
-                                  </>
-                                )}
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        )
-                      })
+                      visibleAnimals.map((animal) => (
+                        <TableRow key={animal.id}>
+                          <TableCell>
+                            <div className="flex flex-col gap-1">
+                              <span className="font-medium">
+                                {displayDia(animal.dia)}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {animal.tag}
+                              </span>
+                              <Badge variant={statusVariant(animal.health_status)}>
+                                {animalHealthStatusLabels[animal.health_status]}
+                              </Badge>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {animal.farm_id
+                              ? farmNameById.get(animal.farm_id) ?? "Fazenda removida"
+                              : "Sem vinculo"}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col gap-1">
+                              <Badge variant="secondary">
+                                {animalLotEntryTypeLabels[animal.entry_type]}
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">
+                                {formatDate(animal.entry_date)}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col gap-1">
+                              <span>{animalSpeciesLabels[animal.species]}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {breedName(animal.breed_id)}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {ageRangeLabel(animal.age_range)}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col gap-1">
+                              <span>{animal.gta ?? "GTA pendente"}</span>
+                              <span className="text-xs text-muted-foreground">
+                                NF {animal.invoice_number ?? "pendente"}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex flex-col gap-1">
+                              <span>{formatWeight(animal.weight_kg)}</span>
+                              <span>{formatCurrency(animal.initial_cost)}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {formatCurrency(animal.price_per_kg)}/kg
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                onClick={() => startEditAnimal(animal)}
+                                size="icon"
+                                title="Editar"
+                                variant="ghost"
+                              >
+                                <PencilIcon aria-hidden="true" className="size-4" />
+                              </Button>
+                              <ConfirmAction
+                                confirmLabel="Remover"
+                                description={`O animal ${displayDia(animal.dia)} sera removido do cadastro.`}
+                                onConfirm={() => deleteAnimal(animal)}
+                                title="Remover animal?"
+                              >
+                                <Button
+                                  size="icon"
+                                  title="Remover"
+                                  variant="ghost"
+                                >
+                                  <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
+                                </Button>
+                              </ConfirmAction>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
                     ) : (
                       <TableRow>
                         <TableCell
@@ -1776,18 +1471,16 @@ const animalInitialCost = positiveProduct([
                           <FieldLabel htmlFor="lot-price-per-kg">
                             Preco por kg vivo
                           </FieldLabel>
-                          <Input
+                          <CurrencyInput
                             id="lot-price-per-kg"
-                            min="0"
-                            onChange={(event) =>
+                            onChange={(value) =>
                               setLotDraft((current) => ({
                                 ...current,
-                                price_per_kg: event.target.value,
+                                price_per_kg: value,
                               }))
                             }
+                            placeholder="R$ 0,00"
                             required
-                            step="0.01"
-                            type="number"
                             value={lotDraft.price_per_kg}
                           />
                         </Field>
@@ -1808,21 +1501,18 @@ const animalInitialCost = positiveProduct([
                       <div className="text-sm text-muted-foreground">
                         Custo inicial: {formatCurrency(lotInitialCost)}
                       </div>
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <Button disabled={isLotPending} type="submit">
-                          {isLotPending ? (
-                            <LoaderCircleIcon data-icon="inline-start" />
-                          ) : (
-                            <PlusIcon data-icon="inline-start" />
-                          )}
-                          Cadastrar
-                        </Button>
-                      </div>
+                      <Button disabled={isLotPending} type="submit">
+                        {isLotPending ? (
+                          <LoaderCircleIcon data-icon="inline-start" />
+                        ) : (
+                          <PlusIcon data-icon="inline-start" />
+                        )}
+                        Cadastrar
+                      </Button>
                     </div>
                   </form>
                 </CardContent>
               </Card>
-
             </div>
 
             <div className="flex flex-col gap-5">
@@ -1848,7 +1538,7 @@ const animalInitialCost = positiveProduct([
                       value={lotSearch}
                     />
                   </div>
-                  <Table className="min-w-[1220px]">
+                  <Table className="min-w-[1000px]">
                     <TableHeader>
                       <TableRow>
                         <TableHead>Lote</TableHead>
@@ -1858,358 +1548,103 @@ const animalInitialCost = positiveProduct([
                         <TableHead className="text-right">Peso medio</TableHead>
                         <TableHead className="text-right">Saldo</TableHead>
                         <TableHead className="text-right">Custo</TableHead>
-                        <TableHead className="text-right">Acoes</TableHead>
+                        <TableHead className="w-20" />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {lots.length ? (
-                        visibleLots.map((lot) => {
-                          const isEditing = editingLotRowId === lot.id
-                          const draft = isEditing ? inlineLotDraft : null
-
-                          return (
-                            <TableRow key={lot.id}>
-                              <TableCell>
-                                {isEditing && draft ? (
-                                  <div className="flex min-w-48 flex-col gap-2">
-                                    <Input
-                                      className="h-8"
-                                      maxLength={80}
-                                      onChange={(event) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? {
-                                                ...current,
-                                                name: event.target.value,
-                                              }
-                                            : current
-                                        )
-                                      }
-                                      value={draft.name}
-                                    />
-                                    <InlineSelect
-                                      items={farmItems}
-                                      onValueChange={(value) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? { ...current, farm_id: value }
-                                            : current
-                                        )
-                                      }
-                                      value={draft.farm_id}
-                                    />
-                                  </div>
-                                ) : (
-                                  <div className="flex flex-col gap-1">
-                                    <span className="font-medium">{lot.name}</span>
-                                    <span className="text-xs text-muted-foreground">
-                                      {breedName(lot.breed_id)}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground">
-                                      {lot.farm_id
-                                        ? farmNameById.get(lot.farm_id) ??
-                                          "Fazenda removida"
-                                        : "Sem vinculo"}
-                                    </span>
-                                  </div>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                {isEditing && draft ? (
-                                  <div className="flex min-w-40 flex-col gap-2">
-                                    <InlineSelect
-                                      items={entryTypeItems}
-                                      onValueChange={(value) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? { ...current, entry_type: value }
-                                            : current
-                                        )
-                                      }
-                                      value={draft.entry_type}
-                                    />
-                                    <Input
-                                      className="h-8"
-                                      onChange={(event) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? {
-                                                ...current,
-                                                entry_date: event.target.value,
-                                              }
-                                            : current
-                                        )
-                                      }
-                                      type="date"
-                                      value={draft.entry_date}
-                                    />
-                                  </div>
-                                ) : (
-                                  <div className="flex flex-col gap-1">
-                                    <Badge variant="secondary">
-                                      {animalLotEntryTypeLabels[lot.entry_type]}
-                                    </Badge>
-                                    <span className="text-xs text-muted-foreground">
-                                      {formatDate(lot.entry_date)}
-                                    </span>
-                                  </div>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                {isEditing && draft ? (
-                                  <div className="flex min-w-44 flex-col gap-2">
-                                    <InlineSelect
-                                      items={speciesItems}
-                                      onValueChange={(value) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? {
-                                                ...current,
-                                                breed_id: noBreedValue,
-                                                species: value,
-                                              }
-                                            : current
-                                        )
-                                      }
-                                      value={draft.species}
-                                    />
-                                    <InlineSelect
-                                      items={inlineLotBreedItems}
-                                      onValueChange={(value) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? { ...current, breed_id: value }
-                                            : current
-                                        )
-                                      }
-                                      value={draft.breed_id}
-                                    />
-                                    <InlineSelect
-                                      items={sexItems}
-                                      onValueChange={(value) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? { ...current, sex: value }
-                                            : current
-                                        )
-                                      }
-                                      value={draft.sex}
-                                    />
-                                    <InlineSelect
-                                      items={ageRangeItems}
-                                      onValueChange={(value) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? { ...current, age_range: value }
-                                            : current
-                                        )
-                                      }
-                                      value={draft.age_range}
-                                    />
-                                    <InlineSelect
-                                      items={healthStatusItems}
-                                      onValueChange={(value) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? {
-                                                ...current,
-                                                health_status: value,
-                                              }
-                                            : current
-                                        )
-                                      }
-                                      value={draft.health_status}
-                                    />
-                                  </div>
-                                ) : (
-                                  <div className="flex flex-col gap-1">
-                                    <span>{animalSpeciesLabels[lot.species]}</span>
-                                    <span className="text-xs text-muted-foreground">
-                                      {animalLotSexLabels[lot.sex]} /{" "}
-                                      {ageRangeLabel(lot.age_range)}
-                                    </span>
-                                    <Badge variant={statusVariant(lot.health_status)}>
-                                      {animalHealthStatusLabels[lot.health_status]}
-                                    </Badge>
-                                  </div>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                {isEditing && draft ? (
-                                  <div className="flex min-w-36 flex-col gap-2">
-                                    <Input
-                                      className="h-8"
-                                      maxLength={80}
-                                      onChange={(event) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? { ...current, gta: event.target.value }
-                                            : current
-                                        )
-                                      }
-                                      placeholder="GTA"
-                                      value={draft.gta}
-                                    />
-                                    <Input
-                                      className="h-8"
-                                      maxLength={80}
-                                      onChange={(event) =>
-                                        setInlineLotDraft((current) =>
-                                          current
-                                            ? {
-                                                ...current,
-                                                invoice_number:
-                                                  event.target.value,
-                                              }
-                                            : current
-                                        )
-                                      }
-                                      placeholder="Nota Fiscal"
-                                      value={draft.invoice_number}
-                                    />
-                                  </div>
-                                ) : (
-                                  <div className="flex flex-col gap-1">
-                                    <span>{lot.gta ?? "GTA pendente"}</span>
-                                    <span className="text-xs text-muted-foreground">
-                                      NF {lot.invoice_number ?? "pendente"}
-                                    </span>
-                                  </div>
-                                )}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                {isEditing && draft ? (
-                                  <Input
-                                    className="ml-auto h-8 w-28 text-right"
-                                    min="0.01"
-                                    onChange={(event) =>
-                                      setInlineLotDraft((current) =>
-                                        current
-                                          ? {
-                                              ...current,
-                                              entry_weight_kg: event.target.value,
-                                            }
-                                          : current
-                                      )
-                                    }
-                                    step="0.01"
-                                    type="number"
-                                    value={draft.entry_weight_kg}
-                                  />
-                                ) : (
-                                  formatWeight(lot.entry_weight_kg)
-                                )}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                {isEditing && draft ? (
-                                  <Input
-                                    className="ml-auto h-8 w-24 text-right"
-                                    min="1"
-                                    onChange={(event) =>
-                                      setInlineLotDraft((current) =>
-                                        current
-                                          ? {
-                                              ...current,
-                                              quantity: event.target.value,
-                                            }
-                                          : current
-                                      )
-                                    }
-                                    step="1"
-                                    type="number"
-                                    value={draft.quantity}
-                                  />
-                                ) : (
-                                  <div className="flex flex-col gap-1">
-                                    <span>{formatInteger(lot.quantity)}</span>
-                                    <span className="text-xs text-muted-foreground">
-                                      inicial {formatInteger(lot.initial_quantity)}
-                                    </span>
-                                  </div>
-                                )}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                {isEditing && draft ? (
-                                  <Input
-                                    className="ml-auto h-8 w-28 text-right"
-                                    min="0"
-                                    onChange={(event) =>
-                                      setInlineLotDraft((current) =>
-                                        current
-                                          ? {
-                                              ...current,
-                                              price_per_kg: event.target.value,
-                                            }
-                                          : current
-                                      )
-                                    }
-                                    step="0.01"
-                                    type="number"
-                                    value={draft.price_per_kg}
-                                  />
-                                ) : (
-                                  <div className="flex flex-col gap-1">
-                                    <span>{formatCurrency(lot.initial_cost)}</span>
-                                    <span className="text-xs text-muted-foreground">
-                                      {formatCurrency(lot.price_per_kg)}/kg
-                                    </span>
-                                  </div>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex flex-col justify-end gap-2 sm:flex-row">
-                                  {isEditing ? (
-                                    <>
-                                      <Button
-                                        disabled={isInlineLotPending}
-                                        onClick={() => saveInlineLot(lot.id)}
-                                        size="sm"
-                                      >
-                                        {isInlineLotPending ? (
-                                          <LoaderCircleIcon data-icon="inline-start" />
-                                        ) : (
-                                          <PlusIcon data-icon="inline-start" />
-                                        )}
-                                        Salvar
-                                      </Button>
-                                      <Button
-                                        disabled={isInlineLotPending}
-                                        onClick={cancelInlineLotEdit}
-                                        size="sm"
-                                        variant="outline"
-                                      >
-                                        <XIcon data-icon="inline-start" />
-                                        Cancelar
-                                      </Button>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Button
-                                        onClick={() => startEditLot(lot)}
-                                        size="sm"
-                                        variant="outline"
-                                      >
-                                        <PencilIcon data-icon="inline-start" />
-                                        Editar
-                                      </Button>
-                                      <ConfirmAction
-                                        confirmLabel="Remover"
-                                        description={`O lote ${lot.name} sera removido do cadastro.`}
-                                        onConfirm={() => deleteLot(lot)}
-                                        title="Remover lote?"
-                                      >
-                                        <Button size="sm" variant="destructive">
-                                          <Trash2Icon data-icon="inline-start" />
-                                          Remover
-                                        </Button>
-                                      </ConfirmAction>
-                                    </>
-                                  )}
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          )
-                        })
+                        visibleLots.map((lot) => (
+                          <TableRow key={lot.id}>
+                            <TableCell>
+                              <div className="flex flex-col gap-1">
+                                <span className="font-medium">{lot.name}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {breedName(lot.breed_id)}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  {lot.farm_id
+                                    ? farmNameById.get(lot.farm_id) ?? "Fazenda removida"
+                                    : "Sem vinculo"}
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col gap-1">
+                                <Badge variant="secondary">
+                                  {animalLotEntryTypeLabels[lot.entry_type]}
+                                </Badge>
+                                <span className="text-xs text-muted-foreground">
+                                  {formatDate(lot.entry_date)}
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col gap-1">
+                                <span>{animalSpeciesLabels[lot.species]}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {animalLotSexLabels[lot.sex]} /{" "}
+                                  {ageRangeLabel(lot.age_range)}
+                                </span>
+                                <Badge variant={statusVariant(lot.health_status)}>
+                                  {animalHealthStatusLabels[lot.health_status]}
+                                </Badge>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col gap-1">
+                                <span>{lot.gta ?? "GTA pendente"}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  NF {lot.invoice_number ?? "pendente"}
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {formatWeight(lot.entry_weight_kg)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex flex-col gap-1">
+                                <span>{formatInteger(lot.quantity)}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  inicial {formatInteger(lot.initial_quantity)}
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex flex-col gap-1">
+                                <span>{formatCurrency(lot.initial_cost)}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {formatCurrency(lot.price_per_kg)}/kg
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center justify-end gap-1">
+                                <Button
+                                  onClick={() => startEditLot(lot)}
+                                  size="icon"
+                                  title="Editar"
+                                  variant="ghost"
+                                >
+                                  <PencilIcon aria-hidden="true" className="size-4" />
+                                </Button>
+                                <ConfirmAction
+                                  confirmLabel="Remover"
+                                  description={`O lote "${lot.name}" sera removido do cadastro.`}
+                                  onConfirm={() => deleteLot(lot)}
+                                  title="Remover lote?"
+                                >
+                                  <Button
+                                    size="icon"
+                                    title="Remover"
+                                    variant="ghost"
+                                  >
+                                    <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
+                                  </Button>
+                                </ConfirmAction>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
                       ) : (
                         <TableRow>
                           <TableCell
@@ -2231,11 +1666,293 @@ const animalInitialCost = positiveProduct([
                   />
                 </CardContent>
               </Card>
-
             </div>
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Edit Animal Dialog */}
+      <Dialog
+        onOpenChange={(open) => { if (!open) setEditingAnimal(null) }}
+        open={editingAnimal !== null}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Editar animal</DialogTitle>
+          </DialogHeader>
+          <FieldGroup>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel>DIA</FieldLabel>
+                <Input
+                  maxLength={80}
+                  onChange={(e) => setEditAnimalDraft((d) => ({ ...d, dia: e.target.value }))}
+                  value={editAnimalDraft.dia}
+                />
+              </Field>
+              <Field>
+                <FieldLabel>Identificacao</FieldLabel>
+                <Input
+                  maxLength={80}
+                  onChange={(e) => setEditAnimalDraft((d) => ({ ...d, tag: e.target.value }))}
+                  required
+                  value={editAnimalDraft.tag}
+                />
+              </Field>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel>GTA</FieldLabel>
+                <Input
+                  maxLength={80}
+                  onChange={(e) => setEditAnimalDraft((d) => ({ ...d, gta: e.target.value }))}
+                  value={editAnimalDraft.gta}
+                />
+              </Field>
+              <Field>
+                <FieldLabel>Nota Fiscal</FieldLabel>
+                <Input
+                  maxLength={80}
+                  onChange={(e) => setEditAnimalDraft((d) => ({ ...d, invoice_number: e.target.value }))}
+                  value={editAnimalDraft.invoice_number}
+                />
+              </Field>
+            </div>
+            <SelectField
+              items={farmItems}
+              label="Fazenda"
+              onValueChange={(value) => setEditAnimalDraft((d) => ({ ...d, farm_id: value }))}
+              value={editAnimalDraft.farm_id}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                items={speciesItems}
+                label="Especie"
+                onValueChange={(value) =>
+                  setEditAnimalDraft((d) => ({ ...d, breed_id: noBreedValue, species: value }))
+                }
+                value={editAnimalDraft.species}
+              />
+              <SelectField
+                items={editAnimalBreedItems}
+                label="Raca"
+                onValueChange={(value) => setEditAnimalDraft((d) => ({ ...d, breed_id: value }))}
+                value={editAnimalDraft.breed_id}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                items={entryTypeItems}
+                label="Tipo de entrada"
+                onValueChange={(value) => setEditAnimalDraft((d) => ({ ...d, entry_type: value }))}
+                value={editAnimalDraft.entry_type}
+              />
+              <Field>
+                <FieldLabel>Data de entrada</FieldLabel>
+                <Input
+                  onChange={(e) => setEditAnimalDraft((d) => ({ ...d, entry_date: e.target.value }))}
+                  required
+                  type="date"
+                  value={editAnimalDraft.entry_date}
+                />
+              </Field>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                items={ageRangeItems}
+                label="Idade em meses"
+                onValueChange={(value) => setEditAnimalDraft((d) => ({ ...d, age_range: value }))}
+                value={editAnimalDraft.age_range}
+              />
+              <SelectField
+                items={healthStatusItems}
+                label="Status de saude"
+                onValueChange={(value) => setEditAnimalDraft((d) => ({ ...d, health_status: value }))}
+                value={editAnimalDraft.health_status}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel>Peso de entrada em kg</FieldLabel>
+                <Input
+                  min="0.01"
+                  onChange={(e) => setEditAnimalDraft((d) => ({ ...d, weight_kg: e.target.value }))}
+                  required
+                  step="0.01"
+                  type="number"
+                  value={editAnimalDraft.weight_kg}
+                />
+              </Field>
+              <Field>
+                <FieldLabel>Preco por kg vivo</FieldLabel>
+                <CurrencyInput
+                  onChange={(value) => setEditAnimalDraft((d) => ({ ...d, price_per_kg: value }))}
+                  placeholder="R$ 0,00"
+                  required
+                  value={editAnimalDraft.price_per_kg}
+                />
+              </Field>
+            </div>
+          </FieldGroup>
+          <DialogFooter>
+            <DialogClose disabled={isSavingAnimal}>Cancelar</DialogClose>
+            <Button disabled={isSavingAnimal} onClick={handleSaveAnimal}>
+              {isSavingAnimal ? (
+                <LoaderCircleIcon data-icon="inline-start" />
+              ) : (
+                <CheckIcon data-icon="inline-start" />
+              )}
+              Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Lot Dialog */}
+      <Dialog
+        onOpenChange={(open) => { if (!open) setEditingLot(null) }}
+        open={editingLot !== null}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Editar lote</DialogTitle>
+          </DialogHeader>
+          <FieldGroup>
+            <Field>
+              <FieldLabel>Identificacao do lote</FieldLabel>
+              <Input
+                maxLength={80}
+                onChange={(e) => setEditLotDraft((d) => ({ ...d, name: e.target.value }))}
+                required
+                value={editLotDraft.name}
+              />
+            </Field>
+            <SelectField
+              items={farmItems}
+              label="Fazenda"
+              onValueChange={(value) => setEditLotDraft((d) => ({ ...d, farm_id: value }))}
+              value={editLotDraft.farm_id}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel>GTA</FieldLabel>
+                <Input
+                  maxLength={80}
+                  onChange={(e) => setEditLotDraft((d) => ({ ...d, gta: e.target.value }))}
+                  value={editLotDraft.gta}
+                />
+              </Field>
+              <Field>
+                <FieldLabel>Nota Fiscal</FieldLabel>
+                <Input
+                  maxLength={80}
+                  onChange={(e) => setEditLotDraft((d) => ({ ...d, invoice_number: e.target.value }))}
+                  value={editLotDraft.invoice_number}
+                />
+              </Field>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                items={speciesItems}
+                label="Especie"
+                onValueChange={(value) =>
+                  setEditLotDraft((d) => ({ ...d, breed_id: noBreedValue, species: value }))
+                }
+                value={editLotDraft.species}
+              />
+              <SelectField
+                items={editLotBreedItems}
+                label="Raca"
+                onValueChange={(value) => setEditLotDraft((d) => ({ ...d, breed_id: value }))}
+                value={editLotDraft.breed_id}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                items={sexItems}
+                label="Sexo do lote"
+                onValueChange={(value) => setEditLotDraft((d) => ({ ...d, sex: value }))}
+                value={editLotDraft.sex}
+              />
+              <SelectField
+                items={ageRangeItems}
+                label="Idade em meses"
+                onValueChange={(value) => setEditLotDraft((d) => ({ ...d, age_range: value }))}
+                value={editLotDraft.age_range}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                items={entryTypeItems}
+                label="Tipo de entrada"
+                onValueChange={(value) => setEditLotDraft((d) => ({ ...d, entry_type: value }))}
+                value={editLotDraft.entry_type}
+              />
+              <Field>
+                <FieldLabel>Data de entrada</FieldLabel>
+                <Input
+                  onChange={(e) => setEditLotDraft((d) => ({ ...d, entry_date: e.target.value }))}
+                  required
+                  type="date"
+                  value={editLotDraft.entry_date}
+                />
+              </Field>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel>Peso medio de entrada em kg</FieldLabel>
+                <Input
+                  min="0.01"
+                  onChange={(e) => setEditLotDraft((d) => ({ ...d, entry_weight_kg: e.target.value }))}
+                  required
+                  step="0.01"
+                  type="number"
+                  value={editLotDraft.entry_weight_kg}
+                />
+              </Field>
+              <Field>
+                <FieldLabel>Preco por kg vivo</FieldLabel>
+                <CurrencyInput
+                  onChange={(value) => setEditLotDraft((d) => ({ ...d, price_per_kg: value }))}
+                  placeholder="R$ 0,00"
+                  required
+                  value={editLotDraft.price_per_kg}
+                />
+              </Field>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                items={healthStatusItems}
+                label="Status de saude"
+                onValueChange={(value) => setEditLotDraft((d) => ({ ...d, health_status: value }))}
+                value={editLotDraft.health_status}
+              />
+              <Field>
+                <FieldLabel>Quantidade de animais</FieldLabel>
+                <Input
+                  min="0"
+                  onChange={(e) => setEditLotDraft((d) => ({ ...d, quantity: e.target.value }))}
+                  required
+                  step="1"
+                  type="number"
+                  value={editLotDraft.quantity}
+                />
+              </Field>
+            </div>
+          </FieldGroup>
+          <DialogFooter>
+            <DialogClose disabled={isSavingLot}>Cancelar</DialogClose>
+            <Button disabled={isSavingLot} onClick={handleSaveLot}>
+              {isSavingLot ? (
+                <LoaderCircleIcon data-icon="inline-start" />
+              ) : (
+                <CheckIcon data-icon="inline-start" />
+              )}
+              Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
