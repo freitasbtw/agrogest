@@ -570,6 +570,18 @@ export type Database = {
         }
         Returns: Json
       }
+      delete_animal_loss: {
+        Args: {
+          p_loss_id: string
+        }
+        Returns: Json
+      }
+      delete_animal_lot_loss: {
+        Args: {
+          p_loss_id: string
+        }
+        Returns: Json
+      }
       record_lot_sale: {
         Args: {
           p_average_weight_kg: number
@@ -595,6 +607,25 @@ export type Database = {
         Args: {
           p_loss_type: Database["public"]["Enums"]["animal_loss_type"]
           p_lot_id: string
+          p_occurred_on: string
+          p_quantity: number
+          p_reason: string
+        }
+        Returns: Json
+      }
+      update_animal_loss: {
+        Args: {
+          p_loss_id: string
+          p_loss_type: Database["public"]["Enums"]["animal_loss_type"]
+          p_occurred_on: string
+          p_reason: string
+        }
+        Returns: Json
+      }
+      update_animal_lot_loss: {
+        Args: {
+          p_loss_id: string
+          p_loss_type: Database["public"]["Enums"]["animal_loss_type"]
           p_occurred_on: string
           p_quantity: number
           p_reason: string

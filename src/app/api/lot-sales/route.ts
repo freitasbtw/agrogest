@@ -21,6 +21,7 @@ import type { LotSale, LotSaleInsert } from "@/lib/supabase/database.types"
 import {
   isMissingSupabaseFunction,
   isMissingSupabaseTable,
+  lotQuantityZeroMigrationMessage,
   lotSaleOperationsMigrationMessage,
   lotSalesMigrationMessage,
 } from "@/lib/supabase/errors"
@@ -62,6 +63,19 @@ function saleWithQuantity(
 
 function saleExitReason(saleId: string): string {
   return `Venda do lote:${saleId}`
+}
+
+function isZeroLotQuantityConstraintError(error: {
+  code?: string
+  message?: string
+}): boolean {
+  const message = error.message?.toLowerCase() ?? ""
+
+  return (
+    error.code === "23514" &&
+    (message.includes("animal_lots_quantity_check") ||
+      message.includes("quantity > 0"))
+  )
 }
 
 async function selectLotAnimalIdsForSale(
@@ -247,10 +261,12 @@ async function recordLotSaleWithoutRpc(
       .eq("user_id", context.user.id)
 
     return jsonError(
-      isMissingSupabaseTable(lotUpdateError, "animal_lots")
+      isZeroLotQuantityConstraintError(lotUpdateError)
+        ? lotQuantityZeroMigrationMessage()
+        : isMissingSupabaseTable(lotUpdateError, "animal_lots")
         ? lotSaleOperationsMigrationMessage()
         : "Nao foi possivel baixar o saldo do lote vendido.",
-      500
+      isZeroLotQuantityConstraintError(lotUpdateError) ? 422 : 500
     )
   }
 
@@ -423,7 +439,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     return jsonError(
-      rpcErrorMessage(error, "Nao foi possivel registrar a venda do lote."),
+      isZeroLotQuantityConstraintError(error)
+        ? lotQuantityZeroMigrationMessage()
+        : rpcErrorMessage(error, "Nao foi possivel registrar a venda do lote."),
       rpcErrorStatus(error)
     )
   }

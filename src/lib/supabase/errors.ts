@@ -68,6 +68,14 @@ export function lotSaleOperationsMigrationMessage(): string {
   return "As funcoes transacionais de venda de lotes ainda nao estao atualizadas no Supabase remoto. Aplique as migrations de vendas, incluindo supabase/migrations/20260505120000_allow_partial_lot_sales.sql."
 }
 
+export function lotQuantityZeroMigrationMessage(): string {
+  return "O Supabase remoto ainda bloqueia saldo zero em lotes. Aplique a migration supabase/migrations/20260506130000_allow_full_lot_sale_zero_quantity.sql para permitir vender o lote inteiro."
+}
+
 export function atomicOperationsMigrationMessage(): string {
   return "As funcoes transacionais ainda nao existem no Supabase remoto. Aplique a migration supabase/migrations/20260428120000_atomic_lot_expense_loss_functions.sql no projeto configurado."
+}
+
+export function lossActionsMigrationMessage(): string {
+  return "As funcoes de edicao e exclusao de baixas ainda nao existem no Supabase remoto. Aplique a migration supabase/migrations/20260506120000_loss_edit_delete_actions.sql no projeto configurado."
 }

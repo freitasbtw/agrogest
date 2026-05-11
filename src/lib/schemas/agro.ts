@@ -218,6 +218,10 @@ export const animalLossInputSchema = z.object({
   reason: z.string().trim().min(2).max(240),
 })
 
+export const animalLotLossUpdateSchema = animalLotLossInputSchema
+
+export const animalLossUpdateSchema = animalLossInputSchema
+
 export const expenseInputSchema = z.object({
   allocation_method: z.enum(expenseAllocationMethods),
   amount: z.number().finite().positive().max(9999999999),
@@ -437,6 +441,17 @@ export const animalLossResponseSchema = z.object({
   lot: animalLotRowSchema.nullable().optional(),
 })
 
+export const animalLotLossMutationResponseSchema = z.object({
+  loss: animalLotLossRowSchema,
+  lot: animalLotRowSchema,
+})
+
+export const animalLossMutationResponseSchema = z.object({
+  animal: animalRowSchema.nullable().optional(),
+  loss: animalLossRowSchema,
+  lot: animalLotRowSchema.nullable().optional(),
+})
+
 export const lossesResponseSchema = z.object({
   animalLosses: z.array(animalLossRowSchema),
   lotLosses: z.array(animalLotLossRowSchema),
@@ -483,6 +498,8 @@ export type AnimalBreedInput = z.infer<typeof animalBreedInputSchema>
 export type AnimalInput = z.infer<typeof animalInputSchema>
 export type AnimalLossInput = z.infer<typeof animalLossInputSchema>
 export type AnimalLotInput = z.infer<typeof animalLotInputSchema>
+export type AnimalLossUpdateInput = z.infer<typeof animalLossUpdateSchema>
+export type AnimalLotLossUpdateInput = z.infer<typeof animalLotLossUpdateSchema>
 export type ExpenseInput = z.infer<typeof expenseInputSchema>
 export type ExpenseUpdateInput = z.infer<typeof expenseUpdateSchema>
 export type LotSaleInput = z.infer<typeof lotSaleInputSchema>
