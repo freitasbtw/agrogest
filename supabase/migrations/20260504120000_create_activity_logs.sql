@@ -14,10 +14,14 @@ create index if not exists activity_logs_user_id_created_at_idx
 
 alter table public.activity_logs enable row level security;
 
+drop policy if exists "Users can view their own logs"
+  on public.activity_logs;
 create policy "Users can view their own logs"
   on public.activity_logs for select
   using (auth.uid() = user_id);
 
+drop policy if exists "Users can insert their own logs"
+  on public.activity_logs;
 create policy "Users can insert their own logs"
   on public.activity_logs for insert
   with check (auth.uid() = user_id);
