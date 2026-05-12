@@ -104,7 +104,7 @@ exception
 end;
 $$;
 
-create table public.farms (
+create table if not exists public.farms (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   name text not null check (char_length(name) between 2 and 120),
@@ -115,7 +115,7 @@ create table public.farms (
   updated_at timestamptz not null default now()
 );
 
-create table public.animal_breeds (
+create table if not exists public.animal_breeds (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   species public.animal_species not null,
@@ -124,7 +124,7 @@ create table public.animal_breeds (
   updated_at timestamptz not null default now()
 );
 
-create table public.animal_lots (
+create table if not exists public.animal_lots (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   farm_id uuid references public.farms(id) on delete set null,
@@ -157,7 +157,7 @@ create table public.animal_lots (
   )
 );
 
-create table public.animals (
+create table if not exists public.animals (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   farm_id uuid references public.farms(id) on delete set null,
@@ -193,7 +193,7 @@ create table public.animals (
   )
 );
 
-create table public.animal_lot_losses (
+create table if not exists public.animal_lot_losses (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   lot_id uuid not null references public.animal_lots(id) on delete cascade,
@@ -204,7 +204,7 @@ create table public.animal_lot_losses (
   created_at timestamptz not null default now()
 );
 
-create table public.animal_losses (
+create table if not exists public.animal_losses (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   animal_id uuid references public.animals(id) on delete set null,
@@ -217,7 +217,7 @@ create table public.animal_losses (
   created_at timestamptz not null default now()
 );
 
-create table public.expenses (
+create table if not exists public.expenses (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   description text not null check (char_length(description) between 2 and 160),
@@ -228,7 +228,7 @@ create table public.expenses (
   updated_at timestamptz not null default now()
 );
 
-create table public.expense_allocations (
+create table if not exists public.expense_allocations (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   expense_id uuid not null references public.expenses(id) on delete cascade,
@@ -238,7 +238,7 @@ create table public.expense_allocations (
   created_at timestamptz not null default now()
 );
 
-create table public.lot_sales (
+create table if not exists public.lot_sales (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   lot_id uuid not null references public.animal_lots(id) on delete restrict,
@@ -252,56 +252,56 @@ create table public.lot_sales (
   constraint lot_sales_user_lot_unique unique (user_id, lot_id)
 );
 
-create index farms_user_id_created_at_idx on public.farms (user_id, created_at desc);
-create index farms_user_id_culture_type_idx on public.farms (user_id, culture_type);
+create index if not exists farms_user_id_created_at_idx on public.farms (user_id, created_at desc);
+create index if not exists farms_user_id_culture_type_idx on public.farms (user_id, culture_type);
 
-create unique index animal_breeds_user_species_name_idx
+create unique index if not exists animal_breeds_user_species_name_idx
 on public.animal_breeds (user_id, species, lower(name));
-create index animal_breeds_user_id_created_at_idx
+create index if not exists animal_breeds_user_id_created_at_idx
 on public.animal_breeds (user_id, created_at desc);
 
-create index animal_lots_user_id_created_at_idx on public.animal_lots (user_id, created_at desc);
-create index animal_lots_user_id_entry_date_idx on public.animal_lots (user_id, entry_date desc);
-create index animal_lots_user_id_farm_id_idx on public.animal_lots (user_id, farm_id);
-create index animal_lots_farm_id_idx on public.animal_lots (farm_id);
-create index animal_lots_user_id_species_idx on public.animal_lots (user_id, species);
-create index animal_lots_user_id_health_status_idx on public.animal_lots (user_id, health_status);
-create index animal_lots_user_id_breed_id_idx on public.animal_lots (user_id, breed_id);
+create index if not exists animal_lots_user_id_created_at_idx on public.animal_lots (user_id, created_at desc);
+create index if not exists animal_lots_user_id_entry_date_idx on public.animal_lots (user_id, entry_date desc);
+create index if not exists animal_lots_user_id_farm_id_idx on public.animal_lots (user_id, farm_id);
+create index if not exists animal_lots_farm_id_idx on public.animal_lots (farm_id);
+create index if not exists animal_lots_user_id_species_idx on public.animal_lots (user_id, species);
+create index if not exists animal_lots_user_id_health_status_idx on public.animal_lots (user_id, health_status);
+create index if not exists animal_lots_user_id_breed_id_idx on public.animal_lots (user_id, breed_id);
 
-create index animals_farm_id_idx on public.animals (farm_id);
-create index animals_user_id_created_at_idx on public.animals (user_id, created_at desc);
-create index animals_user_id_farm_id_idx on public.animals (user_id, farm_id);
-create index animals_user_id_health_status_idx on public.animals (user_id, health_status);
-create index animals_user_id_species_idx on public.animals (user_id, species);
-create index animals_user_id_breed_id_idx on public.animals (user_id, breed_id);
-create index animals_user_id_entry_date_idx on public.animals (user_id, entry_date desc);
-create unique index animals_user_id_dia_idx on public.animals (user_id, dia);
-create index animals_user_id_lot_id_idx on public.animals (user_id, lot_id);
-create index animals_user_id_is_active_idx on public.animals (user_id, is_active);
+create index if not exists animals_farm_id_idx on public.animals (farm_id);
+create index if not exists animals_user_id_created_at_idx on public.animals (user_id, created_at desc);
+create index if not exists animals_user_id_farm_id_idx on public.animals (user_id, farm_id);
+create index if not exists animals_user_id_health_status_idx on public.animals (user_id, health_status);
+create index if not exists animals_user_id_species_idx on public.animals (user_id, species);
+create index if not exists animals_user_id_breed_id_idx on public.animals (user_id, breed_id);
+create index if not exists animals_user_id_entry_date_idx on public.animals (user_id, entry_date desc);
+create unique index if not exists animals_user_id_dia_idx on public.animals (user_id, dia);
+create index if not exists animals_user_id_lot_id_idx on public.animals (user_id, lot_id);
+create index if not exists animals_user_id_is_active_idx on public.animals (user_id, is_active);
 
-create index animal_lot_losses_user_id_created_at_idx
+create index if not exists animal_lot_losses_user_id_created_at_idx
 on public.animal_lot_losses (user_id, created_at desc);
-create index animal_lot_losses_user_id_lot_id_idx
+create index if not exists animal_lot_losses_user_id_lot_id_idx
 on public.animal_lot_losses (user_id, lot_id);
 
-create index animal_losses_user_id_created_at_idx
+create index if not exists animal_losses_user_id_created_at_idx
 on public.animal_losses (user_id, created_at desc);
-create index animal_losses_user_id_animal_id_idx
+create index if not exists animal_losses_user_id_animal_id_idx
 on public.animal_losses (user_id, animal_id);
-create index animal_losses_user_id_lot_id_idx
+create index if not exists animal_losses_user_id_lot_id_idx
 on public.animal_losses (user_id, lot_id);
 
-create index expenses_user_id_expense_date_idx
+create index if not exists expenses_user_id_expense_date_idx
 on public.expenses (user_id, expense_date desc);
 
-create index expense_allocations_user_id_expense_id_idx
+create index if not exists expense_allocations_user_id_expense_id_idx
 on public.expense_allocations (user_id, expense_id);
-create index expense_allocations_user_id_lot_id_idx
+create index if not exists expense_allocations_user_id_lot_id_idx
 on public.expense_allocations (user_id, lot_id);
 
-create index lot_sales_user_id_sale_date_idx
+create index if not exists lot_sales_user_id_sale_date_idx
 on public.lot_sales (user_id, sale_date desc);
-create index lot_sales_user_id_lot_id_idx
+create index if not exists lot_sales_user_id_lot_id_idx
 on public.lot_sales (user_id, lot_id);
 
 create or replace function public.set_updated_at()
@@ -315,25 +315,37 @@ begin
 end;
 $$;
 
+drop trigger if exists farms_set_updated_at on public.farms;
+
 create trigger farms_set_updated_at
 before update on public.farms
 for each row execute function public.set_updated_at();
+
+drop trigger if exists animal_breeds_set_updated_at on public.animal_breeds;
 
 create trigger animal_breeds_set_updated_at
 before update on public.animal_breeds
 for each row execute function public.set_updated_at();
 
+drop trigger if exists animal_lots_set_updated_at on public.animal_lots;
+
 create trigger animal_lots_set_updated_at
 before update on public.animal_lots
 for each row execute function public.set_updated_at();
+
+drop trigger if exists animals_set_updated_at on public.animals;
 
 create trigger animals_set_updated_at
 before update on public.animals
 for each row execute function public.set_updated_at();
 
+drop trigger if exists expenses_set_updated_at on public.expenses;
+
 create trigger expenses_set_updated_at
 before update on public.expenses
 for each row execute function public.set_updated_at();
+
+drop trigger if exists lot_sales_set_updated_at on public.lot_sales;
 
 create trigger lot_sales_set_updated_at
 before update on public.lot_sales
@@ -349,15 +361,21 @@ alter table public.expenses enable row level security;
 alter table public.expense_allocations enable row level security;
 alter table public.lot_sales enable row level security;
 
+drop policy if exists "Users can read their farms" on public.farms;
+
 create policy "Users can read their farms"
 on public.farms for select
 to authenticated
 using (user_id = (select auth.uid()));
 
+drop policy if exists "Users can create their farms" on public.farms;
+
 create policy "Users can create their farms"
 on public.farms for insert
 to authenticated
 with check (user_id = (select auth.uid()));
+
+drop policy if exists "Users can update their farms" on public.farms;
 
 create policy "Users can update their farms"
 on public.farms for update
@@ -365,20 +383,28 @@ to authenticated
 using (user_id = (select auth.uid()))
 with check (user_id = (select auth.uid()));
 
+drop policy if exists "Users can delete their farms" on public.farms;
+
 create policy "Users can delete their farms"
 on public.farms for delete
 to authenticated
 using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can read their animal breeds" on public.animal_breeds;
 
 create policy "Users can read their animal breeds"
 on public.animal_breeds for select
 to authenticated
 using (user_id = (select auth.uid()));
 
+drop policy if exists "Users can create their animal breeds" on public.animal_breeds;
+
 create policy "Users can create their animal breeds"
 on public.animal_breeds for insert
 to authenticated
 with check (user_id = (select auth.uid()));
+
+drop policy if exists "Users can update their animal breeds" on public.animal_breeds;
 
 create policy "Users can update their animal breeds"
 on public.animal_breeds for update
@@ -386,15 +412,21 @@ to authenticated
 using (user_id = (select auth.uid()))
 with check (user_id = (select auth.uid()));
 
+drop policy if exists "Users can delete their animal breeds" on public.animal_breeds;
+
 create policy "Users can delete their animal breeds"
 on public.animal_breeds for delete
 to authenticated
 using (user_id = (select auth.uid()));
 
+drop policy if exists "Users can read their animal lots" on public.animal_lots;
+
 create policy "Users can read their animal lots"
 on public.animal_lots for select
 to authenticated
 using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can create their animal lots" on public.animal_lots;
 
 create policy "Users can create their animal lots"
 on public.animal_lots for insert
@@ -418,6 +450,8 @@ with check (
       and animal_breeds.species = animal_lots.species
   )
 );
+
+drop policy if exists "Users can update their animal lots" on public.animal_lots;
 
 create policy "Users can update their animal lots"
 on public.animal_lots for update
@@ -443,15 +477,21 @@ with check (
   )
 );
 
+drop policy if exists "Users can delete their animal lots" on public.animal_lots;
+
 create policy "Users can delete their animal lots"
 on public.animal_lots for delete
 to authenticated
 using (user_id = (select auth.uid()));
 
+drop policy if exists "Users can read their animals" on public.animals;
+
 create policy "Users can read their animals"
 on public.animals for select
 to authenticated
 using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can create their animals" on public.animals;
 
 create policy "Users can create their animals"
 on public.animals for insert
@@ -478,6 +518,8 @@ with check (
     )
   )
 );
+
+drop policy if exists "Users can update their animals" on public.animals;
 
 create policy "Users can update their animals"
 on public.animals for update
@@ -506,15 +548,21 @@ with check (
   )
 );
 
+drop policy if exists "Users can delete their animals" on public.animals;
+
 create policy "Users can delete their animals"
 on public.animals for delete
 to authenticated
 using (user_id = (select auth.uid()));
 
+drop policy if exists "Users can read their animal lot losses" on public.animal_lot_losses;
+
 create policy "Users can read their animal lot losses"
 on public.animal_lot_losses for select
 to authenticated
 using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can create their animal lot losses" on public.animal_lot_losses;
 
 create policy "Users can create their animal lot losses"
 on public.animal_lot_losses for insert
@@ -529,10 +577,14 @@ with check (
   )
 );
 
+drop policy if exists "Users can read their animal losses" on public.animal_losses;
+
 create policy "Users can read their animal losses"
 on public.animal_losses for select
 to authenticated
 using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can create their animal losses" on public.animal_losses;
 
 create policy "Users can create their animal losses"
 on public.animal_losses for insert
@@ -559,20 +611,28 @@ with check (
   )
 );
 
+drop policy if exists "Users can read their expenses" on public.expenses;
+
 create policy "Users can read their expenses"
 on public.expenses for select
 to authenticated
 using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can create their expenses" on public.expenses;
 
 create policy "Users can create their expenses"
 on public.expenses for insert
 to authenticated
 with check (user_id = (select auth.uid()));
 
+drop policy if exists "Users can read their expense allocations" on public.expense_allocations;
+
 create policy "Users can read their expense allocations"
 on public.expense_allocations for select
 to authenticated
 using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can create their expense allocations" on public.expense_allocations;
 
 create policy "Users can create their expense allocations"
 on public.expense_allocations for insert
@@ -593,10 +653,14 @@ with check (
   )
 );
 
+drop policy if exists "Users can read their lot sales" on public.lot_sales;
+
 create policy "Users can read their lot sales"
 on public.lot_sales for select
 to authenticated
 using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can create their lot sales" on public.lot_sales;
 
 create policy "Users can create their lot sales"
 on public.lot_sales for insert
@@ -611,6 +675,8 @@ with check (
   )
 );
 
+drop policy if exists "Users can update their lot sales" on public.lot_sales;
+
 create policy "Users can update their lot sales"
 on public.lot_sales for update
 to authenticated
@@ -624,6 +690,8 @@ with check (
       and animal_lots.user_id = (select auth.uid())
   )
 );
+
+drop policy if exists "Users can delete their lot sales" on public.lot_sales;
 
 create policy "Users can delete their lot sales"
 on public.lot_sales for delete
