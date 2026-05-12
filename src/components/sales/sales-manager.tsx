@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import {
   DatabaseIcon,
+  GaugeIcon,
   HistoryIcon,
   LayoutListIcon,
   LoaderCircleIcon,
@@ -68,6 +69,10 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs"
 import { CurrencyInput } from "@/components/ui/currency-input"
+import {
+  SalesBreakEvenChart,
+  type SalesBreakEvenChartItem,
+} from "@/components/sales/sales-break-even-chart"
 import { apiErrorMessage, readResponseJson } from "@/lib/client/api"
 import {
   animalLotAgeRangeLabels,
@@ -84,6 +89,7 @@ import type {
   LotSale,
   SalePriceReference,
 } from "@/lib/supabase/database.types"
+import { cn } from "@/lib/utils"
 
 type SalesManagerProps = {
   allocations: ExpenseAllocation[]
@@ -131,6 +137,24 @@ type SaleAnimalRow = {
   profile: string
   sale: LotSale
   values: SaleValues
+}
+
+type BreakEvenReference = {
+  averagePrice: number
+  averageWeightKg: number
+  count: number
+  latestMonth: string | null
+  scope: "geral" | "perfil"
+}
+
+type BreakEvenLotRow = SalesBreakEvenChartItem & {
+  accumulatedCost: number
+  costToRecover: number
+  estimatedArrobas: number
+  estimatedWeightKg: number
+  lot: AnimalLot
+  marketMargin: number | null
+  reference: BreakEvenReference | null
 }
 
 const noLotValue = "selecione-lote"
@@ -334,6 +358,57 @@ function calculateSaleValues({
     senarAmount,
     totalArrobas,
   }
+}
+
+function lotReferenceKey(
+  value: Pick<AnimalLot | SalePriceReference, "age_range" | "sex" | "species">
+): string {
+  return `${value.species}:${value.sex}:${value.age_range}`
+}
+
+function buildBreakEvenReference(
+  references: SalePriceReference[],
+  scope: BreakEvenReference["scope"]
+): BreakEvenReference | null {
+  if (references.length === 0) {
+    return null
+  }
+
+  const totals = references.reduce(
+    (current, reference) => ({
+      latestMonth:
+        current.latestMonth === null ||
+        reference.sale_month > current.latestMonth
+          ? reference.sale_month
+          : current.latestMonth,
+      price: current.price + reference.price_per_arroba,
+      weight: current.weight + reference.average_weight_kg,
+    }),
+    { latestMonth: null as string | null, price: 0, weight: 0 }
+  )
+
+  return {
+    averagePrice: totals.price / references.length,
+    averageWeightKg: totals.weight / references.length,
+    count: references.length,
+    latestMonth: totals.latestMonth,
+    scope,
+  }
+}
+
+function calculateSaleNetRevenue(sale: LotSale, quantitySold: number): number {
+  const grossRevenue =
+    ((quantitySold * sale.average_weight_kg) / 15) * sale.price_per_arroba
+
+  return (
+    grossRevenue -
+    grossRevenue * funruralRates.total -
+    sale.disclassification_discount
+  )
+}
+
+function referenceScopeLabel(reference: BreakEvenReference): string {
+  return reference.scope === "perfil" ? "perfil do lote" : "media geral"
 }
 
 export function SalesManager({
@@ -685,6 +760,106 @@ export function SalesManager({
     [priceReferences]
   )
 
+  const breakEvenReferencesByProfile = useMemo(() => {
+    const grouped = new Map<string, SalePriceReference[]>()
+
+    priceReferences.forEach((reference) => {
+      const key = lotReferenceKey(reference)
+      const current = grouped.get(key) ?? []
+      current.push(reference)
+      grouped.set(key, current)
+    })
+
+    return new Map(
+      Array.from(grouped, ([key, references]) => [
+        key,
+        buildBreakEvenReference(references, "perfil"),
+      ])
+    )
+  }, [priceReferences])
+
+  const globalBreakEvenReference = useMemo(
+    () => buildBreakEvenReference(priceReferences, "geral"),
+    [priceReferences]
+  )
+
+  const breakEvenRows = useMemo<BreakEvenLotRow[]>(() => {
+    const netRevenueByLotId = new Map<string, number>()
+
+    sales.forEach((sale) => {
+      const lot = lotById.get(sale.lot_id) ?? null
+      const quantitySold = getSaleQuantity(sale, lot)
+
+      netRevenueByLotId.set(
+        sale.lot_id,
+        (netRevenueByLotId.get(sale.lot_id) ?? 0) +
+          calculateSaleNetRevenue(sale, quantitySold)
+      )
+    })
+
+    return availableLots
+      .map((lot) => {
+        const accumulatedCost =
+          lot.initial_cost + (allocatedAmountByLotId.get(lot.id) ?? 0)
+        const realizedNetRevenue = netRevenueByLotId.get(lot.id) ?? 0
+        const costToRecover = Math.max(0, accumulatedCost - realizedNetRevenue)
+        const profileReference =
+          breakEvenReferencesByProfile.get(lotReferenceKey(lot)) ?? null
+        const reference = profileReference ?? globalBreakEvenReference
+        const estimatedWeightKg = reference?.averageWeightKg ?? lot.entry_weight_kg
+        const estimatedArrobas = (lot.quantity * estimatedWeightKg) / 15
+        const breakEvenPrice =
+          estimatedArrobas > 0
+            ? costToRecover / (estimatedArrobas * (1 - funruralRates.total))
+            : 0
+        const marketPrice = reference?.averagePrice ?? null
+        const marketMargin =
+          marketPrice === null ? null : marketPrice - breakEvenPrice
+
+        return {
+          accumulatedCost,
+          breakEvenPrice,
+          costToRecover,
+          estimatedArrobas,
+          estimatedWeightKg,
+          lot,
+          marketMargin,
+          marketPrice,
+          name: lot.name,
+          reference,
+        }
+      })
+      .sort((a, b) => {
+        const aBelowMarket = a.marketMargin !== null && a.marketMargin < 0
+        const bBelowMarket = b.marketMargin !== null && b.marketMargin < 0
+
+        if (aBelowMarket !== bBelowMarket) {
+          return aBelowMarket ? -1 : 1
+        }
+
+        if (a.marketMargin !== null && b.marketMargin !== null) {
+          return a.marketMargin - b.marketMargin
+        }
+
+        return b.breakEvenPrice - a.breakEvenPrice
+      })
+  }, [
+    allocatedAmountByLotId,
+    availableLots,
+    breakEvenReferencesByProfile,
+    globalBreakEvenReference,
+    lotById,
+    sales,
+  ])
+
+  const selectedBreakEvenRow = useMemo(
+    () =>
+      draft.lot_id !== noLotValue
+        ? breakEvenRows.find((row) => row.lot.id === draft.lot_id) ?? null
+        : null,
+    [breakEvenRows, draft.lot_id]
+  )
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
@@ -898,6 +1073,128 @@ export function SalesManager({
 
   return (
     <div className="flex flex-col gap-5">
+      <Card>
+        <CardHeader>
+          <CardTitle>Preco minimo de venda por lote</CardTitle>
+          <CardDescription>
+            Break-even por @ com custo acumulado, saldo atual e arrobas estimadas.
+          </CardDescription>
+          <CardAction>
+            <GaugeIcon
+              aria-hidden="true"
+              className="size-5 text-muted-foreground"
+            />
+          </CardAction>
+        </CardHeader>
+        <CardContent className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,420px)]">
+          {breakEvenRows.length ? (
+            <>
+              <div className="min-w-0">
+                <SalesBreakEvenChart data={breakEvenRows} />
+              </div>
+              <div className="flex max-h-[22rem] flex-col gap-3 overflow-y-auto pr-1">
+                {breakEvenRows.map((row) => {
+                  const isMarketBelow =
+                    row.marketMargin !== null && row.marketMargin < 0
+                  const status =
+                    row.costToRecover <= 0
+                      ? { label: "BE coberto", variant: "secondary" as const }
+                      : row.marketMargin === null
+                        ? { label: "Sem referencia", variant: "outline" as const }
+                        : isMarketBelow
+                          ? {
+                              label: "Mercado abaixo",
+                              variant: "destructive" as const,
+                            }
+                          : { label: "Acima do BE", variant: "secondary" as const }
+
+                  return (
+                    <div
+                      className={cn(
+                        "rounded-lg border bg-muted/20 p-3",
+                        isMarketBelow && "border-destructive/50 bg-destructive/5"
+                      )}
+                      key={row.lot.id}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">
+                            {row.lot.name}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {animalSpeciesLabels[row.lot.species]} -{" "}
+                            {formatNumber(row.lot.quantity)} cabecas
+                          </div>
+                        </div>
+                        <Badge variant={status.variant}>{status.label}</Badge>
+                      </div>
+
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        <div>
+                          <div className="text-xs text-muted-foreground">
+                            Preco minimo
+                          </div>
+                          <div className="font-semibold tabular-nums">
+                            {formatCurrency(row.breakEvenPrice)} / @
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-xs text-muted-foreground">
+                            Mercado
+                          </div>
+                          <div className="font-semibold tabular-nums">
+                            {row.marketPrice === null
+                              ? "Sem referencia"
+                              : `${formatCurrency(row.marketPrice)} / @`}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-xs text-muted-foreground">
+                            Custo acumulado
+                          </div>
+                          <div className="text-sm font-medium tabular-nums">
+                            {formatCurrency(row.accumulatedCost)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-xs text-muted-foreground">
+                            Arrobas estimadas
+                          </div>
+                          <div className="text-sm font-medium tabular-nums">
+                            {formatNumber(row.estimatedArrobas)} @
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span>
+                          A recuperar: {formatCurrency(row.costToRecover)}
+                        </span>
+                        <span>
+                          Peso est.: {formatNumber(row.estimatedWeightKg)} kg
+                        </span>
+                        {row.reference && (
+                          <span>
+                            Ref. {referenceScopeLabel(row.reference)} (
+                            {row.reference.count})
+                            {row.reference.latestMonth
+                              ? ` - ${formatMonth(row.reference.latestMonth)}`
+                              : ""}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="col-span-full rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+              Cadastre um lote com saldo para calcular o preco minimo de venda.
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(320px,440px)_1fr]">
         <div className="flex flex-col gap-5">
@@ -1047,6 +1344,33 @@ export function SalesManager({
                 </FieldGroup>
 
                 <div className="grid gap-2 rounded-lg bg-muted/40 p-3 text-sm">
+                  {selectedBreakEvenRow && (
+                    <>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-muted-foreground">
+                          Preco minimo do lote
+                        </span>
+                        <span className="font-medium">
+                          {formatCurrency(
+                            selectedBreakEvenRow.breakEvenPrice
+                          )}{" "}
+                          / @
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-muted-foreground">
+                          Referencia de mercado
+                        </span>
+                        <span className="font-medium">
+                          {selectedBreakEvenRow.marketPrice === null
+                            ? "Sem referencia"
+                            : `${formatCurrency(
+                                selectedBreakEvenRow.marketPrice
+                              )} / @`}
+                        </span>
+                      </div>
+                    </>
+                  )}
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-muted-foreground">
                       Cabecas vendidas

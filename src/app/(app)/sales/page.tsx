@@ -38,7 +38,7 @@ export default async function SalesPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        description="Gerencie receita por arroba, Funrural, descontos e resultado liquido por lote."
+        description="Gerencie preco minimo por arroba, Funrural, descontos e resultado liquido por lote."
         icon={HandshakeIcon}
         title="Vendas de Lotes"
       />
