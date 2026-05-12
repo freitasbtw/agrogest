@@ -472,6 +472,36 @@ export type Database = {
         }
         Relationships: []
       }
+      user_onboarding: {
+        Row: {
+          completed_at: string | null
+          completed_reason: string | null
+          created_at: string
+          first_seen_at: string
+          skipped_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          completed_reason?: string | null
+          created_at?: string
+          first_seen_at?: string
+          skipped_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          completed_reason?: string | null
+          created_at?: string
+          first_seen_at?: string
+          skipped_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       farms: {
         Row: {
           area_hectares: number
@@ -716,6 +746,10 @@ export type SalePriceReference =
   Database["public"]["Tables"]["sale_price_references"]["Row"]
 export type SalePriceReferenceInsert =
   Database["public"]["Tables"]["sale_price_references"]["Insert"]
+export type UserOnboarding =
+  Database["public"]["Tables"]["user_onboarding"]["Row"]
+export type UserOnboardingInsert =
+  Database["public"]["Tables"]["user_onboarding"]["Insert"]
 export type CultureType = Database["public"]["Enums"]["farm_culture_type"]
 export type AnimalSpecies = Database["public"]["Enums"]["animal_species"]
 export type AnimalHealthStatus =

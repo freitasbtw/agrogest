@@ -64,6 +64,10 @@ export function salePriceReferencesMigrationMessage(): string {
   return "A tabela sale_price_references ainda não existe no Supabase remoto. Aplique a migration supabase/migrations/20260430120000_create_sale_price_references.sql no projeto configurado."
 }
 
+export function onboardingMigrationMessage(): string {
+  return "A tabela user_onboarding ainda nao existe no Supabase remoto. Aplique a migration supabase/migrations/20260512120000_create_user_onboarding.sql no projeto configurado."
+}
+
 export function lotSaleOperationsMigrationMessage(): string {
   return "As funções transacionais de venda de lotes ainda não estão atualizadas no Supabase remoto. Aplique as migrations de vendas, incluindo supabase/migrations/20260505120000_allow_partial_lot_sales.sql."
 }

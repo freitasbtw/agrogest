@@ -5,6 +5,7 @@ import {
   FlagIcon,
 } from "lucide-react"
 
+import { DashboardOnboarding } from "@/components/onboarding/dashboard-onboarding"
 import { SetupNotice } from "@/components/setup-notice"
 import { Badge } from "@/components/ui/badge"
 import { animalSpeciesLabels } from "@/lib/schemas/agro"
@@ -12,6 +13,7 @@ import {
   getDashboardData,
   type DashboardLotCycleStage,
 } from "@/lib/data/agro"
+import { getOnboardingState } from "@/lib/data/onboarding"
 
 function formatInteger(value: number): string {
   return new Intl.NumberFormat("pt-BR").format(value)
@@ -51,7 +53,10 @@ function cycleProgressClass(stage: DashboardLotCycleStage): string {
 }
 
 export default async function DashboardPage() {
-  const result = await getDashboardData()
+  const [result, onboardingResult] = await Promise.all([
+    getDashboardData(),
+    getOnboardingState(),
+  ])
   const { lotCycles } = result.data
   const bottleneckCount = lotCycles.filter(
     (cycle) => cycle.statusLabel === "Gargalo"
@@ -65,6 +70,8 @@ export default async function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       {result.error && <SetupNotice message={result.error} />}
+      {onboardingResult.error && <SetupNotice message={onboardingResult.error} />}
+      <DashboardOnboarding state={onboardingResult.data} />
 
       <section className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

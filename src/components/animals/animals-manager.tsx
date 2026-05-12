@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
 import {
   ActivityIcon,
   BeefIcon,
@@ -70,6 +71,7 @@ import { apiErrorMessage, readResponseJson } from "@/lib/client/api"
 import {
   animalHealthStatusLabels,
   animalHealthStatuses,
+  animalBreedResponseSchema,
   animalLotAgeRangeLabels,
   animalLotAgeRanges,
   animalLotCreateResponseSchema,
@@ -81,7 +83,11 @@ import {
   animalResponseSchema,
   animalSpecies,
   animalSpeciesLabels,
+  cultureTypeLabels,
+  cultureTypes,
+  farmResponseSchema,
 } from "@/lib/schemas/agro"
+import type { OnboardingState } from "@/lib/data/onboarding"
 import type {
   Animal,
   AnimalBreed,
@@ -91,6 +97,7 @@ import type {
   AnimalLotEntryType,
   AnimalLotSex,
   AnimalSpecies,
+  CultureType,
   Farm,
 } from "@/lib/supabase/database.types"
 
@@ -99,6 +106,7 @@ type AnimalsManagerProps = {
   farms: Farm[]
   initialAnimals: Animal[]
   initialLots: AnimalLot[]
+  onboardingState: OnboardingState
 }
 
 type EntryMode = "single" | "lot"
@@ -141,8 +149,24 @@ type AnimalLotDraft = {
   species: AnimalSpecies
 }
 
+type FarmDraft = {
+  area_hectares: string
+  culture_type: CultureType
+  location: string
+  name: string
+}
+
+type BreedDraft = {
+  name: string
+  species: AnimalSpecies
+}
+
+type FormTarget = "animal" | "lot" | "edit-animal" | "edit-lot"
+
 const noFarmValue = "sem-vinculo"
 const noBreedValue = "selecione-raca"
+const createFarmValue = "criar-nova-fazenda"
+const createBreedValue = "criar-nova-raca"
 
 const emptyAnimalDraft: AnimalDraft = {
   age_range: "0_4",
@@ -177,6 +201,18 @@ const emptyLotDraft: AnimalLotDraft = {
   species: "bovino",
 }
 
+const emptyFarmDraft: FarmDraft = {
+  area_hectares: "",
+  culture_type: "recria_engorda",
+  location: "",
+  name: "",
+}
+
+const emptyBreedDraft: BreedDraft = {
+  name: "",
+  species: "bovino",
+}
+
 const speciesItems = animalSpecies.map((species) => ({
   label: animalSpeciesLabels[species],
   value: species,
@@ -200,6 +236,11 @@ const ageRangeItems = animalLotAgeRanges.map((range) => ({
 const healthStatusItems = animalHealthStatuses.map((status) => ({
   label: animalHealthStatusLabels[status],
   value: status,
+}))
+
+const cultureItems = cultureTypes.map((type) => ({
+  label: cultureTypeLabels[type],
+  value: type,
 }))
 
 const tablePageSize = 8
@@ -467,33 +508,51 @@ export function AnimalsManager({
   farms,
   initialAnimals,
   initialLots,
+  onboardingState,
 }: AnimalsManagerProps) {
+  const router = useRouter()
   const [mode, setMode] = useState<EntryMode>("single")
+  const [farmOptions, setFarmOptions] = useState(farms)
+  const [breedOptions, setBreedOptions] = useState(breeds)
   const [animals, setAnimals] = useState(initialAnimals)
   const [lots, setLots] = useState(initialLots)
   const [animalDraft, setAnimalDraft] = useState<AnimalDraft>(emptyAnimalDraft)
   const [lotDraft, setLotDraft] = useState<AnimalLotDraft>(emptyLotDraft)
+  const [farmDraft, setFarmDraft] = useState<FarmDraft>(emptyFarmDraft)
+  const [breedDraft, setBreedDraft] = useState<BreedDraft>(emptyBreedDraft)
   const [editingAnimal, setEditingAnimal] = useState<Animal | null>(null)
   const [editingLot, setEditingLot] = useState<AnimalLot | null>(null)
   const [editAnimalDraft, setEditAnimalDraft] = useState<AnimalDraft>(emptyAnimalDraft)
   const [editLotDraft, setEditLotDraft] = useState<AnimalLotDraft>(emptyLotDraft)
   const [error, setError] = useState<string | null>(null)
+  const [farmError, setFarmError] = useState<string | null>(null)
+  const [breedError, setBreedError] = useState<string | null>(null)
+  const [isFarmDialogOpen, setIsFarmDialogOpen] = useState(false)
+  const [isBreedDialogOpen, setIsBreedDialogOpen] = useState(false)
+  const [quickFarmTarget, setQuickFarmTarget] = useState<FormTarget | null>(null)
+  const [quickBreedTarget, setQuickBreedTarget] = useState<FormTarget | null>(null)
   const [animalPage, setAnimalPage] = useState(1)
   const [lotPage, setLotPage] = useState(1)
   const [animalSearch, setAnimalSearch] = useState("")
   const [lotSearch, setLotSearch] = useState("")
   const [isAnimalPending, setIsAnimalPending] = useState(false)
   const [isLotPending, setIsLotPending] = useState(false)
+  const [isFarmPending, setIsFarmPending] = useState(false)
+  const [isBreedPending, setIsBreedPending] = useState(false)
   const [isSavingAnimal, setIsSavingAnimal] = useState(false)
   const [isSavingLot, setIsSavingLot] = useState(false)
+  const [isCompletionDialogOpen, setIsCompletionDialogOpen] = useState(false)
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(
+    onboardingState.completed
+  )
 
   const farmNameById = useMemo(() => {
-    return new Map(farms.map((farm) => [farm.id, farm.name]))
-  }, [farms])
+    return new Map(farmOptions.map((farm) => [farm.id, farm.name]))
+  }, [farmOptions])
 
   const breedNameById = useMemo(() => {
-    return new Map(breeds.map((breed) => [breed.id, breed.name]))
-  }, [breeds])
+    return new Map(breedOptions.map((breed) => [breed.id, breed.name]))
+  }, [breedOptions])
 
   const breedItemsBySpecies = useMemo(() => {
     const itemsBySpecies = new Map<AnimalSpecies, SelectItemOption<string>[]>()
@@ -504,22 +563,30 @@ export function AnimalsManager({
       ])
     })
 
-    breeds.forEach((breed) => {
+    breedOptions.forEach((breed) => {
       itemsBySpecies.get(breed.species)?.push({
         label: breed.name,
         value: breed.id,
       })
     })
 
+    animalSpecies.forEach((species) => {
+      itemsBySpecies.get(species)?.push({
+        label: "Criar nova raca",
+        value: createBreedValue,
+      })
+    })
+
     return itemsBySpecies
-  }, [breeds])
+  }, [breedOptions])
 
   const farmItems = useMemo(
     () => [
       { label: "Sem vinculo", value: noFarmValue },
-      ...farms.map((farm) => ({ label: farm.name, value: farm.id })),
+      ...farmOptions.map((farm) => ({ label: farm.name, value: farm.id })),
+      { label: "Criar nova fazenda", value: createFarmValue },
     ],
-    [farms]
+    [farmOptions]
   )
 
   const animalBreedItems =
@@ -589,6 +656,10 @@ export function AnimalsManager({
   const safeLotPage = Math.min(lotPage, lotPageCount)
   const visibleAnimals = pagedItems(filteredAnimals, safeAnimalPage)
   const visibleLots = pagedItems(filteredLots, safeLotPage)
+  const shouldFinishOnboardingAfterFirstHerd =
+    !hasCompletedOnboarding &&
+    farmOptions.length > 0 &&
+    onboardingState.counts.animals + onboardingState.counts.lots === 0
 
   function resetAnimalForm() {
     setAnimalDraft(emptyAnimalDraft)
@@ -598,6 +669,32 @@ export function AnimalsManager({
   function resetLotForm() {
     setLotDraft(emptyLotDraft)
     setError(null)
+  }
+
+  function openFarmDialog(target: FormTarget) {
+    setFarmDraft(emptyFarmDraft)
+    setFarmError(null)
+    setQuickFarmTarget(target)
+    setIsFarmDialogOpen(true)
+  }
+
+  function closeFarmDialog() {
+    setIsFarmDialogOpen(false)
+    setFarmError(null)
+    setQuickFarmTarget(null)
+  }
+
+  function openBreedDialog(target: FormTarget, species: AnimalSpecies) {
+    setBreedDraft({ ...emptyBreedDraft, species })
+    setBreedError(null)
+    setQuickBreedTarget(target)
+    setIsBreedDialogOpen(true)
+  }
+
+  function closeBreedDialog() {
+    setIsBreedDialogOpen(false)
+    setBreedError(null)
+    setQuickBreedTarget(null)
   }
 
   function startEditAnimal(animal: Animal) {
@@ -662,6 +759,212 @@ export function AnimalsManager({
     }
   }
 
+  function selectFarmForTarget(target: FormTarget | null, farmId: string) {
+    if (target === "animal") {
+      setAnimalDraft((current) => ({ ...current, farm_id: farmId }))
+      return
+    }
+
+    if (target === "lot") {
+      setLotDraft((current) => ({ ...current, farm_id: farmId }))
+      return
+    }
+
+    if (target === "edit-animal") {
+      setEditAnimalDraft((current) => ({ ...current, farm_id: farmId }))
+      return
+    }
+
+    if (target === "edit-lot") {
+      setEditLotDraft((current) => ({ ...current, farm_id: farmId }))
+    }
+  }
+
+  function selectBreedForTarget(
+    target: FormTarget | null,
+    breedId: string,
+    species: AnimalSpecies
+  ) {
+    if (target === "animal") {
+      setAnimalDraft((current) => ({ ...current, breed_id: breedId, species }))
+      return
+    }
+
+    if (target === "lot") {
+      setLotDraft((current) => ({ ...current, breed_id: breedId, species }))
+      return
+    }
+
+    if (target === "edit-animal") {
+      setEditAnimalDraft((current) => ({ ...current, breed_id: breedId, species }))
+      return
+    }
+
+    if (target === "edit-lot") {
+      setEditLotDraft((current) => ({ ...current, breed_id: breedId, species }))
+    }
+  }
+
+  function handleFarmSelect(target: FormTarget, value: string) {
+    if (value === createFarmValue) {
+      openFarmDialog(target)
+      return
+    }
+
+    selectFarmForTarget(target, value)
+  }
+
+  function handleBreedSelect(
+    target: FormTarget,
+    species: AnimalSpecies,
+    value: string
+  ) {
+    if (value === createBreedValue) {
+      openBreedDialog(target, species)
+      return
+    }
+
+    selectBreedForTarget(target, value, species)
+  }
+
+  async function finishOnboardingAfterFirstHerd() {
+    if (!shouldFinishOnboardingAfterFirstHerd) {
+      return
+    }
+
+    setHasCompletedOnboarding(true)
+
+    if (onboardingState.canPersist) {
+      try {
+        const response = await fetch("/api/onboarding", {
+          body: JSON.stringify({ action: "complete" }),
+          headers: { "Content-Type": "application/json" },
+          method: "PATCH",
+        })
+        const body = await readResponseJson(response)
+
+        if (!response.ok) {
+          toast.error(
+            apiErrorMessage(body, "Nao foi possivel concluir o onboarding.")
+          )
+        }
+      } catch {
+        toast.error("Nao foi possivel conectar a API de onboarding.")
+      }
+    }
+
+    setIsCompletionDialogOpen(true)
+    router.refresh()
+  }
+
+  async function handleFarmSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFarmError(null)
+    setIsFarmPending(true)
+
+    const payload = {
+      area_hectares: Number(farmDraft.area_hectares),
+      culture_type: farmDraft.culture_type,
+      location: farmDraft.location,
+      name: farmDraft.name,
+    }
+
+    try {
+      const response = await fetch("/api/farms", {
+        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        const message = apiErrorMessage(body, "NÃ£o foi possÃ­vel salvar a fazenda.")
+        setFarmError(message)
+        toast.error(message)
+        return
+      }
+
+      const parsed = farmResponseSchema.safeParse(body)
+
+      if (!parsed.success) {
+        const message = "A API retornou uma fazenda em formato inesperado."
+        setFarmError(message)
+        toast.error(message)
+        return
+      }
+
+      const newFarm = parsed.data.farm
+      setFarmOptions((current) => [newFarm, ...current])
+      selectFarmForTarget(quickFarmTarget, newFarm.id)
+
+      setFarmDraft(emptyFarmDraft)
+      closeFarmDialog()
+      toast.success("Fazenda cadastrada e selecionada.")
+    } catch {
+      const message = "NÃ£o foi possÃ­vel conectar a API de fazendas."
+      setFarmError(message)
+      toast.error(message)
+    } finally {
+      setIsFarmPending(false)
+    }
+  }
+
+  async function handleBreedSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBreedError(null)
+    setIsBreedPending(true)
+
+    const payload = {
+      name: breedDraft.name,
+      species: breedDraft.species,
+    }
+
+    try {
+      const response = await fetch("/api/animal-breeds", {
+        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        const message = apiErrorMessage(body, "NÃ£o foi possÃ­vel salvar a raÃ§a.")
+        setBreedError(message)
+        toast.error(message)
+        return
+      }
+
+      const parsed = animalBreedResponseSchema.safeParse(body)
+
+      if (!parsed.success) {
+        const message = "A API retornou uma raÃ§a em formato inesperado."
+        setBreedError(message)
+        toast.error(message)
+        return
+      }
+
+      const newBreed = parsed.data.breed
+      setBreedOptions((current) =>
+        [newBreed, ...current].sort(
+          (a, b) =>
+            a.species.localeCompare(b.species, "pt-BR") ||
+            a.name.localeCompare(b.name, "pt-BR")
+        )
+      )
+      selectBreedForTarget(quickBreedTarget, newBreed.id, newBreed.species)
+
+      setBreedDraft(emptyBreedDraft)
+      closeBreedDialog()
+      toast.success("RaÃ§a cadastrada e selecionada.")
+    } catch {
+      const message = "NÃ£o foi possÃ­vel conectar a API de raÃ§as."
+      setBreedError(message)
+      toast.error(message)
+    } finally {
+      setIsBreedPending(false)
+    }
+  }
+
   async function handleAnimalSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
@@ -699,6 +1002,7 @@ export function AnimalsManager({
       resetAnimalForm()
       setAnimalPage(1)
       toast.success("Animal cadastrado com sucesso.")
+      await finishOnboardingAfterFirstHerd()
     } catch {
       setError("Não foi possível conectar a API de animais.")
       toast.error("Não foi possível conectar a API de animais.")
@@ -750,6 +1054,7 @@ export function AnimalsManager({
 
       toast.success("Lote cadastrado e animais individuais gerados.")
       resetLotForm()
+      await finishOnboardingAfterFirstHerd()
     } catch {
       setError("Não foi possível conectar a API de lotes.")
       toast.error("Não foi possível conectar a API de lotes.")
@@ -988,12 +1293,7 @@ export function AnimalsManager({
                     <SelectField
                       items={farmItems}
                       label="Fazenda"
-                      onValueChange={(value) =>
-                        setAnimalDraft((current) => ({
-                          ...current,
-                          farm_id: value,
-                        }))
-                      }
+                      onValueChange={(value) => handleFarmSelect("animal", value)}
                       value={animalDraft.farm_id}
                     />
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -1013,10 +1313,7 @@ export function AnimalsManager({
                         items={animalBreedItems}
                         label="Raca"
                         onValueChange={(value) =>
-                          setAnimalDraft((current) => ({
-                            ...current,
-                            breed_id: value,
-                          }))
+                          handleBreedSelect("animal", animalDraft.species, value)
                         }
                         value={animalDraft.breed_id}
                       />
@@ -1316,7 +1613,7 @@ export function AnimalsManager({
                         items={farmItems}
                         label="Fazenda"
                         onValueChange={(value) =>
-                          setLotDraft((current) => ({ ...current, farm_id: value }))
+                          handleFarmSelect("lot", value)
                         }
                         value={lotDraft.farm_id}
                       />
@@ -1367,10 +1664,7 @@ export function AnimalsManager({
                           items={lotBreedItems}
                           label="Raca"
                           onValueChange={(value) =>
-                            setLotDraft((current) => ({
-                              ...current,
-                              breed_id: value,
-                            }))
+                            handleBreedSelect("lot", lotDraft.species, value)
                           }
                           value={lotDraft.breed_id}
                         />
@@ -1671,6 +1965,213 @@ export function AnimalsManager({
         </TabsContent>
       </Tabs>
 
+      <Dialog
+        onOpenChange={(open) => {
+          if (open) {
+            setIsFarmDialogOpen(true)
+          } else {
+            closeFarmDialog()
+          }
+        }}
+        open={isFarmDialogOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Criar fazenda</DialogTitle>
+          </DialogHeader>
+          <form className="flex flex-col gap-5" onSubmit={handleFarmSubmit}>
+            {farmError && (
+              <Alert variant="destructive">
+                <AlertTitle>Erro no cadastro</AlertTitle>
+                <AlertDescription>{farmError}</AlertDescription>
+              </Alert>
+            )}
+            <FieldGroup>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="quick-farm-name">Nome</FieldLabel>
+                  <Input
+                    id="quick-farm-name"
+                    maxLength={120}
+                    onChange={(event) =>
+                      setFarmDraft((current) => ({
+                        ...current,
+                        name: event.target.value,
+                      }))
+                    }
+                    required
+                    value={farmDraft.name}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="quick-farm-location">
+                    Localizacao
+                  </FieldLabel>
+                  <Input
+                    id="quick-farm-location"
+                    maxLength={160}
+                    onChange={(event) =>
+                      setFarmDraft((current) => ({
+                        ...current,
+                        location: event.target.value,
+                      }))
+                    }
+                    required
+                    value={farmDraft.location}
+                  />
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="quick-farm-area">
+                    Area em hectares
+                  </FieldLabel>
+                  <Input
+                    id="quick-farm-area"
+                    min="0"
+                    onChange={(event) =>
+                      setFarmDraft((current) => ({
+                        ...current,
+                        area_hectares: event.target.value,
+                      }))
+                    }
+                    required
+                    step="0.01"
+                    type="number"
+                    value={farmDraft.area_hectares}
+                  />
+                </Field>
+                <SelectField
+                  items={cultureItems}
+                  label="Atividade principal"
+                  onValueChange={(value) =>
+                    setFarmDraft((current) => ({
+                      ...current,
+                      culture_type: value,
+                    }))
+                  }
+                  value={farmDraft.culture_type}
+                />
+              </div>
+            </FieldGroup>
+            <DialogFooter>
+              <DialogClose disabled={isFarmPending}>Cancelar</DialogClose>
+              <Button disabled={isFarmPending} type="submit">
+                {isFarmPending ? (
+                  <LoaderCircleIcon data-icon="inline-start" />
+                ) : (
+                  <CheckIcon data-icon="inline-start" />
+                )}
+                Salvar
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        onOpenChange={(open) => {
+          if (open) {
+            setIsBreedDialogOpen(true)
+          } else {
+            closeBreedDialog()
+          }
+        }}
+        open={isBreedDialogOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Criar raca</DialogTitle>
+          </DialogHeader>
+          <form className="flex flex-col gap-5" onSubmit={handleBreedSubmit}>
+            {breedError && (
+              <Alert variant="destructive">
+                <AlertTitle>Erro no cadastro</AlertTitle>
+                <AlertDescription>{breedError}</AlertDescription>
+              </Alert>
+            )}
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="quick-breed-name">Nome da raca</FieldLabel>
+                <Input
+                  id="quick-breed-name"
+                  maxLength={80}
+                  onChange={(event) =>
+                    setBreedDraft((current) => ({
+                      ...current,
+                      name: event.target.value,
+                    }))
+                  }
+                  required
+                  value={breedDraft.name}
+                />
+              </Field>
+              <SelectField
+                items={speciesItems}
+                label="Especie"
+                onValueChange={(value) =>
+                  setBreedDraft((current) => ({
+                    ...current,
+                    species: value,
+                  }))
+                }
+                value={breedDraft.species}
+              />
+            </FieldGroup>
+            <DialogFooter>
+              <DialogClose disabled={isBreedPending}>Cancelar</DialogClose>
+              <Button disabled={isBreedPending} type="submit">
+                {isBreedPending ? (
+                  <LoaderCircleIcon data-icon="inline-start" />
+                ) : (
+                  <CheckIcon data-icon="inline-start" />
+                )}
+                Salvar
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        onOpenChange={setIsCompletionDialogOpen}
+        open={isCompletionDialogOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Onboarding concluido</DialogTitle>
+          </DialogHeader>
+          <div className="rounded-lg border bg-primary/5 p-4">
+            <div className="flex items-start gap-3">
+              <CheckIcon
+                aria-hidden="true"
+                className="mt-0.5 size-5 shrink-0 text-primary"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-medium">
+                  Parabens, sua base inicial esta pronta.
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Agora o AgroGest ja tem uma fazenda e o primeiro rebanho para
+                  acompanhar o ciclo no dashboard.
+                </p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              onClick={() => setIsCompletionDialogOpen(false)}
+              variant="outline"
+            >
+              Continuar cadastrando
+            </Button>
+            <Button onClick={() => router.push("/dashboard")}>
+              Ver dashboard
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Edit Animal Dialog */}
       <Dialog
         onOpenChange={(open) => { if (!open) setEditingAnimal(null) }}
@@ -1721,7 +2222,7 @@ export function AnimalsManager({
             <SelectField
               items={farmItems}
               label="Fazenda"
-              onValueChange={(value) => setEditAnimalDraft((d) => ({ ...d, farm_id: value }))}
+              onValueChange={(value) => handleFarmSelect("edit-animal", value)}
               value={editAnimalDraft.farm_id}
             />
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1736,7 +2237,9 @@ export function AnimalsManager({
               <SelectField
                 items={editAnimalBreedItems}
                 label="Raca"
-                onValueChange={(value) => setEditAnimalDraft((d) => ({ ...d, breed_id: value }))}
+                onValueChange={(value) =>
+                  handleBreedSelect("edit-animal", editAnimalDraft.species, value)
+                }
                 value={editAnimalDraft.breed_id}
               />
             </div>
@@ -1830,7 +2333,7 @@ export function AnimalsManager({
             <SelectField
               items={farmItems}
               label="Fazenda"
-              onValueChange={(value) => setEditLotDraft((d) => ({ ...d, farm_id: value }))}
+              onValueChange={(value) => handleFarmSelect("edit-lot", value)}
               value={editLotDraft.farm_id}
             />
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1863,7 +2366,9 @@ export function AnimalsManager({
               <SelectField
                 items={editLotBreedItems}
                 label="Raca"
-                onValueChange={(value) => setEditLotDraft((d) => ({ ...d, breed_id: value }))}
+                onValueChange={(value) =>
+                  handleBreedSelect("edit-lot", editLotDraft.species, value)
+                }
                 value={editLotDraft.breed_id}
               />
             </div>
