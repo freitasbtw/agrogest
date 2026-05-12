@@ -7,7 +7,7 @@ import {
   animalSpeciesLabels,
 } from "@/lib/schemas/agro"
 import type { AnimalHealthStatus, AnimalSpecies } from "@/lib/supabase/database.types"
-import type { MonthlyFinancial } from "@/lib/data/agro"
+import type { DashboardCycleFunnelItem, MonthlyFinancial } from "@/lib/data/agro"
 import {
   ChartContainer,
   ChartTooltip,
@@ -50,6 +50,17 @@ const healthChartConfig = {
 const speciesChartConfig = {
   total: {
     label: "Animais",
+  },
+} satisfies ChartConfig
+
+const cycleFunnelChartConfig = {
+  total: {
+    color: BRAND_GREEN_DARK,
+    label: "Lotes",
+  },
+  quantity: {
+    color: BRAND_ORANGE,
+    label: "Cabecas",
   },
 } satisfies ChartConfig
 
@@ -151,6 +162,58 @@ export function ProfitabilityChart({
         <Legend />
         <Bar dataKey="revenue" fill={BRAND_GREEN_DARK} name="Receita" radius={[4, 4, 0, 0]} />
         <Bar dataKey="cost" fill={BRAND_ORANGE} name="Custo" radius={[4, 4, 0, 0]} />
+      </BarChart>
+    </ChartContainer>
+  )
+}
+
+export function CycleFunnelChart({
+  cycleFunnel,
+}: {
+  cycleFunnel: DashboardCycleFunnelItem[]
+}) {
+  const data = cycleFunnel.map((item) => ({
+    ...item,
+    name: item.label,
+  }))
+
+  return (
+    <ChartContainer className="h-56 w-full" config={cycleFunnelChartConfig}>
+      <BarChart
+        accessibilityLayer
+        data={data}
+        layout="vertical"
+        margin={{ left: 8, right: 8 }}
+      >
+        <CartesianGrid horizontal={false} />
+        <XAxis
+          allowDecimals={false}
+          axisLine={false}
+          tickLine={false}
+          type="number"
+        />
+        <YAxis
+          axisLine={false}
+          dataKey="name"
+          tickLine={false}
+          tickMargin={10}
+          type="category"
+          width={72}
+        />
+        <ChartTooltip content={<ChartTooltipContent />} />
+        <Legend />
+        <Bar
+          dataKey="total"
+          fill={BRAND_GREEN_DARK}
+          name="Lotes"
+          radius={[0, 6, 6, 0]}
+        />
+        <Bar
+          dataKey="quantity"
+          fill={BRAND_ORANGE}
+          name="Cabecas"
+          radius={[0, 6, 6, 0]}
+        />
       </BarChart>
     </ChartContainer>
   )

@@ -24,6 +24,7 @@ import {
   lotSalesMigrationMessage,
   salePriceReferencesMigrationMessage,
 } from "@/lib/supabase/errors"
+import { funruralRates } from "@/lib/schemas/agro"
 
 export type AgroDataResult<T> =
   | { data: T; isConfigured: true; error: null }
@@ -48,11 +49,43 @@ export type MonthlyFinancial = {
   revenue: number
 }
 
+export type DashboardLotCycleStage = "compra" | "engorda" | "venda"
+
+export type DashboardCycleFunnelItem = {
+  label: string
+  quantity: number
+  stage: DashboardLotCycleStage
+  total: number
+}
+
+export type DashboardLotCycle = {
+  allocatedExpenses: number
+  costPerHead: number
+  currentQuantity: number
+  daysOnFeed: number
+  initialQuantity: number
+  lotId: string
+  name: string
+  netRevenue: number
+  partialResult: number
+  progressPercent: number
+  resultPerHead: number
+  soldQuantity: number
+  species: AnimalLot["species"]
+  stage: DashboardLotCycleStage
+  stageLabel: string
+  statusLabel: string
+  statusVariant: "destructive" | "outline" | "secondary"
+  totalCost: number
+}
+
 export type DashboardData = {
   animals: Animal[]
   breeds: AnimalBreed[]
+  cycleFunnel: DashboardCycleFunnelItem[]
   farms: Farm[]
   healthChart: Array<{ status: string; total: number }>
+  lotCycles: DashboardLotCycle[]
   lots: AnimalLot[]
   metrics: DashboardMetrics
   monthlyFinancials: MonthlyFinancial[]
@@ -118,8 +151,10 @@ function emptyForInvalidSession<T>(data: T): AgroDataResult<T> {
 const emptyDashboardData: DashboardData = {
   animals: [],
   breeds: [],
+  cycleFunnel: [],
   farms: [],
   healthChart: [],
+  lotCycles: [],
   lots: [],
   metrics: {
     animalCount: 0,
@@ -133,6 +168,215 @@ const emptyDashboardData: DashboardData = {
   },
   monthlyFinancials: [],
   speciesChart: [],
+}
+
+const cycleStageLabels: Record<DashboardLotCycleStage, string> = {
+  compra: "Compra",
+  engorda: "Engorda",
+  venda: "Venda",
+}
+
+const cycleStageOrder: DashboardLotCycleStage[] = [
+  "compra",
+  "engorda",
+  "venda",
+]
+
+const saleReadinessDays = 90
+const lateCycleDays = 120
+const msPerDay = 1000 * 60 * 60 * 24
+
+type DashboardSaleInput = {
+  average_weight_kg: number
+  disclassification_discount: number
+  lot_id: string
+  price_per_arroba: number
+  quantity_sold: number
+}
+
+type DashboardExpenseAllocationInput = {
+  allocated_amount: number
+  lot_id: string
+}
+
+function daysSinceDate(value: string, today: Date): number {
+  const entryDate = new Date(`${value}T00:00:00`)
+  const todayDate = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+  )
+
+  return Math.max(0, Math.floor((todayDate.getTime() - entryDate.getTime()) / msPerDay))
+}
+
+function getCycleStage(
+  lot: AnimalLot,
+  soldQuantity: number,
+  daysOnFeed: number
+): DashboardLotCycleStage {
+  if (lot.quantity <= 0 || soldQuantity >= lot.initial_quantity) {
+    return "venda"
+  }
+
+  if (soldQuantity === 0 && daysOnFeed <= 7) {
+    return "compra"
+  }
+
+  return "engorda"
+}
+
+function getCycleStatus(
+  stage: DashboardLotCycleStage,
+  soldQuantity: number,
+  daysOnFeed: number
+): Pick<DashboardLotCycle, "statusLabel" | "statusVariant"> {
+  if (stage === "venda") {
+    return { statusLabel: "Ciclo fechado", statusVariant: "secondary" }
+  }
+
+  if (soldQuantity > 0) {
+    return { statusLabel: "Venda parcial", statusVariant: "outline" }
+  }
+
+  if (daysOnFeed >= lateCycleDays) {
+    return { statusLabel: "Gargalo", statusVariant: "destructive" }
+  }
+
+  if (daysOnFeed >= saleReadinessDays) {
+    return { statusLabel: "Proximo da venda", statusVariant: "outline" }
+  }
+
+  if (stage === "compra") {
+    return { statusLabel: "Entrada recente", statusVariant: "secondary" }
+  }
+
+  return { statusLabel: "Em engorda", statusVariant: "secondary" }
+}
+
+function buildLotCycleData(
+  lots: AnimalLot[],
+  sales: DashboardSaleInput[],
+  expenseAllocations: DashboardExpenseAllocationInput[]
+): DashboardLotCycle[] {
+  const allocatedExpensesByLotId = new Map<string, number>()
+  const salesByLotId = new Map<
+    string,
+    { netRevenue: number; soldQuantity: number }
+  >()
+  const today = new Date()
+
+  for (const allocation of expenseAllocations) {
+    allocatedExpensesByLotId.set(
+      allocation.lot_id,
+      (allocatedExpensesByLotId.get(allocation.lot_id) ?? 0) +
+        allocation.allocated_amount
+    )
+  }
+
+  for (const sale of sales) {
+    const grossRevenue =
+      ((sale.quantity_sold * sale.average_weight_kg) / 15) *
+      sale.price_per_arroba
+    const netRevenue =
+      grossRevenue -
+      grossRevenue * funruralRates.total -
+      sale.disclassification_discount
+    const current = salesByLotId.get(sale.lot_id) ?? {
+      netRevenue: 0,
+      soldQuantity: 0,
+    }
+
+    salesByLotId.set(sale.lot_id, {
+      netRevenue: current.netRevenue + netRevenue,
+      soldQuantity: current.soldQuantity + sale.quantity_sold,
+    })
+  }
+
+  return lots
+    .map((lot) => {
+      const salesSummary = salesByLotId.get(lot.id) ?? {
+        netRevenue: 0,
+        soldQuantity: 0,
+      }
+      const allocatedExpenses = allocatedExpensesByLotId.get(lot.id) ?? 0
+      const daysOnFeed = daysSinceDate(lot.entry_date, today)
+      const stage = getCycleStage(lot, salesSummary.soldQuantity, daysOnFeed)
+      const totalCost = lot.initial_cost + allocatedExpenses
+      const effectiveQuantity =
+        lot.quantity > 0 ? lot.quantity : Math.max(1, lot.initial_quantity)
+      const partialResult = salesSummary.netRevenue - totalCost
+      const status = getCycleStatus(stage, salesSummary.soldQuantity, daysOnFeed)
+      const progressPercent =
+        stage === "venda"
+          ? 100
+          : Math.min(100, Math.round((daysOnFeed / saleReadinessDays) * 100))
+
+      return {
+        allocatedExpenses,
+        costPerHead: totalCost / effectiveQuantity,
+        currentQuantity: lot.quantity,
+        daysOnFeed,
+        initialQuantity: lot.initial_quantity,
+        lotId: lot.id,
+        name: lot.name,
+        netRevenue: salesSummary.netRevenue,
+        partialResult,
+        progressPercent,
+        resultPerHead: partialResult / effectiveQuantity,
+        soldQuantity: salesSummary.soldQuantity,
+        species: lot.species,
+        stage,
+        stageLabel: cycleStageLabels[stage],
+        statusLabel: status.statusLabel,
+        statusVariant: status.statusVariant,
+        totalCost,
+      }
+    })
+    .sort((a, b) => {
+      if (a.stage !== b.stage) {
+        return (
+          cycleStageOrder.indexOf(a.stage) - cycleStageOrder.indexOf(b.stage)
+        )
+      }
+
+      return b.daysOnFeed - a.daysOnFeed
+    })
+}
+
+function buildCycleFunnel(
+  lotCycles: DashboardLotCycle[]
+): DashboardCycleFunnelItem[] {
+  const totalsByStage = new Map<
+    DashboardLotCycleStage,
+    { quantity: number; total: number }
+  >()
+
+  for (const stage of cycleStageOrder) {
+    totalsByStage.set(stage, { quantity: 0, total: 0 })
+  }
+
+  for (const cycle of lotCycles) {
+    const current = totalsByStage.get(cycle.stage) ?? { quantity: 0, total: 0 }
+    const stageQuantity =
+      cycle.stage === "venda" ? cycle.initialQuantity : cycle.currentQuantity
+
+    totalsByStage.set(cycle.stage, {
+      quantity: current.quantity + stageQuantity,
+      total: current.total + 1,
+    })
+  }
+
+  return cycleStageOrder.map((stage) => {
+    const totals = totalsByStage.get(stage) ?? { quantity: 0, total: 0 }
+
+    return {
+      label: cycleStageLabels[stage],
+      quantity: totals.quantity,
+      stage,
+      total: totals.total,
+    }
+  })
 }
 
 function buildMonthlyFinancials(
@@ -180,7 +424,8 @@ function buildDashboardData(
   breeds: AnimalBreed[],
   lots: AnimalLot[],
   expenses: Array<{ amount: number }>,
-  salesCount: number
+  sales: DashboardSaleInput[],
+  expenseAllocations: DashboardExpenseAllocationInput[]
 ): DashboardData {
   const healthTotals = new Map<string, number>()
   const speciesTotals = new Map<string, number>()
@@ -237,15 +482,18 @@ function buildDashboardData(
           lot.health_status === "quarentena"
       )
       .reduce((total, lot) => total + lot.quantity, 0)
+  const lotCycles = buildLotCycleData(lots, sales, expenseAllocations)
 
   return {
     animals,
     breeds,
+    cycleFunnel: buildCycleFunnel(lotCycles),
     farms,
     healthChart: Array.from(healthTotals, ([status, total]) => ({
       status,
       total,
     })),
+    lotCycles,
     lots,
     metrics: {
       animalCount,
@@ -253,7 +501,7 @@ function buildDashboardData(
       farmCount: farms.length,
       lotCount: lots.length,
       recentEntryCount: recentAnimalCount + recentLotAnimalCount,
-      salesCount,
+      salesCount: sales.length,
       totalAreaHectares,
       treatmentCount,
     },
@@ -739,6 +987,10 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     .from("expenses")
     .select("id, amount, expense_date")
     .eq("user_id", context.userId)
+  const expenseAllocationsPromise = context.supabase
+    .from("expense_allocations")
+    .select("lot_id, allocated_amount")
+    .eq("user_id", context.userId)
   const salesPromise = context.supabase
     .from("lot_sales")
     .select("id, lot_id, sale_date, price_per_arroba, average_weight_kg, disclassification_discount, quantity_sold")
@@ -750,6 +1002,7 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     breedsResult,
     lotsResult,
     expensesResult,
+    expenseAllocationsResult,
     salesResult,
   ] = await Promise.all([
     farmsPromise,
@@ -757,6 +1010,7 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     breedsPromise,
     lotsPromise,
     expensesPromise,
+    expenseAllocationsPromise,
     salesPromise,
   ])
 
@@ -778,6 +1032,14 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     errors.push(animalBreedsLoadError(breedsResult.error))
   }
 
+  if (expensesResult.error) {
+    errors.push(expensesLoadError(expensesResult.error))
+  }
+
+  if (expenseAllocationsResult.error) {
+    errors.push(expensesLoadError(expenseAllocationsResult.error))
+  }
+
   if (salesResult.error) {
     errors.push(
       isMissingSupabaseTable(salesResult.error, "lot_sales")
@@ -787,28 +1049,38 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
   }
 
   const lots = lotsResult.data ?? []
+  const expenses = (expensesResult.data ?? []) as Array<{
+    amount: number
+    expense_date: string
+  }>
+  const sales = (salesResult.data ?? []) as Array<{
+    average_weight_kg: number
+    disclassification_discount: number
+    lot_id: string
+    price_per_arroba: number
+    quantity_sold: number
+    sale_date: string
+  }>
+  const expenseAllocations = (expenseAllocationsResult.data ?? []) as Array<{
+    allocated_amount: number
+    lot_id: string
+  }>
 
   const baseData = buildDashboardData(
     farmsResult.data ?? [],
     animalsResult.data ?? [],
     breedsResult.data ?? [],
     lots,
-    (expensesResult.data ?? []) as Array<{ amount: number }>,
-    salesResult.data?.length ?? 0
+    expenses,
+    sales,
+    expenseAllocations
   )
 
   const data: DashboardData = {
     ...baseData,
     monthlyFinancials: buildMonthlyFinancials(
-      (salesResult.data ?? []) as Array<{
-        lot_id: string
-        sale_date: string
-        price_per_arroba: number
-        average_weight_kg: number
-        disclassification_discount: number
-        quantity_sold: number
-      }>,
-      (expensesResult.data ?? []) as Array<{ amount: number; expense_date: string }>
+      sales,
+      expenses
     ),
   }
 

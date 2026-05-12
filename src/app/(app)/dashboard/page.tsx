@@ -2,6 +2,9 @@ import Link from "next/link"
 import {
   AlertTriangleIcon,
   BeefIcon,
+  ClockIcon,
+  DollarSignIcon,
+  FlagIcon,
   HandshakeIcon,
   MapPinnedIcon,
   ReceiptTextIcon,
@@ -9,6 +12,7 @@ import {
 } from "lucide-react"
 
 import {
+  CycleFunnelChart,
   HealthStatusChart,
   ProfitabilityChart,
   SpeciesChart,
@@ -30,7 +34,10 @@ import {
   cultureTypeLabels,
 } from "@/lib/schemas/agro"
 import type { AnimalHealthStatus } from "@/lib/supabase/database.types"
-import { getDashboardData } from "@/lib/data/agro"
+import {
+  getDashboardData,
+  type DashboardLotCycleStage,
+} from "@/lib/data/agro"
 
 function formatNumber(value: number): string {
   return new Intl.NumberFormat("pt-BR", {
@@ -64,12 +71,56 @@ function healthStatusVariant(
   return "secondary"
 }
 
+function resultClassName(value: number): string {
+  if (value > 0) return "text-primary"
+  if (value < 0) return "text-destructive"
+  return "text-muted-foreground"
+}
+
+function cycleStageVariant(
+  stage: DashboardLotCycleStage
+): "default" | "outline" | "secondary" {
+  if (stage === "compra") return "outline"
+  if (stage === "venda") return "secondary"
+  return "default"
+}
+
+function cycleStageBorderClass(stage: DashboardLotCycleStage): string {
+  if (stage === "compra") return "border-l-accent"
+  if (stage === "venda") return "border-l-muted-foreground/40"
+  return "border-l-primary"
+}
+
+function cycleProgressClass(stage: DashboardLotCycleStage): string {
+  if (stage === "compra") return "bg-accent"
+  if (stage === "venda") return "bg-muted-foreground"
+  return "bg-primary"
+}
+
 export default async function DashboardPage() {
   const result = await getDashboardData()
-  const { breeds, farms, healthChart, lots, metrics, speciesChart } = result.data
+  const {
+    breeds,
+    cycleFunnel,
+    farms,
+    healthChart,
+    lotCycles,
+    lots,
+    metrics,
+    speciesChart,
+  } = result.data
   const recentLots = lots.slice(0, 6)
   const recentFarms = farms.slice(0, 5)
   const breedNameById = new Map(breeds.map((breed) => [breed.id, breed.name]))
+  const hasCycleFunnel = cycleFunnel.some((item) => item.total > 0)
+  const bottleneckCount = lotCycles.filter(
+    (cycle) => cycle.statusLabel === "Gargalo"
+  ).length
+  const nearSaleCount = lotCycles.filter(
+    (cycle) =>
+      cycle.statusLabel === "Proximo da venda" ||
+      cycle.statusLabel === "Venda parcial"
+  ).length
 
   return (
     <div className="flex flex-col gap-6">
@@ -199,6 +250,147 @@ export default async function DashboardPage() {
             <p className="mt-1 text-xs text-muted-foreground">negociacoes fechadas</p>
           </CardContent>
         </Card>
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-[minmax(300px,380px)_1fr]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Funil de engorda</CardTitle>
+            <CardDescription>Compra - Engorda - Venda</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {hasCycleFunnel ? (
+              <CycleFunnelChart cycleFunnel={cycleFunnel} />
+            ) : (
+              <div className="flex h-56 items-center justify-center rounded-lg border text-sm text-muted-foreground">
+                Nenhum lote cadastrado.
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex flex-col gap-1">
+              <h2 className="font-heading text-lg font-semibold">
+                Ciclos por lote
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Etapa, dias no cocho e resultado parcial do ciclo.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant={bottleneckCount > 0 ? "destructive" : "secondary"}>
+                {formatInteger(bottleneckCount)} gargalos
+              </Badge>
+              <Badge variant={nearSaleCount > 0 ? "outline" : "secondary"}>
+                {formatInteger(nearSaleCount)} proximos da venda
+              </Badge>
+              <Badge variant="secondary">
+                {formatInteger(lotCycles.length)} ciclos
+              </Badge>
+            </div>
+          </div>
+
+          {lotCycles.length ? (
+            <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+              {lotCycles.map((cycle) => (
+                <article
+                  className={`flex min-h-[258px] flex-col rounded-xl border border-l-[3px] bg-card p-4 text-card-foreground shadow-sm ${cycleStageBorderClass(cycle.stage)}`}
+                  key={cycle.lotId}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="truncate font-heading text-base font-semibold">
+                        {cycle.name}
+                      </h3>
+                      <p className="text-xs text-muted-foreground">
+                        {animalSpeciesLabels[cycle.species]}
+                      </p>
+                    </div>
+                    <Badge variant={cycleStageVariant(cycle.stage)}>
+                      {cycle.stageLabel}
+                    </Badge>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <div className="rounded-lg bg-muted/50 p-2">
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <ClockIcon aria-hidden="true" className="size-3.5" />
+                        Dias no cocho
+                      </div>
+                      <div className="mt-1 text-lg font-semibold tabular-nums">
+                        {formatInteger(cycle.daysOnFeed)}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-muted/50 p-2">
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <BeefIcon aria-hidden="true" className="size-3.5" />
+                        Saldo
+                      </div>
+                      <div className="mt-1 text-lg font-semibold tabular-nums">
+                        {formatInteger(cycle.currentQuantity)}
+                        <span className="text-xs font-normal text-muted-foreground">
+                          {" "}
+                          / {formatInteger(cycle.initialQuantity)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-muted/50 p-2">
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <DollarSignIcon aria-hidden="true" className="size-3.5" />
+                        Custo/cab.
+                      </div>
+                      <div className="mt-1 text-sm font-semibold tabular-nums">
+                        {formatCurrency(cycle.costPerHead)}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-muted/50 p-2">
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <FlagIcon aria-hidden="true" className="size-3.5" />
+                        Vendidos
+                      </div>
+                      <div className="mt-1 text-sm font-semibold tabular-nums">
+                        {formatInteger(cycle.soldQuantity)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <div className="flex items-end justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted-foreground">
+                          Resultado parcial
+                        </p>
+                        <p
+                          className={`mt-1 truncate text-lg font-semibold tabular-nums ${resultClassName(cycle.partialResult)}`}
+                        >
+                          {formatCurrency(cycle.partialResult)}
+                        </p>
+                      </div>
+                      <Badge variant={cycle.statusVariant}>
+                        {cycle.statusLabel}
+                      </Badge>
+                    </div>
+                    <div className="mt-3 h-2 rounded-full bg-muted">
+                      <div
+                        className={`h-full rounded-full ${cycleProgressClass(cycle.stage)}`}
+                        style={{ width: `${cycle.progressPercent}%` }}
+                      />
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="flex min-h-56 items-center justify-center rounded-xl border bg-card text-sm text-muted-foreground">
+              Nenhum lote cadastrado.
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Gráficos */}
