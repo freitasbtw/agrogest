@@ -308,7 +308,7 @@ function formatNumber(value: number): string {
 
 function formatWeight(value: number | null | undefined): string {
   if (typeof value !== "number") {
-    return "Nao informado"
+    return "Não informado"
   }
 
   return `${formatNumber(value)} kg`
@@ -341,7 +341,7 @@ function displayDia(value: string | null): string {
 }
 
 function ageRangeLabel(value: AnimalLotAgeRange | null | undefined): string {
-  return value ? `${animalLotAgeRangeLabels[value]} meses` : "Idade nao informada"
+  return value ? `${animalLotAgeRangeLabels[value]} meses` : "Idade não informada"
 }
 
 function statusVariant(status: AnimalHealthStatus): "destructive" | "secondary" {
@@ -619,10 +619,10 @@ export function AnimalsManager({
 
   function breedName(breedId: string | null | undefined): string {
     if (!breedId) {
-      return "Raca nao informada"
+      return "Raça não informada"
     }
 
-    return breedNameById.get(breedId) ?? "Raca removida"
+    return breedNameById.get(breedId) ?? "Raça removida"
   }
 
   function animalPayloadFromDraft(draft: AnimalDraft) {
@@ -684,7 +684,7 @@ export function AnimalsManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        setError(apiErrorMessage(body, "Nao foi possivel salvar o animal."))
+        setError(apiErrorMessage(body, "Não foi possível salvar o animal."))
         return
       }
 
@@ -700,8 +700,8 @@ export function AnimalsManager({
       setAnimalPage(1)
       toast.success("Animal cadastrado com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de animais.")
-      toast.error("Nao foi possivel conectar a API de animais.")
+      setError("Não foi possível conectar a API de animais.")
+      toast.error("Não foi possível conectar a API de animais.")
     } finally {
       setIsAnimalPending(false)
     }
@@ -712,7 +712,7 @@ export function AnimalsManager({
     setError(null)
 
     if (lotDraft.breed_id === noBreedValue) {
-      setError("Selecione uma raca cadastrada para o lote.")
+      setError("Selecione uma raça cadastrada para o lote.")
       return
     }
 
@@ -729,7 +729,7 @@ export function AnimalsManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        setError(apiErrorMessage(body, "Nao foi possivel salvar o lote."))
+        setError(apiErrorMessage(body, "Não foi possível salvar o lote."))
         return
       }
 
@@ -751,8 +751,8 @@ export function AnimalsManager({
       toast.success("Lote cadastrado e animais individuais gerados.")
       resetLotForm()
     } catch {
-      setError("Nao foi possivel conectar a API de lotes.")
-      toast.error("Nao foi possivel conectar a API de lotes.")
+      setError("Não foi possível conectar a API de lotes.")
+      toast.error("Não foi possível conectar a API de lotes.")
     } finally {
       setIsLotPending(false)
     }
@@ -762,7 +762,7 @@ export function AnimalsManager({
     if (!editingAnimal) return
 
     if (editAnimalDraft.breed_id === noBreedValue) {
-      toast.error("Selecione uma raca cadastrada para o animal.")
+      toast.error("Selecione uma raça cadastrada para o animal.")
       return
     }
 
@@ -777,7 +777,7 @@ export function AnimalsManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel atualizar o animal.")
+        const message = apiErrorMessage(body, "Não foi possível atualizar o animal.")
         toast.error(message)
         return
       }
@@ -797,7 +797,7 @@ export function AnimalsManager({
       setEditingAnimal(null)
       toast.success("Animal atualizado com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de animais.")
+      toast.error("Não foi possível conectar a API de animais.")
     } finally {
       setIsSavingAnimal(false)
     }
@@ -807,7 +807,7 @@ export function AnimalsManager({
     if (!editingLot) return
 
     if (editLotDraft.breed_id === noBreedValue) {
-      toast.error("Selecione uma raca cadastrada para o lote.")
+      toast.error("Selecione uma raça cadastrada para o lote.")
       return
     }
 
@@ -822,7 +822,7 @@ export function AnimalsManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel atualizar o lote.")
+        const message = apiErrorMessage(body, "Não foi possível atualizar o lote.")
         toast.error(message)
         return
       }
@@ -842,7 +842,7 @@ export function AnimalsManager({
       setEditingLot(null)
       toast.success("Lote atualizado com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de lotes.")
+      toast.error("Não foi possível conectar a API de lotes.")
     } finally {
       setIsSavingLot(false)
     }
@@ -856,7 +856,7 @@ export function AnimalsManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel remover o animal.")
+        const message = apiErrorMessage(body, "Não foi possível remover o animal.")
         toast.error(message)
         return
       }
@@ -865,7 +865,7 @@ export function AnimalsManager({
       if (editingAnimal?.id === animal.id) setEditingAnimal(null)
       toast.success("Animal removido com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de animais.")
+      toast.error("Não foi possível conectar a API de animais.")
     }
   }
 
@@ -877,7 +877,7 @@ export function AnimalsManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel remover o lote.")
+        const message = apiErrorMessage(body, "Não foi possível remover o lote.")
         toast.error(message)
         return
       }
@@ -886,7 +886,7 @@ export function AnimalsManager({
       if (editingLot?.id === lot.id) setEditingLot(null)
       toast.success("Lote removido com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de lotes.")
+      toast.error("Não foi possível conectar a API de lotes.")
     }
   }
 

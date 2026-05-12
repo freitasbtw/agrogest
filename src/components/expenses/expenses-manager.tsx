@@ -641,7 +641,7 @@ export function ExpensesManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel salvar a despesa.")
+        const message = apiErrorMessage(body, "Não foi possível salvar a despesa.")
         setError(message)
         toast.error(message)
         return
@@ -658,10 +658,10 @@ export function ExpensesManager({
       setExpenses((current) => [parsed.data.expense, ...current])
       setAllocations((current) => [...parsed.data.allocations, ...current])
       setDraft(emptyDraft)
-      toast.success("Despesa lancada e rateada com sucesso.")
+      toast.success("Despesa lançada e rateada com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de despesas.")
-      toast.error("Nao foi possivel conectar a API de despesas.")
+      setError("Não foi possível conectar a API de despesas.")
+      toast.error("Não foi possível conectar a API de despesas.")
     } finally {
       setIsPending(false)
     }
@@ -686,7 +686,7 @@ export function ExpensesManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel atualizar a despesa.")
+        const message = apiErrorMessage(body, "Não foi possível atualizar a despesa.")
         toast.error(message)
         return
       }
@@ -710,7 +710,7 @@ export function ExpensesManager({
       cancelEdit()
       toast.success("Despesa atualizada com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de despesas.")
+      toast.error("Não foi possível conectar a API de despesas.")
     } finally {
       setIsPending(false)
     }
@@ -722,7 +722,7 @@ export function ExpensesManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel remover a despesa.")
+        const message = apiErrorMessage(body, "Não foi possível remover a despesa.")
         toast.error(message)
         return
       }
@@ -734,7 +734,7 @@ export function ExpensesManager({
       if (editingExpense?.id === expense.id) cancelEdit()
       toast.success("Despesa removida com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de despesas.")
+      toast.error("Não foi possível conectar a API de despesas.")
     }
   }
 
@@ -783,7 +783,7 @@ export function ExpensesManager({
                 )}
               </TabsTrigger>
               <TabsTrigger value="historico">
-                Historico
+                Histórico
                 {(viewMode === "animal" ? historyAnimalCount : lotCostSummaries.length) > 0 && (
                   <Badge className="ml-1.5" variant="secondary">
                     {viewMode === "animal" ? historyAnimalCount : lotCostSummaries.length}
@@ -835,7 +835,7 @@ export function ExpensesManager({
               )}
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="expense-description">Descricao</FieldLabel>
+                  <FieldLabel htmlFor="expense-description">Descrição</FieldLabel>
                   <Input
                     id="expense-description"
                     maxLength={160}
@@ -953,7 +953,7 @@ export function ExpensesManager({
               <Input
                 className="pl-8"
                 onChange={(e) => setExpenseSearch(e.target.value)}
-                placeholder="Buscar por descricao..."
+                placeholder="Buscar por descrição..."
                 type="search"
                 value={expenseSearch}
               />
@@ -962,7 +962,7 @@ export function ExpensesManager({
               <TableHeader>
                 <TableRow>
                   <TableHead>Despesa</TableHead>
-                  <TableHead>Metodo</TableHead>
+                  <TableHead>Método</TableHead>
                   <TableHead>Rateio</TableHead>
                   <TableHead className="text-right">Valor</TableHead>
                   <TableHead className="w-20" />
@@ -1063,7 +1063,7 @@ export function ExpensesManager({
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="edit-expense-description">Descricao</FieldLabel>
+              <FieldLabel htmlFor="edit-expense-description">Descrição</FieldLabel>
               <Input
                 id="edit-expense-description"
                 maxLength={160}

@@ -30,12 +30,12 @@ export function ProfileForm({ userEmail }: { userEmail: string }) {
     try {
       const supabase = createSupabaseBrowserClient()
       if (!supabase) {
-        toast.error("Supabase nao configurado.")
+        toast.error("Supabase não configurado.")
         return
       }
       const { error } = await supabase.auth.updateUser({ data: { full_name: name.trim() } })
       if (error) {
-        toast.error("Nao foi possivel atualizar o nome.")
+        toast.error("Não foi possível atualizar o nome.")
       } else {
         toast.success("Nome atualizado com sucesso.")
         setName("")
@@ -50,7 +50,7 @@ export function ProfileForm({ userEmail }: { userEmail: string }) {
     if (!newPassword || !confirmPassword) return
 
     if (newPassword !== confirmPassword) {
-      toast.error("As senhas nao conferem.")
+      toast.error("As senhas não conferem.")
       return
     }
     if (newPassword.length < 8) {
@@ -62,12 +62,12 @@ export function ProfileForm({ userEmail }: { userEmail: string }) {
     try {
       const supabase = createSupabaseBrowserClient()
       if (!supabase) {
-        toast.error("Supabase nao configurado.")
+        toast.error("Supabase não configurado.")
         return
       }
       const { error } = await supabase.auth.updateUser({ password: newPassword })
       if (error) {
-        toast.error("Nao foi possivel atualizar a senha.")
+        toast.error("Não foi possível atualizar a senha.")
       } else {
         toast.success("Senha atualizada com sucesso.")
         setNewPassword("")
@@ -82,14 +82,14 @@ export function ProfileForm({ userEmail }: { userEmail: string }) {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Informacoes da conta</CardTitle>
+          <CardTitle>Informações da conta</CardTitle>
           <CardDescription>Email: {userEmail}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSaveName} className="flex flex-col gap-4">
             <FieldGroup>
               <Field>
-                <FieldLabel>Novo nome de exibicao</FieldLabel>
+                <FieldLabel>Novo nome de exibição</FieldLabel>
                 <Input
                   placeholder="Seu nome"
                   value={name}

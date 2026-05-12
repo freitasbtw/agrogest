@@ -44,7 +44,7 @@ export function AuthForm({ isSupabaseConfigured }: AuthFormProps) {
     const supabase = createSupabaseBrowserClient()
 
     if (supabase === null) {
-      setError("Supabase nao configurado.")
+      setError("Supabase não configurado.")
       setIsPending(false)
       return
     }
@@ -60,7 +60,7 @@ export function AuthForm({ isSupabaseConfigured }: AuthFormProps) {
       return
     }
 
-    toast.success("Bem-vindo! Sessao iniciada com sucesso.")
+    toast.success("Bem-vindo! Sessão iniciada com sucesso.")
     router.replace(safeNextPath(searchParams.get("next")))
     router.refresh()
   }
@@ -71,13 +71,13 @@ export function AuthForm({ isSupabaseConfigured }: AuthFormProps) {
         <Alert>
           <AlertTitle>Supabase pendente</AlertTitle>
           <AlertDescription>
-            Configure as variaveis de ambiente antes de autenticar usuarios.
+            Configure as variáveis de ambiente antes de autenticar usuários.
           </AlertDescription>
         </Alert>
       )}
       {error && (
         <Alert variant="destructive">
-          <AlertTitle>Falha na autenticacao</AlertTitle>
+          <AlertTitle>Falha na autenticação</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}

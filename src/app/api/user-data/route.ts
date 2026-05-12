@@ -6,12 +6,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 export async function DELETE() {
   const supabase = await createSupabaseServerClient()
-  if (!supabase) return jsonError("Supabase nao configurado.", 503)
+  if (!supabase) return jsonError("Supabase não configurado.", 503)
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) return jsonError("Nao autenticado.", 401)
+  if (!user) return jsonError("Não autenticado.", 401)
 
   const uid = user.id
 
@@ -43,12 +43,12 @@ export async function DELETE() {
   ])
 
   if (remainingAllocationsError || remainingExpensesError) {
-    return jsonError("Nao foi possivel confirmar a limpeza das despesas.", 500)
+    return jsonError("Não foi possível confirmar a limpeza das despesas.", 500)
   }
 
   if ((remainingExpenseAllocations ?? 0) > 0 || (remainingExpenses ?? 0) > 0) {
     return jsonError(
-      "As despesas nao foram removidas. Aplique a migration de permissao de exclusao de despesas.",
+      "As despesas não foram removidas. Aplique a migration de permissão de exclusão de despesas.",
       500
     )
   }

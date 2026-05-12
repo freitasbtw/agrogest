@@ -49,23 +49,23 @@ export function isMissingSupabaseFunction(
 }
 
 export function animalLotsMigrationMessage(): string {
-  return "A tabela animal_lots nao existe no Supabase remoto. Aplique a migration supabase/migrations/20260424143000_create_animal_lots.sql no projeto configurado."
+  return "A tabela animal_lots não existe no Supabase remoto. Aplique a migration supabase/migrations/20260424143000_create_animal_lots.sql no projeto configurado."
 }
 
 export function animalBreedsMigrationMessage(): string {
-  return "A tabela animal_breeds ou os novos campos de animais ainda nao existem no Supabase remoto. Aplique a migration de parametrizacao de racas no projeto configurado."
+  return "A tabela animal_breeds ou os novos campos de animais ainda não existem no Supabase remoto. Aplique a migration de parametrização de raças no projeto configurado."
 }
 
 export function lotSalesMigrationMessage(): string {
-  return "A tabela lot_sales ainda nao existe no Supabase remoto. Aplique a migration de vendas de lotes no projeto configurado."
+  return "A tabela lot_sales ainda não existe no Supabase remoto. Aplique a migration de vendas de lotes no projeto configurado."
 }
 
 export function salePriceReferencesMigrationMessage(): string {
-  return "A tabela sale_price_references ainda nao existe no Supabase remoto. Aplique a migration supabase/migrations/20260430120000_create_sale_price_references.sql no projeto configurado."
+  return "A tabela sale_price_references ainda não existe no Supabase remoto. Aplique a migration supabase/migrations/20260430120000_create_sale_price_references.sql no projeto configurado."
 }
 
 export function lotSaleOperationsMigrationMessage(): string {
-  return "As funcoes transacionais de venda de lotes ainda nao estao atualizadas no Supabase remoto. Aplique as migrations de vendas, incluindo supabase/migrations/20260505120000_allow_partial_lot_sales.sql."
+  return "As funções transacionais de venda de lotes ainda não estão atualizadas no Supabase remoto. Aplique as migrations de vendas, incluindo supabase/migrations/20260505120000_allow_partial_lot_sales.sql."
 }
 
 export function lotQuantityZeroMigrationMessage(): string {
@@ -73,9 +73,9 @@ export function lotQuantityZeroMigrationMessage(): string {
 }
 
 export function atomicOperationsMigrationMessage(): string {
-  return "As funcoes transacionais ainda nao existem no Supabase remoto. Aplique a migration supabase/migrations/20260428120000_atomic_lot_expense_loss_functions.sql no projeto configurado."
+  return "As funções transacionais ainda não existem no Supabase remoto. Aplique a migration supabase/migrations/20260428120000_atomic_lot_expense_loss_functions.sql no projeto configurado."
 }
 
 export function lossActionsMigrationMessage(): string {
-  return "As funcoes de edicao e exclusao de baixas ainda nao existem no Supabase remoto. Aplique a migration supabase/migrations/20260506120000_loss_edit_delete_actions.sql no projeto configurado."
+  return "As funções de edição e exclusão de baixas ainda não existem no Supabase remoto. Aplique a migration supabase/migrations/20260506120000_loss_edit_delete_actions.sql no projeto configurado."
 }

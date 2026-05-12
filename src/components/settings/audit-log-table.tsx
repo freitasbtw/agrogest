@@ -25,7 +25,7 @@ import type { ActivityLog } from "@/lib/supabase/database.types"
 const resourceTypeLabels: Record<string, string> = {
   animal: "Animal",
   animal_loss: "Baixa",
-  breed: "Raca",
+  breed: "Raça",
   expense: "Despesa",
   farm: "Fazenda",
   lot: "Lote",
@@ -34,9 +34,9 @@ const resourceTypeLabels: Record<string, string> = {
 }
 
 const actionLabels: Record<string, string> = {
-  create: "Criacao",
-  delete: "Exclusao",
-  update: "Edicao",
+  create: "Criação",
+  delete: "Exclusão",
+  update: "Edição",
 }
 
 type ActionVariant = "default" | "destructive" | "secondary"
@@ -78,7 +78,7 @@ export function AuditLogTable({ logs }: { logs: ActivityLog[] }) {
       <CardHeader>
         <CardTitle>Logs de auditoria</CardTitle>
         <CardDescription>
-          Registro de todas as acoes realizadas na sua conta.
+          Registro de todas as ações realizadas na sua conta.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

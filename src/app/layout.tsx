@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "AgroGest Web",
-  description: "Gestao agropecuaria SaaS com Next.js e Supabase.",
+  description: "Gestão agropecuária SaaS com Next.js e Supabase.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

@@ -11,7 +11,7 @@ export default async function AuditPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        description="Historico completo de acoes realizadas na sua conta."
+        description="Histórico completo de ações realizadas na sua conta."
         icon={ClipboardListIcon}
         stats={[{ value: logsResult.data.length, label: "registros" }]}
         title="Logs de auditoria"

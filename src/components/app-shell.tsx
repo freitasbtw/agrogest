@@ -33,9 +33,9 @@ const navigation = [
   { href: "/losses", icon: SkullIcon, label: "Baixas" },
   { href: "/expenses", icon: ReceiptTextIcon, label: "Despesas" },
   { href: "/sales", icon: HandshakeIcon, label: "Vendas" },
-  { href: "/settings", icon: SlidersHorizontalIcon, label: "Parametros" },
+  { href: "/settings", icon: SlidersHorizontalIcon, label: "Parâmetros" },
   { href: "/audit", icon: ClipboardListIcon, label: "Logs" },
-  { href: "/account", icon: UserIcon, label: "Configuracoes" },
+  { href: "/account", icon: UserIcon, label: "Conta" },
 ]
 
 export function AppShell({ children, userEmail }: AppShellProps) {

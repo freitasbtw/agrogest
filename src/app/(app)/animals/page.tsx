@@ -29,7 +29,7 @@ export default async function AnimalsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        description="Gerencie animais individuais e lotes por entrada, raca, sexo e faixa etaria."
+        description="Gerencie animais individuais e lotes por entrada, raça, sexo e faixa etária."
         icon={BeefIcon}
         stats={[{ value: animalsResult.data.length, label: "cabecas no rebanho" }]}
         title="Animais"

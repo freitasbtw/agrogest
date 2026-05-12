@@ -11,10 +11,10 @@ export default async function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        description="Cadastro de racas de animais."
+        description="Cadastro de raças de animais."
         icon={SlidersHorizontalIcon}
-        stats={[{ value: breedsResult.data.length, label: "racas cadastradas" }]}
-        title="Parametros"
+        stats={[{ value: breedsResult.data.length, label: "raças cadastradas" }]}
+        title="Parâmetros"
       />
       {breedsResult.error && <SetupNotice message={breedsResult.error} />}
       <BreedsManager initialBreeds={breedsResult.data} />

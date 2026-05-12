@@ -11,7 +11,7 @@ export default async function FarmsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        description="Cadastre e gerencie propriedades com localizacao, area e tipo de cultura."
+        description="Cadastre e gerencie propriedades com localização, área e tipo de cultura."
         icon={MapPinnedIcon}
         stats={[{ value: result.data.length, label: result.data.length === 1 ? "fazenda" : "fazendas" }]}
         title="Fazendas"

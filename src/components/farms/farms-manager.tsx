@@ -189,7 +189,7 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel salvar a fazenda.")
+        const message = apiErrorMessage(body, "Não foi possível salvar a fazenda.")
         setError(message)
         toast.error(message)
         return
@@ -207,8 +207,8 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
       setDraft(emptyDraft)
       toast.success("Fazenda cadastrada com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de fazendas.")
-      toast.error("Nao foi possivel conectar a API de fazendas.")
+      setError("Não foi possível conectar a API de fazendas.")
+      toast.error("Não foi possível conectar a API de fazendas.")
     } finally {
       setIsPending(false)
     }
@@ -236,7 +236,7 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel atualizar a fazenda.")
+        const message = apiErrorMessage(body, "Não foi possível atualizar a fazenda.")
         toast.error(message)
         return
       }
@@ -256,7 +256,7 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
       cancelEdit()
       toast.success("Fazenda atualizada com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de fazendas.")
+      toast.error("Não foi possível conectar a API de fazendas.")
     } finally {
       setIsPending(false)
     }
@@ -268,7 +268,7 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel remover a fazenda.")
+        const message = apiErrorMessage(body, "Não foi possível remover a fazenda.")
         toast.error(message)
         return
       }
@@ -277,7 +277,7 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
       if (editingFarm?.id === farm.id) cancelEdit()
       toast.success("Fazenda removida com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de fazendas.")
+      toast.error("Não foi possível conectar a API de fazendas.")
     }
   }
 

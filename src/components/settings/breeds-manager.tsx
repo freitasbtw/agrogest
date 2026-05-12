@@ -128,7 +128,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel salvar a raca.")
+        const message = apiErrorMessage(body, "Não foi possível salvar a raça.")
         setError(message)
         toast.error(message)
         return
@@ -137,17 +137,17 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
       const parsed = animalBreedResponseSchema.safeParse(body)
 
       if (!parsed.success) {
-        setError("A API retornou uma raca em formato inesperado.")
-        toast.error("A API retornou uma raca em formato inesperado.")
+        setError("A API retornou uma raça em formato inesperado.")
+        toast.error("A API retornou uma raça em formato inesperado.")
         return
       }
 
       setBreeds((current) => [parsed.data.breed, ...current])
       setDraft(emptyDraft)
-      toast.success("Raca cadastrada com sucesso.")
+      toast.success("Raça cadastrada com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de racas.")
-      toast.error("Nao foi possivel conectar a API de racas.")
+      setError("Não foi possível conectar a API de raças.")
+      toast.error("Não foi possível conectar a API de raças.")
     } finally {
       setIsPending(false)
     }
@@ -171,7 +171,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel atualizar a raca.")
+        const message = apiErrorMessage(body, "Não foi possível atualizar a raça.")
         toast.error(message)
         return
       }
@@ -179,7 +179,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
       const parsed = animalBreedResponseSchema.safeParse(body)
 
       if (!parsed.success) {
-        toast.error("A API retornou uma raca em formato inesperado.")
+        toast.error("A API retornou uma raça em formato inesperado.")
         return
       }
 
@@ -189,9 +189,9 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
         )
       )
       cancelEdit()
-      toast.success("Raca atualizada com sucesso.")
+      toast.success("Raça atualizada com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de racas.")
+      toast.error("Não foi possível conectar a API de raças.")
     } finally {
       setIsPending(false)
     }
@@ -205,16 +205,16 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel remover a raca.")
+        const message = apiErrorMessage(body, "Não foi possível remover a raça.")
         toast.error(message)
         return
       }
 
       setBreeds((current) => current.filter((item) => item.id !== breed.id))
       if (editingBreed?.id === breed.id) cancelEdit()
-      toast.success("Raca removida com sucesso.")
+      toast.success("Raça removida com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de racas.")
+      toast.error("Não foi possível conectar a API de raças.")
     }
   }
 
@@ -222,9 +222,9 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
     <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
       <Card>
         <CardHeader>
-          <CardTitle>Nova raca</CardTitle>
+          <CardTitle>Nova raça</CardTitle>
           <CardDescription>
-            As racas cadastradas aparecem nos menus de animal e lote.
+            As raças cadastradas aparecem nos menus de animal e lote.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -237,7 +237,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
             )}
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="breed-name">Nome da raca</FieldLabel>
+                <FieldLabel htmlFor="breed-name">Nome da raça</FieldLabel>
                 <Input
                   id="breed-name"
                   maxLength={80}
@@ -252,7 +252,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
                 />
               </Field>
               <Field>
-                <FieldLabel>Especie</FieldLabel>
+                <FieldLabel>Espécie</FieldLabel>
                 <Select<AnimalSpecies>
                   items={speciesItems}
                   onValueChange={(value) => {
@@ -291,17 +291,17 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
 
       <Card className="min-w-0">
         <CardHeader>
-          <CardTitle>Racas cadastradas</CardTitle>
+          <CardTitle>Raças cadastradas</CardTitle>
           <CardDescription>
-            {breeds.length} racas em {totalsBySpecies.size} especies.
+            {breeds.length} raças em {totalsBySpecies.size} espécies.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Table className="min-w-[480px]">
             <TableHeader>
               <TableRow>
-                <TableHead>Raca</TableHead>
-                <TableHead>Especie</TableHead>
+                <TableHead>Raça</TableHead>
+                <TableHead>Espécie</TableHead>
                 <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
@@ -327,9 +327,9 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
                         </Button>
                         <ConfirmAction
                           confirmLabel="Remover"
-                          description={`A raca "${breed.name}" sera removida do cadastro.`}
+                          description={`A raça "${breed.name}" será removida do cadastro.`}
                           onConfirm={() => deleteBreed(breed)}
-                          title="Remover raca?"
+                          title="Remover raça?"
                         >
                           <Button
                             size="icon"
@@ -349,7 +349,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
                     className="h-28 text-center text-muted-foreground"
                     colSpan={3}
                   >
-                    Nenhuma raca cadastrada.
+                    Nenhuma raça cadastrada.
                   </TableCell>
                 </TableRow>
               )}
@@ -365,11 +365,11 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Editar raca</DialogTitle>
+            <DialogTitle>Editar raça</DialogTitle>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="edit-breed-name">Nome da raca</FieldLabel>
+              <FieldLabel htmlFor="edit-breed-name">Nome da raça</FieldLabel>
               <Input
                 id="edit-breed-name"
                 maxLength={80}
@@ -379,7 +379,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
               />
             </Field>
             <Field>
-              <FieldLabel>Especie</FieldLabel>
+              <FieldLabel>Espécie</FieldLabel>
               <Select<AnimalSpecies>
                 items={speciesItems}
                 onValueChange={(value) => {

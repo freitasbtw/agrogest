@@ -16,7 +16,7 @@ export default async function AccountPage() {
       <PageHeader
         description="Gerencie seu perfil, senha e dados da conta."
         icon={UserIcon}
-        title="Configuracoes"
+        title="Configurações"
       />
       <AccountManager userEmail={userEmail} />
     </div>

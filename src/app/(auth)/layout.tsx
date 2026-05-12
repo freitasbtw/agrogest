@@ -33,13 +33,13 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
 
           <div className="max-w-xl">
             <div className="mb-6 inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium uppercase tracking-[0.24em] text-white/80 backdrop-blur">
-              Gestao agropecuaria
+              Gestão agropecuária
             </div>
             <h1 className="font-heading text-4xl font-semibold leading-[1.05] tracking-tight xl:text-5xl">
-              A fazenda no centro da decisao.
+              A fazenda no centro da decisão.
             </h1>
             <p className="mt-5 max-w-md text-base leading-7 text-white/75">
-              Controle lotes, vendas e custos com uma visao clara da operacao,
+              Controle lotes, vendas e custos com uma visão clara da operação,
               do curral ao resultado financeiro.
             </p>
           </div>

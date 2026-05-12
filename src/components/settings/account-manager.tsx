@@ -45,7 +45,7 @@ function DangerZoneTab() {
       if (!response.ok) {
         const body = await response.json().catch(() => ({}))
         const message =
-          (body as { error?: string }).error ?? "Nao foi possivel limpar os dados."
+          (body as { error?: string }).error ?? "Não foi possível limpar os dados."
         setError(message)
         toast.error(message)
         return
@@ -69,7 +69,7 @@ function DangerZoneTab() {
         <CardHeader>
           <CardTitle>Zona de perigo</CardTitle>
           <CardDescription>
-            Acoes irreversiveis que afetam permanentemente os dados da sua conta.
+            Ações irreversíveis que afetam permanentemente os dados da sua conta.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
@@ -80,7 +80,7 @@ function DangerZoneTab() {
             <p className="mt-1 text-sm text-muted-foreground">
               Remove permanentemente todas as fazendas, animais, lotes,
               despesas, vendas, baixas e logs de auditoria da sua conta. Esta
-              acao nao pode ser desfeita.
+              ação não pode ser desfeita.
             </p>
           </div>
 

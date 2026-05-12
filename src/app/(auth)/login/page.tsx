@@ -37,7 +37,7 @@ export default function LoginPage() {
         </Suspense>
       </CardContent>
       <CardFooter className="justify-center gap-1.5 text-sm text-muted-foreground">
-        <span>Ainda nao tem conta?</span>
+        <span>Ainda não tem conta?</span>
         <Link
           className="font-medium text-primary underline-offset-4 hover:underline"
           href="/register"

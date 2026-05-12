@@ -911,7 +911,7 @@ export function SalesManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel registrar a venda.")
+        const message = apiErrorMessage(body, "Não foi possível registrar a venda.")
         setError(message)
         toast.error(message)
         return
@@ -942,8 +942,8 @@ export function SalesManager({
         })
       }
     } catch {
-      setError("Nao foi possivel conectar a API de vendas.")
-      toast.error("Nao foi possivel conectar a API de vendas.")
+      setError("Não foi possível conectar a API de vendas.")
+      toast.error("Não foi possível conectar a API de vendas.")
     } finally {
       setIsPending(false)
     }
@@ -974,7 +974,7 @@ export function SalesManager({
 
       if (!response.ok) {
         toast.error(
-          apiErrorMessage(body, "Nao foi possivel desfazer a venda.")
+          apiErrorMessage(body, "Não foi possível desfazer a venda.")
         )
         return
       }
@@ -1002,7 +1002,7 @@ export function SalesManager({
       setSaleToUndo(null)
       toast.success("Venda desfeita com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de vendas.")
+      toast.error("Não foi possível conectar a API de vendas.")
     } finally {
       setIsUndoingSale(false)
     }
@@ -1046,7 +1046,7 @@ export function SalesManager({
         toast.error(
           apiErrorMessage(
             body,
-            "Nao foi possivel salvar a referencia anonima de preco."
+            "Não foi possível salvar a referência anônima de preço."
           )
         )
         return
@@ -1056,16 +1056,16 @@ export function SalesManager({
 
       if (!parsed.success) {
         toast.error(
-          "A API retornou uma referencia de preco em formato inesperado."
+          "A API retornou uma referência de preço em formato inesperado."
         )
         return
       }
 
       setPriceReferences((current) => [parsed.data.reference, ...current])
-      toast.success("Referencia anonima de preco registrada.")
+      toast.success("Referência anônima de preço registrada.")
       closePriceReferenceContribution()
     } catch {
-      toast.error("Nao foi possivel conectar a API de referencias de preco.")
+      toast.error("Não foi possível conectar a API de referências de preço.")
     } finally {
       setIsContributingPriceReference(false)
     }
@@ -1075,7 +1075,7 @@ export function SalesManager({
     <div className="flex flex-col gap-5">
       <Card>
         <CardHeader>
-          <CardTitle>Preco minimo de venda por lote</CardTitle>
+          <CardTitle>Preço mínimo de venda por lote</CardTitle>
           <CardDescription>
             Break-even por @ com custo acumulado, saldo atual e arrobas estimadas.
           </CardDescription>
@@ -1472,7 +1472,7 @@ export function SalesManager({
             <CardHeader>
               <CardTitle>Referencias anonimas de @</CardTitle>
               <CardDescription>
-                Precos compartilhados sem comprador, fazenda, lote ou usuario.
+                Preços compartilhados sem comprador, fazenda, lote ou usuário.
               </CardDescription>
               <CardAction>
                 <DatabaseIcon

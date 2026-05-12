@@ -316,7 +316,7 @@ export function LossesManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel atualizar a baixa.")
+        const message = apiErrorMessage(body, "Não foi possível atualizar a baixa.")
         toast.error(message)
         return
       }
@@ -351,7 +351,7 @@ export function LossesManager({
       cancelEdit()
       toast.success("Baixa atualizada com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de baixas.")
+      toast.error("Não foi possível conectar a API de baixas.")
     } finally {
       setIsPending(false)
     }
@@ -368,7 +368,7 @@ export function LossesManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel remover a baixa.")
+        const message = apiErrorMessage(body, "Não foi possível remover a baixa.")
         toast.error(message)
         return
       }
@@ -412,7 +412,7 @@ export function LossesManager({
       if (editingLoss?.id === loss.id) cancelEdit()
       toast.success("Baixa removida com sucesso.")
     } catch {
-      toast.error("Nao foi possivel conectar a API de baixas.")
+      toast.error("Não foi possível conectar a API de baixas.")
     }
   }
 
@@ -440,7 +440,7 @@ export function LossesManager({
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel registrar a baixa.")
+        const message = apiErrorMessage(body, "Não foi possível registrar a baixa.")
         setError(message)
         toast.error(message)
         return
@@ -470,8 +470,8 @@ export function LossesManager({
       setDraft(emptyDraft)
       toast.success("Baixa registrada com sucesso.")
     } catch {
-      setError("Nao foi possivel conectar a API de baixas.")
-      toast.error("Nao foi possivel conectar a API de baixas.")
+      setError("Não foi possível conectar a API de baixas.")
+      toast.error("Não foi possível conectar a API de baixas.")
     } finally {
       setIsPending(false)
     }
@@ -554,7 +554,7 @@ export function LossesManager({
 
       <Card>
         <CardHeader>
-          <CardTitle>Historico de baixas</CardTitle>
+          <CardTitle>Histórico de baixas</CardTitle>
           <CardDescription>
             {allLosses.length}{" "}
             {allLosses.length === 1 ? "registro" : "registros"}

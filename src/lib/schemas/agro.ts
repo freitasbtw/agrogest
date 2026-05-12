@@ -104,7 +104,7 @@ export const animalLotEntryTypeLabels: Record<AnimalLotEntryType, string> = {
 }
 
 export const animalLotSexLabels: Record<AnimalLotSex, string> = {
-  femea: "Femea",
+  femea: "Fêmea",
   macho: "Macho",
   misto: "Misto",
 }
@@ -123,7 +123,7 @@ export const animalLossTypeLabels: Record<AnimalLossType, string> = {
 }
 
 export const expenseAllocationMethodLabels: Record<ExpenseAllocationMethod, string> = {
-  cabecas: "Por cabecas",
+  cabecas: "Por cabeças",
   peso: "Por peso",
 }
 
