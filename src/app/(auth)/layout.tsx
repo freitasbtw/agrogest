@@ -1,3 +1,4 @@
+import Image from "next/image"
 import Link from "next/link"
 
 import { BrandMark } from "@/components/brand-mark"
@@ -8,43 +9,64 @@ type AuthLayoutProps = {
 
 export default function AuthLayout({ children }: AuthLayoutProps) {
   return (
-    <div className="flex min-h-screen">
-      {/* Painel esquerdo — identidade da marca */}
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-primary p-12 text-primary-foreground lg:flex lg:w-[480px] lg:shrink-0">
-        {/* Círculos decorativos */}
-        <div className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-white/5" />
-        <div className="pointer-events-none absolute -bottom-12 -left-12 size-48 rounded-full bg-white/5" />
-        <div className="pointer-events-none absolute bottom-32 right-8 size-24 rounded-full bg-white/5" />
+    <div className="grid min-h-dvh bg-background lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
+      <div className="relative hidden min-h-dvh overflow-hidden bg-primary text-primary-foreground lg:block">
+        <Image
+          alt="Produtor rural acompanhando um lote de gado ao amanhecer"
+          className="object-cover"
+          fill
+          priority
+          sizes="55vw"
+          src="/auth-farm-hero.png"
+        />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(12,80,47,0.92)_0%,rgba(12,80,47,0.62)_42%,rgba(12,80,47,0.12)_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.28)_0%,rgba(0,0,0,0.04)_46%,rgba(0,0,0,0.58)_100%)]" />
 
-        <BrandMark className="relative h-10 w-auto brightness-0 invert" />
+        <div className="relative z-10 flex min-h-dvh flex-col justify-between p-10 xl:p-14">
+          <Link
+            aria-label="AgroGest"
+            className="inline-flex w-fit rounded-2xl border border-white/20 bg-white/95 px-4 py-3 shadow-2xl shadow-black/20"
+            href="/dashboard"
+          >
+            <BrandMark className="h-20 w-auto" />
+          </Link>
 
-        <div className="relative flex flex-col gap-4">
-          <blockquote className="font-heading text-3xl font-bold leading-tight">
-            &quot;Gestao que faz o campo avancar&quot;
-          </blockquote>
-          <p className="text-base text-primary-foreground/70">
-            Plataforma de gestao agropecuaria para produtores que buscam
-            decisoes estrategicas com clareza e eficiencia.
-          </p>
+          <div className="max-w-xl">
+            <div className="mb-6 inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium uppercase tracking-[0.24em] text-white/80 backdrop-blur">
+              Gestao agropecuaria
+            </div>
+            <h1 className="font-heading text-4xl font-semibold leading-[1.05] tracking-tight xl:text-5xl">
+              A fazenda no centro da decisao.
+            </h1>
+            <p className="mt-5 max-w-md text-base leading-7 text-white/75">
+              Controle lotes, vendas e custos com uma visao clara da operacao,
+              do curral ao resultado financeiro.
+            </p>
+          </div>
+
+          <div className="grid max-w-lg grid-cols-3 gap-3">
+            {["Rebanho", "Custos", "Vendas"].map((item) => (
+              <div
+                className="rounded-lg border border-white/15 bg-white/10 px-4 py-3 text-sm font-medium text-white/90 shadow-2xl shadow-black/10 backdrop-blur"
+                key={item}
+              >
+                {item}
+              </div>
+            ))}
+          </div>
         </div>
-
-        <p className="relative text-xs text-primary-foreground/40">
-          © {new Date().getFullYear()} AgroGest. Todos os direitos reservados.
-        </p>
       </div>
 
-      {/* Painel direito — formulario */}
-      <div className="flex flex-1 flex-col items-center justify-center bg-background px-4 py-10">
-        <div className="flex w-full max-w-sm flex-col gap-8">
-          {/* Logo visível somente no mobile */}
+      <main className="flex min-h-dvh flex-col bg-[radial-gradient(circle_at_top_right,oklch(0.94_0.025_100)_0,transparent_34%),linear-gradient(180deg,oklch(0.988_0.005_100),oklch(0.965_0.014_108))] px-4 py-8 sm:px-6 lg:px-10">
+        <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col justify-center gap-8">
           <div className="flex justify-center lg:hidden">
             <Link href="/dashboard">
-              <BrandMark className="h-10 w-auto" />
+              <BrandMark className="h-12 w-auto" />
             </Link>
           </div>
           {children}
         </div>
-      </div>
+      </main>
     </div>
   )
 }

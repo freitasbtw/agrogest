@@ -81,26 +81,40 @@ export function AuthForm({ isSupabaseConfigured }: AuthFormProps) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <FieldGroup>
+      <FieldGroup className="gap-4">
         <Field>
           <FieldLabel htmlFor="email">E-mail</FieldLabel>
-          <Input autoComplete="email" id="email" name="email" required type="email" />
+          <Input
+            autoComplete="email"
+            className="h-11"
+            id="email"
+            name="email"
+            placeholder="voce@fazenda.com"
+            required
+            type="email"
+          />
         </Field>
         <Field>
           <FieldLabel htmlFor="password">Senha</FieldLabel>
           <Input
             autoComplete="current-password"
+            className="h-11"
             id="password"
             minLength={8}
             name="password"
+            placeholder="Digite sua senha"
             required
             type="password"
           />
         </Field>
       </FieldGroup>
-      <Button disabled={!isSupabaseConfigured || isPending} type="submit">
+      <Button
+        className="h-11 font-semibold"
+        disabled={!isSupabaseConfigured || isPending}
+        type="submit"
+      >
         {isPending && <LoaderCircleIcon data-icon="inline-start" />}
-        Entrar
+        Acessar painel
       </Button>
     </form>
   )
