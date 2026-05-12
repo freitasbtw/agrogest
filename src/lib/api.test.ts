@@ -48,6 +48,11 @@ describe("api helpers", () => {
     expect(zodIssues(parsed.error)).toEqual([
       "farm.name: Too small: expected string to have >=3 characters",
     ])
+
+    const rootError = zodIssues(
+      z.array(z.string()).safeParse("invalid").error as z.ZodError
+    )
+    expect(rootError).toEqual(["Invalid input: expected array, received string"])
   })
 
   it("returns database rpc custom message only for P0001", () => {
