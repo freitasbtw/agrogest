@@ -1,60 +1,108 @@
-create type public.farm_culture_type as enum (
-  'soja',
-  'milho',
-  'cafe',
-  'cana',
-  'algodao',
-  'pastagem',
-  'misto',
-  'outro',
-  'recria_engorda'
-);
+do $$
+begin
+  create type public.farm_culture_type as enum (
+    'soja',
+    'milho',
+    'cafe',
+    'cana',
+    'algodao',
+    'pastagem',
+    'misto',
+    'outro',
+    'recria_engorda'
+  );
+exception
+  when duplicate_object then null;
+end;
+$$;
 
-create type public.animal_species as enum (
-  'bovino',
-  'suino',
-  'ovino',
-  'caprino',
-  'equino',
-  'aves',
-  'outro'
-);
+do $$
+begin
+  create type public.animal_species as enum (
+    'bovino',
+    'suino',
+    'ovino',
+    'caprino',
+    'equino',
+    'aves',
+    'outro'
+  );
+exception
+  when duplicate_object then null;
+end;
+$$;
 
-create type public.animal_health_status as enum (
-  'saudavel',
-  'observacao',
-  'tratamento',
-  'quarentena'
-);
+do $$
+begin
+  create type public.animal_health_status as enum (
+    'saudavel',
+    'observacao',
+    'tratamento',
+    'quarentena'
+  );
+exception
+  when duplicate_object then null;
+end;
+$$;
 
-create type public.animal_lot_entry_type as enum (
-  'compra',
-  'nascimento'
-);
+do $$
+begin
+  create type public.animal_lot_entry_type as enum (
+    'compra',
+    'nascimento'
+  );
+exception
+  when duplicate_object then null;
+end;
+$$;
 
-create type public.animal_lot_sex as enum (
-  'macho',
-  'femea',
-  'misto'
-);
+do $$
+begin
+  create type public.animal_lot_sex as enum (
+    'macho',
+    'femea',
+    'misto'
+  );
+exception
+  when duplicate_object then null;
+end;
+$$;
 
-create type public.animal_lot_age_range as enum (
-  '0_4',
-  '5_12',
-  '13_24',
-  '25_36',
-  '36_plus'
-);
+do $$
+begin
+  create type public.animal_lot_age_range as enum (
+    '0_4',
+    '5_12',
+    '13_24',
+    '25_36',
+    '36_plus'
+  );
+exception
+  when duplicate_object then null;
+end;
+$$;
 
-create type public.animal_loss_type as enum (
-  'perda',
-  'morte'
-);
+do $$
+begin
+  create type public.animal_loss_type as enum (
+    'perda',
+    'morte'
+  );
+exception
+  when duplicate_object then null;
+end;
+$$;
 
-create type public.expense_allocation_method as enum (
-  'cabecas',
-  'peso'
-);
+do $$
+begin
+  create type public.expense_allocation_method as enum (
+    'cabecas',
+    'peso'
+  );
+exception
+  when duplicate_object then null;
+end;
+$$;
 
 create table public.farms (
   id uuid primary key default gen_random_uuid(),
