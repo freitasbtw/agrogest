@@ -24,7 +24,13 @@ import {
   lotSalesMigrationMessage,
   salePriceReferencesMigrationMessage,
 } from "@/lib/supabase/errors"
-import { funruralRates } from "@/lib/schemas/agro"
+import { calculateLotSaleFinancials } from "@/lib/domain/finance"
+import {
+  auditResourceTypeFilterValues,
+  type AuditResourceType,
+} from "@/lib/audit/resource-types"
+import type { PaginationMeta } from "@/lib/api/pagination"
+import { paginationMeta } from "@/lib/api/pagination"
 
 export type AgroDataResult<T> =
   | { data: T; isConfigured: true; error: null }
@@ -90,6 +96,19 @@ export type DashboardData = {
   metrics: DashboardMetrics
   monthlyFinancials: MonthlyFinancial[]
   speciesChart: Array<{ species: string; total: number }>
+}
+
+export type PaginatedData<T> = {
+  items: T[]
+  pagination: PaginationMeta
+}
+
+export type ActivityLogFilters = {
+  action?: string
+  page?: number
+  pageSize?: number
+  resourceType?: AuditResourceType
+  search?: string
 }
 
 export type ExpenseData = {
@@ -275,13 +294,12 @@ function buildLotCycleData(
   }
 
   for (const sale of sales) {
-    const grossRevenue =
-      ((sale.quantity_sold * sale.average_weight_kg) / 15) *
-      sale.price_per_arroba
-    const netRevenue =
-      grossRevenue -
-      grossRevenue * funruralRates.total -
-      sale.disclassification_discount
+    const { netRevenue } = calculateLotSaleFinancials({
+      averageWeightKg: sale.average_weight_kg,
+      disclassificationDiscount: sale.disclassification_discount,
+      pricePerArroba: sale.price_per_arroba,
+      quantitySold: sale.quantity_sold,
+    })
     const current = salesByLotId.get(sale.lot_id) ?? {
       netRevenue: 0,
       soldQuantity: 0,
@@ -394,11 +412,14 @@ function buildMonthlyFinancials(
 
   for (const sale of sales) {
     const month = sale.sale_date.substring(0, 7)
-    const grossRevenue =
-      (sale.quantity_sold * sale.average_weight_kg / 15) *
-      sale.price_per_arroba
+    const { netRevenue } = calculateLotSaleFinancials({
+      averageWeightKg: sale.average_weight_kg,
+      disclassificationDiscount: sale.disclassification_discount,
+      pricePerArroba: sale.price_per_arroba,
+      quantitySold: sale.quantity_sold,
+    })
     const current = monthMap.get(month) ?? { revenue: 0, cost: 0 }
-    monthMap.set(month, { ...current, revenue: current.revenue + grossRevenue })
+    monthMap.set(month, { ...current, revenue: current.revenue + netRevenue })
   }
 
   for (const expense of expenses) {
@@ -1099,26 +1120,76 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
   }
 }
 
-export const getActivityLogs = cache(async (): Promise<AgroDataResult<ActivityLog[]>> => {
-  const context = await getAuthenticatedDataContext()
+export const getActivityLogs = cache(
+  async (
+    filters: ActivityLogFilters = {}
+  ): Promise<AgroDataResult<PaginatedData<ActivityLog>>> => {
+    const context = await getAuthenticatedDataContext()
+    const page = Math.max(1, filters.page ?? 1)
+    const pageSize = Math.min(Math.max(1, filters.pageSize ?? 25), 100)
+    const pagination = {
+      from: (page - 1) * pageSize,
+      page,
+      pageSize,
+      to: page * pageSize - 1,
+    }
+    const emptyData = {
+      items: [],
+      pagination: paginationMeta(0, pagination),
+    }
 
-  if (context.status === "unconfigured") return emptyForMissingConfig([])
-  if (context.status === "unauthenticated") return emptyForInvalidSession([])
+    if (context.status === "unconfigured") {
+      return emptyForMissingConfig(emptyData)
+    }
 
-  const { data, error } = await context.supabase
-    .from("activity_logs")
-    .select("*")
-    .eq("user_id", context.userId)
-    .order("created_at", { ascending: false })
-    .limit(500)
+    if (context.status === "unauthenticated") {
+      return emptyForInvalidSession(emptyData)
+    }
 
-  if (error) {
+    let query = context.supabase
+      .from("activity_logs")
+      .select("*", { count: "exact" })
+      .eq("user_id", context.userId)
+
+    const search = filters.search?.trim()
+
+    if (search) {
+      const escapedSearch = search.replaceAll("%", "\\%").replaceAll("_", "\\_")
+      query = query.or(
+        `resource_name.ilike.%${escapedSearch}%,resource_type.ilike.%${escapedSearch}%,action.ilike.%${escapedSearch}%`
+      )
+    }
+
+    if (filters.action) {
+      query = query.eq("action", filters.action)
+    }
+
+    if (filters.resourceType) {
+      query = query.in(
+        "resource_type",
+        auditResourceTypeFilterValues(filters.resourceType)
+      )
+    }
+
+    const { count, data, error } = await query
+      .order("created_at", { ascending: false })
+      .range(pagination.from, pagination.to)
+
+    if (error) {
+      return {
+        data: emptyData,
+        error: "Nao foi possivel carregar os logs de atividade.",
+        isConfigured: true,
+      }
+    }
+
     return {
-      data: [],
-      error: "Nao foi possivel carregar os logs de atividade.",
+      data: {
+        items: data ?? [],
+        pagination: paginationMeta(count, pagination),
+      },
+      error: null,
       isConfigured: true,
     }
   }
-
-  return { data, error: null, isConfigured: true }
-})
+)

@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server"
 import type { ZodError } from "zod"
 
+import { createRequestId, logApiError } from "@/lib/api/logging"
+
 export type ApiErrorBody = {
   error: string
   issues?: string[]
+  requestId?: string
 }
 
 type SupabaseErrorLike = {
@@ -16,7 +19,20 @@ export function jsonError(
   status: number,
   issues?: string[]
 ): NextResponse<ApiErrorBody> {
-  return NextResponse.json({ error, issues }, { status })
+  const requestId = status >= 500 ? createRequestId() : undefined
+
+  if (requestId) {
+    logApiError({
+      error: new Error(error),
+      event: "api_error_response",
+      issues,
+      message: "API route returned an operational error response.",
+      requestId,
+      status,
+    })
+  }
+
+  return NextResponse.json({ error, issues, requestId }, { status })
 }
 
 export async function readJson(request: Request): Promise<unknown> {

@@ -1,64 +1,59 @@
 import { revalidatePath } from "next/cache"
 import { NextResponse } from "next/server"
-import type { User } from "@supabase/supabase-js"
 
+import {
+  getAuthenticatedApiContext,
+  isApiErrorResponse,
+} from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
+import {
+  cleanSearchTerm,
+  paginationFromSearchParams,
+  paginationMeta,
+} from "@/lib/api/pagination"
 import { farmInputSchema } from "@/lib/schemas/agro"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
 import type { FarmInsert } from "@/lib/supabase/database.types"
 import { writeLog } from "@/lib/supabase/logger"
 
-async function getAuthenticatedContext(): Promise<
-  | {
-      supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>
-      user: User
-    }
-  | { response: NextResponse }
-> {
-  const supabase = await createSupabaseServerClient()
+export async function GET(request: Request): Promise<NextResponse> {
+  const context = await getAuthenticatedApiContext()
 
-  if (supabase === null) {
-    return { response: jsonError("Supabase nao configurado.", 500) }
-  }
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || user === null) {
-    return { response: jsonError("Sessao invalida.", 401) }
-  }
-
-  return { supabase, user }
-}
-
-export async function GET(): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
-
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 
-  const { data, error } = await context.supabase
+  const url = new URL(request.url)
+  const pagination = paginationFromSearchParams(url.searchParams)
+  const search = cleanSearchTerm(url.searchParams.get("q"))
+  let query = context.supabase
     .from("farms")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("user_id", context.user.id)
+
+  if (search) {
+    query = query.or(`name.ilike.%${search}%,location.ilike.%${search}%`)
+  }
+
+  const { count, data, error } = await query
     .order("created_at", { ascending: false })
+    .range(pagination.from, pagination.to)
 
   if (error) {
     return jsonError("Nao foi possivel listar as fazendas.", 500)
   }
 
-  return NextResponse.json({ farms: data })
+  return NextResponse.json({
+    farms: data,
+    pagination: paginationMeta(count, pagination),
+  })
 }
 
 export async function POST(
   request: Request
 ): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
+  const context = await getAuthenticatedApiContext()
 
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 

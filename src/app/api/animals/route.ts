@@ -1,121 +1,74 @@
 import { revalidatePath } from "next/cache"
 import { NextResponse } from "next/server"
-import type { User } from "@supabase/supabase-js"
 
+import {
+  getAuthenticatedApiContext,
+  isApiErrorResponse,
+  userOwnsAnimalLot,
+  userOwnsBreedForSpecies,
+  userOwnsFarm,
+} from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
-import { animalInputSchema } from "@/lib/schemas/agro"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import {
+  cleanSearchTerm,
+  paginationFromSearchParams,
+  paginationMeta,
+} from "@/lib/api/pagination"
+import { animalInputSchema, animalSpecies } from "@/lib/schemas/agro"
 import type { AnimalInsert, AnimalSpecies } from "@/lib/supabase/database.types"
 import { writeLog } from "@/lib/supabase/logger"
 
-async function getAuthenticatedContext(): Promise<
-  | {
-      supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>
-      user: User
-    }
-  | { response: NextResponse }
-> {
-  const supabase = await createSupabaseServerClient()
+export async function GET(request: Request): Promise<NextResponse> {
+  const context = await getAuthenticatedApiContext()
 
-  if (supabase === null) {
-    return { response: jsonError("Supabase nao configurado.", 500) }
-  }
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || user === null) {
-    return { response: jsonError("Sessao invalida.", 401) }
-  }
-
-  return { supabase, user }
-}
-
-async function userOwnsFarm(
-  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
-  userId: string,
-  farmId: string | null | undefined
-): Promise<boolean> {
-  if (!farmId) {
-    return true
-  }
-
-  const { data, error } = await supabase
-    .from("farms")
-    .select("id")
-    .eq("id", farmId)
-    .eq("user_id", userId)
-    .maybeSingle()
-
-  return !error && data !== null
-}
-
-async function userOwnsLot(
-  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
-  userId: string,
-  lotId: string | null | undefined
-): Promise<boolean> {
-  if (!lotId) {
-    return true
-  }
-
-  const { data, error } = await supabase
-    .from("animal_lots")
-    .select("id")
-    .eq("id", lotId)
-    .eq("user_id", userId)
-    .maybeSingle()
-
-  return !error && data !== null
-}
-
-async function userOwnsBreedForSpecies(
-  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
-  userId: string,
-  breedId: string,
-  species: AnimalSpecies
-): Promise<boolean> {
-  const { data, error } = await supabase
-    .from("animal_breeds")
-    .select("id")
-    .eq("id", breedId)
-    .eq("user_id", userId)
-    .eq("species", species)
-    .maybeSingle()
-
-  return !error && data !== null
-}
-
-export async function GET(): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
-
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 
-  const { data, error } = await context.supabase
+  const url = new URL(request.url)
+  const pagination = paginationFromSearchParams(url.searchParams)
+  const search = cleanSearchTerm(url.searchParams.get("q"))
+  const lotId = url.searchParams.get("lotId")
+  const species = url.searchParams.get("species")
+  let query = context.supabase
     .from("animals")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("user_id", context.user.id)
     .eq("is_active", true)
+
+  if (search) {
+    query = query.or(`tag.ilike.%${search}%,dia.ilike.%${search}%`)
+  }
+
+  if (lotId) {
+    query = query.eq("lot_id", lotId)
+  }
+
+  if (species && animalSpecies.includes(species as AnimalSpecies)) {
+    query = query.eq("species", species as AnimalSpecies)
+  }
+
+  const { count, data, error } = await query
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
+    .range(pagination.from, pagination.to)
 
   if (error) {
     return jsonError("Nao foi possivel listar os animais.", 500)
   }
 
-  return NextResponse.json({ animals: data })
+  return NextResponse.json({
+    animals: data,
+    pagination: paginationMeta(count, pagination),
+  })
 }
 
 export async function POST(
   request: Request
 ): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
+  const context = await getAuthenticatedApiContext()
 
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 
@@ -134,7 +87,7 @@ export async function POST(
       parsed.data.breed_id,
       parsed.data.species
     ),
-    userOwnsLot(context.supabase, context.user.id, parsed.data.lot_id),
+    userOwnsAnimalLot(context.supabase, context.user.id, parsed.data.lot_id),
   ])
 
   if (!ownsFarm) {

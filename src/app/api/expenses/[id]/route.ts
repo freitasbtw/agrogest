@@ -1,46 +1,23 @@
 import { revalidatePath } from "next/cache"
 import { NextResponse } from "next/server"
-import type { User } from "@supabase/supabase-js"
 import { z } from "zod"
 
+import {
+  getAuthenticatedApiContext,
+  isApiErrorResponse,
+} from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import {
   expenseResponseSchema,
   expenseUpdateSchema,
 } from "@/lib/schemas/agro"
 import { writeLog } from "@/lib/supabase/logger"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
 import type { ExpenseUpdate } from "@/lib/supabase/database.types"
 
 const idSchema = z.string().uuid()
 
 type RouteContext = {
   params: Promise<{ id: string }>
-}
-
-async function getAuthenticatedContext(): Promise<
-  | {
-      supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>
-      user: User
-    }
-  | { response: NextResponse }
-> {
-  const supabase = await createSupabaseServerClient()
-
-  if (supabase === null) {
-    return { response: jsonError("Supabase nao configurado.", 500) }
-  }
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || user === null) {
-    return { response: jsonError("Sessao invalida.", 401) }
-  }
-
-  return { supabase, user }
 }
 
 export async function PATCH(
@@ -54,9 +31,9 @@ export async function PATCH(
     return jsonError("Identificador de despesa invalido.", 400)
   }
 
-  const auth = await getAuthenticatedContext()
+  const auth = await getAuthenticatedApiContext()
 
-  if ("response" in auth) {
+  if (isApiErrorResponse(auth)) {
     return auth.response
   }
 
@@ -154,9 +131,9 @@ export async function DELETE(
     return jsonError("Identificador de despesa invalido.", 400)
   }
 
-  const auth = await getAuthenticatedContext()
+  const auth = await getAuthenticatedApiContext()
 
-  if ("response" in auth) {
+  if (isApiErrorResponse(auth)) {
     return auth.response
   }
 
