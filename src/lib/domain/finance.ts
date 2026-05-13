@@ -169,6 +169,37 @@ export type LotCostPerArrobaSummary = {
   weeklySeries: LotCostPerArrobaWeeklyPoint[]
 }
 
+export type ProjectedCashFlowLotInput = {
+  entryDate: string
+  entryWeightKg: number
+  farmId: string | null
+  farmName?: string
+  id: string
+  name: string
+  quantity: number
+}
+
+export type ProjectedCashFlowCosts = {
+  feedPerHead: number
+  handlingPerHead: number
+  healthPerHead: number
+  operatingPerHead: number
+}
+
+export type ProjectedCashFlowWeek = {
+  cumulativeBalance: number
+  date: string
+  inflow: number
+  lotCount: number
+  net: number
+  outflowFeed: number
+  outflowHandling: number
+  outflowHealth: number
+  outflowOperating: number
+  totalOutflow: number
+  week: number
+}
+
 function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
@@ -185,6 +216,13 @@ function dateOnly(value: string): Date {
 
 function dateKey(value: Date): string {
   return value.toISOString().substring(0, 10)
+}
+
+function addDays(value: Date, days: number): Date {
+  const next = new Date(value)
+  next.setDate(next.getDate() + days)
+
+  return next
 }
 
 function daysBetweenDates(start: string, end: string): number {
@@ -738,4 +776,80 @@ export function buildLotCostPerArrobaSummaries({
 
       return bCost - aCost
     })
+}
+
+export function buildProjectedCashFlow({
+  costs,
+  farmId,
+  lotId,
+  lots,
+  pricePerArroba,
+  saleWeek,
+  targetDailyGainKg,
+  today = new Date(),
+  weeks,
+}: {
+  costs: ProjectedCashFlowCosts
+  farmId?: string
+  lotId?: string
+  lots: ProjectedCashFlowLotInput[]
+  pricePerArroba: number
+  saleWeek: number
+  targetDailyGainKg: number
+  today?: Date
+  weeks: number
+}): ProjectedCashFlowWeek[] {
+  const filteredLots = lots.filter(
+    (lot) =>
+      lot.quantity > 0 &&
+      (farmId === undefined || lot.farmId === farmId) &&
+      (lotId === undefined || lot.id === lotId)
+  )
+  const totalQuantity = filteredLots.reduce(
+    (total, lot) => total + lot.quantity,
+    0
+  )
+  const weeklyFeed = totalQuantity * costs.feedPerHead
+  const weeklyHandling = totalQuantity * costs.handlingPerHead
+  const weeklyHealth = totalQuantity * costs.healthPerHead
+  const weeklyOperating = totalQuantity * costs.operatingPerHead
+  const totalOutflow =
+    weeklyFeed + weeklyHandling + weeklyHealth + weeklyOperating
+  let cumulativeBalance = 0
+
+  return Array.from({ length: Math.max(1, weeks) }, (_, index) => {
+    const week = index + 1
+    const date = dateKey(addDays(today, week * 7))
+    const inflow =
+      week === saleWeek
+        ? filteredLots.reduce((total, lot) => {
+            const daysOnFeed = daysBetweenDates(lot.entryDate, date)
+            const projectedWeightKg =
+              lot.entryWeightKg + targetDailyGainKg * daysOnFeed
+            const { netRevenue } = calculateLotSaleFinancials({
+              averageWeightKg: projectedWeightKg,
+              pricePerArroba,
+              quantitySold: lot.quantity,
+            })
+
+            return total + netRevenue
+          }, 0)
+        : 0
+    const net = inflow - totalOutflow
+    cumulativeBalance += net
+
+    return {
+      cumulativeBalance: roundCurrency(cumulativeBalance),
+      date,
+      inflow: roundCurrency(inflow),
+      lotCount: filteredLots.length,
+      net: roundCurrency(net),
+      outflowFeed: roundCurrency(weeklyFeed),
+      outflowHandling: roundCurrency(weeklyHandling),
+      outflowHealth: roundCurrency(weeklyHealth),
+      outflowOperating: roundCurrency(weeklyOperating),
+      totalOutflow: roundCurrency(totalOutflow),
+      week,
+    }
+  })
 }

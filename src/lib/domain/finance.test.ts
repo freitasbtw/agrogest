@@ -5,6 +5,7 @@ import {
   buildLotCostPerArrobaSummaries,
   buildLotGmdSummaries,
   buildLotMarginSummaries,
+  buildProjectedCashFlow,
   calculateBreakEvenPricePerArroba,
   calculateLotSaleFinancials,
   calculateRestoredLotQuantity,
@@ -265,5 +266,76 @@ describe("finance domain rules", () => {
     expect(summary.producedArrobas).toBe(60)
     expect(summary.costPerProducedArroba).toBe(500)
     expect(summary.status).toBe("dentro_meta")
+  })
+
+  it("projeta fluxo de caixa semanal com saidas e entrada de venda", () => {
+    const projection = buildProjectedCashFlow({
+      costs: {
+        feedPerHead: 20,
+        handlingPerHead: 5,
+        healthPerHead: 3,
+        operatingPerHead: 2,
+      },
+      lots: [
+        {
+          entryDate: "2026-01-01",
+          entryWeightKg: 300,
+          farmId: "farm-a",
+          id: "lot-a",
+          name: "Lote A",
+          quantity: 10,
+        },
+      ],
+      pricePerArroba: 300,
+      saleWeek: 2,
+      targetDailyGainKg: 1,
+      today: new Date("2026-02-01T00:00:00"),
+      weeks: 3,
+    })
+
+    expect(projection).toHaveLength(3)
+    expect(projection[0].totalOutflow).toBe(300)
+    expect(projection[0].inflow).toBe(0)
+    expect(projection[1].inflow).toBeGreaterThan(0)
+    expect(projection[1].cumulativeBalance).toBeGreaterThan(0)
+  })
+
+  it("filtra projecao de fluxo de caixa por fazenda e lote", () => {
+    const projection = buildProjectedCashFlow({
+      costs: {
+        feedPerHead: 10,
+        handlingPerHead: 0,
+        healthPerHead: 0,
+        operatingPerHead: 0,
+      },
+      farmId: "farm-a",
+      lotId: "lot-a",
+      lots: [
+        {
+          entryDate: "2026-01-01",
+          entryWeightKg: 300,
+          farmId: "farm-a",
+          id: "lot-a",
+          name: "Lote A",
+          quantity: 5,
+        },
+        {
+          entryDate: "2026-01-01",
+          entryWeightKg: 300,
+          farmId: "farm-b",
+          id: "lot-b",
+          name: "Lote B",
+          quantity: 20,
+        },
+      ],
+      pricePerArroba: 300,
+      saleWeek: 1,
+      targetDailyGainKg: 1,
+      today: new Date("2026-02-01T00:00:00"),
+      weeks: 1,
+    })
+
+    expect(projection[0].lotCount).toBe(1)
+    expect(projection[0].totalOutflow).toBe(50)
   })
 })

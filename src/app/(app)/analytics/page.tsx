@@ -3,12 +3,14 @@ import { ChartNoAxesCombinedIcon } from "lucide-react"
 import { LotCostPerArrobaPanel } from "@/components/analytics/lot-cost-per-arroba-panel"
 import { LotGmdPanel } from "@/components/analytics/lot-gmd-panel"
 import { LotMarginPanel } from "@/components/analytics/lot-margin-panel"
+import { ProjectedCashFlowPanel } from "@/components/analytics/projected-cash-flow-panel"
 import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
 import { buildLotMarginSummaries } from "@/lib/domain/finance"
 import {
   getAnimalLots,
   getExpenseData,
+  getFarms,
   getLotSales,
   getSalePriceReferences,
 } from "@/lib/data/agro"
@@ -22,19 +24,24 @@ function formatCurrency(value: number): string {
 }
 
 export default async function AnalyticsPage() {
-  const [lotsResult, expensesResult, salesResult, referencesResult] =
+  const [lotsResult, expensesResult, salesResult, referencesResult, farmsResult] =
     await Promise.all([
       getAnimalLots(),
       getExpenseData(),
       getLotSales(),
       getSalePriceReferences(),
+      getFarms(),
     ])
   const errors = [
     lotsResult.error,
     expensesResult.error,
     salesResult.error,
     referencesResult.error,
+    farmsResult.error,
   ].filter(Boolean)
+  const farmNameById = new Map(
+    farmsResult.data.map((farm) => [farm.id, farm.name])
+  )
   const lotMarginLots = lotsResult.data.map((lot) => ({
     ageRange: lot.age_range,
     entryWeightKg: lot.entry_weight_kg,
@@ -59,6 +66,15 @@ export default async function AnalyticsPage() {
     initialCost: lot.initial_cost,
     initialQuantity: lot.initial_quantity,
     name: lot.name,
+  }))
+  const lotCashFlowLots = lotsResult.data.map((lot) => ({
+    entryDate: lot.entry_date,
+    entryWeightKg: lot.entry_weight_kg,
+    farmId: lot.farm_id,
+    farmName: lot.farm_id ? farmNameById.get(lot.farm_id) : undefined,
+    id: lot.id,
+    name: lot.name,
+    quantity: lot.quantity,
   }))
   const lotMarginSales = salesResult.data.map((sale) => ({
     averageWeightKg: sale.average_weight_kg,
@@ -135,6 +151,7 @@ export default async function AnalyticsPage() {
         lots={lotCostLots}
         sales={lotCostSales}
       />
+      <ProjectedCashFlowPanel lots={lotCashFlowLots} />
     </div>
   )
 }
