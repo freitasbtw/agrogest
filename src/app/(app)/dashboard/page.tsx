@@ -1,13 +1,19 @@
 import {
+  ArrowDownRightIcon,
+  ArrowUpRightIcon,
   BeefIcon,
   ClockIcon,
   DollarSignIcon,
   FlagIcon,
+  MinusIcon,
+  type LucideIcon,
 } from "lucide-react"
+import Link from "next/link"
 
 import { DashboardOnboarding } from "@/components/onboarding/dashboard-onboarding"
 import { SetupNotice } from "@/components/setup-notice"
 import { Badge } from "@/components/ui/badge"
+import { calculateBreakEvenPricePerArroba } from "@/lib/domain/finance"
 import { animalSpeciesLabels } from "@/lib/schemas/agro"
 import {
   getDashboardData,
@@ -26,10 +32,137 @@ function formatCurrency(value: number): string {
   }).format(value)
 }
 
+function formatSignedCurrency(value: number): string {
+  const formatted = formatCurrency(Math.abs(value))
+
+  if (value > 0) return `+${formatted}`
+  if (value < 0) return `-${formatted}`
+  return formatted
+}
+
 function resultClassName(value: number): string {
   if (value > 0) return "text-primary"
   if (value < 0) return "text-destructive"
   return "text-muted-foreground"
+}
+
+type ProducerSummaryCard = {
+  description: string
+  href: string
+  icon: LucideIcon
+  label: string
+  tone: "bad" | "good" | "neutral"
+  trend: "down" | "flat" | "up"
+  value: string
+}
+
+function trendIcon(trend: ProducerSummaryCard["trend"]): LucideIcon {
+  if (trend === "up") return ArrowUpRightIcon
+  if (trend === "down") return ArrowDownRightIcon
+  return MinusIcon
+}
+
+function trendClassName(tone: ProducerSummaryCard["tone"]): string {
+  if (tone === "good") return "text-primary"
+  if (tone === "bad") return "text-destructive"
+  return "text-muted-foreground"
+}
+
+function buildProducerSummaryCards(
+  data: Awaited<ReturnType<typeof getDashboardData>>["data"]
+): ProducerSummaryCard[] {
+  const { lotCycles, lots, metrics, monthlyFinancials } = data
+  const lotById = new Map(lots.map((lot) => [lot.id, lot]))
+  const activeCycles = lotCycles.filter((cycle) => cycle.currentQuantity > 0)
+  const totalActiveArrobas = activeCycles.reduce((total, cycle) => {
+    const lot = lotById.get(cycle.lotId)
+
+    return total + (lot ? (cycle.currentQuantity * lot.entry_weight_kg) / 15 : 0)
+  }, 0)
+  const totalActiveCost = activeCycles.reduce(
+    (total, cycle) => total + cycle.totalCost,
+    0
+  )
+  const costPerArroba =
+    totalActiveArrobas > 0 ? totalActiveCost / totalActiveArrobas : 0
+  const currentMargin = lotCycles.reduce(
+    (total, cycle) => total + cycle.partialResult,
+    0
+  )
+  const latestMonth = monthlyFinancials.at(-1)
+  const previousMonth = monthlyFinancials.at(-2)
+  const marginVariation =
+    latestMonth && previousMonth ? latestMonth.result - previousMonth.result : 0
+  const breakEvenValues = activeCycles
+    .map((cycle) => {
+      const lot = lotById.get(cycle.lotId)
+
+      if (!lot) return null
+
+      return calculateBreakEvenPricePerArroba({
+        averageWeightKg: lot.entry_weight_kg,
+        quantitySold: cycle.currentQuantity,
+        totalCost: Math.max(0, cycle.totalCost - cycle.netRevenue),
+      })
+    })
+    .filter((value): value is number => value !== null)
+  const averageBreakEven =
+    breakEvenValues.length > 0
+      ? breakEvenValues.reduce((total, value) => total + value, 0) /
+        breakEvenValues.length
+      : 0
+  const riskCount = lotCycles.filter(
+    (cycle) => cycle.statusLabel === "Gargalo" || cycle.partialResult < 0
+  ).length
+
+  return [
+    {
+      description: `${formatInteger(metrics.recentEntryCount)} entradas em 30 dias`,
+      href: "/animals",
+      icon: BeefIcon,
+      label: "Total de animais",
+      tone: metrics.recentEntryCount > 0 ? "good" : "neutral",
+      trend: metrics.recentEntryCount > 0 ? "up" : "flat",
+      value: formatInteger(metrics.animalCount),
+    },
+    {
+      description: `${formatInteger(activeCycles.length)} lotes ativos`,
+      href: "/analytics",
+      icon: DollarSignIcon,
+      label: "Custo/@ consolidado",
+      tone: "neutral",
+      trend: "flat",
+      value: totalActiveArrobas > 0 ? formatCurrency(costPerArroba) : "-",
+    },
+    {
+      description: `${formatSignedCurrency(marginVariation)} vs mes anterior`,
+      href: "/analytics",
+      icon: ArrowUpRightIcon,
+      label: "Margem atual",
+      tone: currentMargin >= 0 ? "good" : "bad",
+      trend: marginVariation > 0 ? "up" : marginVariation < 0 ? "down" : "flat",
+      value: formatCurrency(currentMargin),
+    },
+    {
+      description: "Preco minimo medio dos lotes ativos",
+      href: "/sales",
+      icon: FlagIcon,
+      label: "Break-even",
+      tone: "neutral",
+      trend: "flat",
+      value: averageBreakEven > 0 ? `${formatCurrency(averageBreakEven)}/@` : "-",
+    },
+    {
+      description:
+        riskCount > 0 ? `${formatInteger(riskCount)} exige acao` : "Sem alerta critico",
+      href: "/analytics",
+      icon: ClockIcon,
+      label: "Lotes em risco",
+      tone: riskCount > 0 ? "bad" : "good",
+      trend: riskCount > 0 ? "down" : "flat",
+      value: formatInteger(riskCount),
+    },
+  ]
 }
 
 function cycleStageVariant(
@@ -58,6 +191,7 @@ export default async function DashboardPage() {
     getOnboardingState(),
   ])
   const { lotCycles } = result.data
+  const producerSummaryCards = buildProducerSummaryCards(result.data)
   const bottleneckCount = lotCycles.filter(
     (cycle) => cycle.statusLabel === "Gargalo"
   ).length
@@ -72,6 +206,51 @@ export default async function DashboardPage() {
       {result.error && <SetupNotice message={result.error} />}
       {onboardingResult.error && <SetupNotice message={onboardingResult.error} />}
       <DashboardOnboarding state={onboardingResult.data} />
+
+      <section className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-heading text-xl font-semibold">
+            Resumo do pecuarista
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Cinco indicadores para decidir a proxima acao em ate 30 segundos.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {producerSummaryCards.map((card) => {
+            const TrendIcon = trendIcon(card.trend)
+
+            return (
+              <Link
+                className="flex min-h-[148px] flex-col justify-between rounded-xl border bg-card p-4 text-card-foreground shadow-sm transition-colors hover:bg-muted/40"
+                href={card.href}
+                key={card.label}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <card.icon aria-hidden="true" className="size-5" />
+                  </div>
+                  <TrendIcon
+                    aria-hidden="true"
+                    className={`size-4 ${trendClassName(card.tone)}`}
+                  />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">{card.label}</p>
+                  <p className="mt-1 truncate text-xl font-semibold tabular-nums">
+                    {card.value}
+                  </p>
+                  <p
+                    className={`mt-2 text-xs ${trendClassName(card.tone)}`}
+                  >
+                    {card.description}
+                  </p>
+                </div>
+              </Link>
+            )
+          })}
+        </div>
+      </section>
 
       <section className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
