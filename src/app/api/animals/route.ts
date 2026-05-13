@@ -9,30 +9,58 @@ import {
   userOwnsFarm,
 } from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
-import { animalInputSchema } from "@/lib/schemas/agro"
-import type { AnimalInsert } from "@/lib/supabase/database.types"
+import {
+  cleanSearchTerm,
+  paginationFromSearchParams,
+  paginationMeta,
+} from "@/lib/api/pagination"
+import { animalInputSchema, animalSpecies } from "@/lib/schemas/agro"
+import type { AnimalInsert, AnimalSpecies } from "@/lib/supabase/database.types"
 import { writeLog } from "@/lib/supabase/logger"
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
   const context = await getAuthenticatedApiContext()
 
   if (isApiErrorResponse(context)) {
     return context.response
   }
 
-  const { data, error } = await context.supabase
+  const url = new URL(request.url)
+  const pagination = paginationFromSearchParams(url.searchParams)
+  const search = cleanSearchTerm(url.searchParams.get("q"))
+  const lotId = url.searchParams.get("lotId")
+  const species = url.searchParams.get("species")
+  let query = context.supabase
     .from("animals")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("user_id", context.user.id)
     .eq("is_active", true)
+
+  if (search) {
+    query = query.or(`tag.ilike.%${search}%,dia.ilike.%${search}%`)
+  }
+
+  if (lotId) {
+    query = query.eq("lot_id", lotId)
+  }
+
+  if (species && animalSpecies.includes(species as AnimalSpecies)) {
+    query = query.eq("species", species as AnimalSpecies)
+  }
+
+  const { count, data, error } = await query
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
+    .range(pagination.from, pagination.to)
 
   if (error) {
     return jsonError("Nao foi possivel listar os animais.", 500)
   }
 
-  return NextResponse.json({ animals: data })
+  return NextResponse.json({
+    animals: data,
+    pagination: paginationMeta(count, pagination),
+  })
 }
 
 export async function POST(

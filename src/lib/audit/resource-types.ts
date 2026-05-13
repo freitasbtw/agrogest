@@ -37,6 +37,20 @@ export function auditResourceTypeLabel(resourceType: string): string {
   return resourceType
 }
 
+export function auditResourceTypeFilterValues(resourceType: string): string[] {
+  const normalized = normalizeAuditResourceType(resourceType)
+
+  if (!normalized) {
+    return [resourceType]
+  }
+
+  const aliases = Object.entries(legacyResourceTypeAliases)
+    .filter(([, value]) => value === normalized)
+    .map(([alias]) => alias)
+
+  return [normalized, ...aliases]
+}
+
 export const auditResourceTypeOptions = Object.entries(
   auditResourceTypeLabels
 ).map(([value, label]) => ({

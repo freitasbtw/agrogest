@@ -4,6 +4,7 @@ import {
   auditResourceTypeLabel,
   auditResourceTypeLabels,
   auditResourceTypeOptions,
+  auditResourceTypeFilterValues,
   normalizeAuditResourceType,
 } from "./resource-types"
 
@@ -33,5 +34,12 @@ describe("audit resource type catalog", () => {
       value: "lot_sale",
     })
     expect(auditResourceTypeLabel("tipo_desconhecido")).toBe("tipo_desconhecido")
+  })
+
+  it("inclui aliases antigos ao filtrar resourceType normalizado", () => {
+    expect(auditResourceTypeFilterValues("animal_lot")).toEqual([
+      "animal_lot",
+      "lot",
+    ])
   })
 })

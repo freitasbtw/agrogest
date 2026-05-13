@@ -13,6 +13,11 @@ import {
   rpcErrorStatus,
   zodIssues,
 } from "@/lib/api"
+import {
+  cleanSearchTerm,
+  paginationFromSearchParams,
+  paginationMeta,
+} from "@/lib/api/pagination"
 import { writeLog } from "@/lib/supabase/logger"
 import {
   lotSaleInputSchema,
@@ -358,19 +363,44 @@ async function undoLotSaleWithoutRpc(
   })
 }
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
   const context = await getAuthenticatedApiContext()
 
   if (isApiErrorResponse(context)) {
     return context.response
   }
 
-  const { data, error } = await context.supabase
+  const url = new URL(request.url)
+  const dateFrom = url.searchParams.get("dateFrom")
+  const dateTo = url.searchParams.get("dateTo")
+  const lotId = url.searchParams.get("lotId")
+  const pagination = paginationFromSearchParams(url.searchParams)
+  const search = cleanSearchTerm(url.searchParams.get("q"))
+  let query = context.supabase
     .from("lot_sales")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("user_id", context.user.id)
+
+  if (search) {
+    query = query.ilike("buyer_name", `%${search}%`)
+  }
+
+  if (lotId) {
+    query = query.eq("lot_id", lotId)
+  }
+
+  if (dateFrom) {
+    query = query.gte("sale_date", dateFrom)
+  }
+
+  if (dateTo) {
+    query = query.lte("sale_date", dateTo)
+  }
+
+  const { count, data, error } = await query
     .order("sale_date", { ascending: false })
     .order("created_at", { ascending: false })
+    .range(pagination.from, pagination.to)
 
   if (error) {
     return jsonError(
@@ -381,7 +411,10 @@ export async function GET(): Promise<NextResponse> {
     )
   }
 
-  return NextResponse.json({ sales: data })
+  return NextResponse.json({
+    pagination: paginationMeta(count, pagination),
+    sales: data,
+  })
 }
 
 export async function POST(request: Request): Promise<NextResponse> {

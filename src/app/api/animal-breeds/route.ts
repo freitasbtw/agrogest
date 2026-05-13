@@ -6,7 +6,13 @@ import {
   isApiErrorResponse,
 } from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
-import { animalBreedInputSchema } from "@/lib/schemas/agro"
+import {
+  cleanSearchTerm,
+  paginationFromSearchParams,
+  paginationMeta,
+} from "@/lib/api/pagination"
+import { animalBreedInputSchema, animalSpecies } from "@/lib/schemas/agro"
+import type { AnimalSpecies } from "@/lib/supabase/database.types"
 import type { AnimalBreedInsert } from "@/lib/supabase/database.types"
 import { writeLog } from "@/lib/supabase/logger"
 import {
@@ -14,19 +20,34 @@ import {
   isMissingSupabaseTable,
 } from "@/lib/supabase/errors"
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
   const context = await getAuthenticatedApiContext()
 
   if (isApiErrorResponse(context)) {
     return context.response
   }
 
-  const { data, error } = await context.supabase
+  const url = new URL(request.url)
+  const pagination = paginationFromSearchParams(url.searchParams)
+  const search = cleanSearchTerm(url.searchParams.get("q"))
+  const species = url.searchParams.get("species")
+  let query = context.supabase
     .from("animal_breeds")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("user_id", context.user.id)
+
+  if (search) {
+    query = query.ilike("name", `%${search}%`)
+  }
+
+  if (species && animalSpecies.includes(species as AnimalSpecies)) {
+    query = query.eq("species", species as AnimalSpecies)
+  }
+
+  const { count, data, error } = await query
     .order("species", { ascending: true })
     .order("name", { ascending: true })
+    .range(pagination.from, pagination.to)
 
   if (error) {
     return jsonError(
@@ -37,7 +58,10 @@ export async function GET(): Promise<NextResponse> {
     )
   }
 
-  return NextResponse.json({ breeds: data })
+  return NextResponse.json({
+    breeds: data,
+    pagination: paginationMeta(count, pagination),
+  })
 }
 
 export async function POST(request: Request): Promise<NextResponse> {

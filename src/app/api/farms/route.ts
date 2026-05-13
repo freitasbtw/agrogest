@@ -6,28 +6,46 @@ import {
   isApiErrorResponse,
 } from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
+import {
+  cleanSearchTerm,
+  paginationFromSearchParams,
+  paginationMeta,
+} from "@/lib/api/pagination"
 import { farmInputSchema } from "@/lib/schemas/agro"
 import type { FarmInsert } from "@/lib/supabase/database.types"
 import { writeLog } from "@/lib/supabase/logger"
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
   const context = await getAuthenticatedApiContext()
 
   if (isApiErrorResponse(context)) {
     return context.response
   }
 
-  const { data, error } = await context.supabase
+  const url = new URL(request.url)
+  const pagination = paginationFromSearchParams(url.searchParams)
+  const search = cleanSearchTerm(url.searchParams.get("q"))
+  let query = context.supabase
     .from("farms")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("user_id", context.user.id)
+
+  if (search) {
+    query = query.or(`name.ilike.%${search}%,location.ilike.%${search}%`)
+  }
+
+  const { count, data, error } = await query
     .order("created_at", { ascending: false })
+    .range(pagination.from, pagination.to)
 
   if (error) {
     return jsonError("Nao foi possivel listar as fazendas.", 500)
   }
 
-  return NextResponse.json({ farms: data })
+  return NextResponse.json({
+    farms: data,
+    pagination: paginationMeta(count, pagination),
+  })
 }
 
 export async function POST(

@@ -6,6 +6,11 @@ import {
   isApiErrorResponse,
 } from "@/lib/api/auth"
 import { jsonError, readJson, rpcErrorMessage, rpcErrorStatus, zodIssues } from "@/lib/api"
+import {
+  cleanSearchTerm,
+  paginationFromSearchParams,
+  paginationMeta,
+} from "@/lib/api/pagination"
 import { expenseInputSchema, expenseResponseSchema } from "@/lib/schemas/agro"
 import { writeLog } from "@/lib/supabase/logger"
 import {
@@ -13,29 +18,49 @@ import {
   isMissingSupabaseFunction,
 } from "@/lib/supabase/errors"
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
   const context = await getAuthenticatedApiContext()
 
   if (isApiErrorResponse(context)) {
     return context.response
   }
 
-  const expensesPromise = context.supabase
+  const url = new URL(request.url)
+  const pagination = paginationFromSearchParams(url.searchParams)
+  const dateFrom = url.searchParams.get("dateFrom")
+  const dateTo = url.searchParams.get("dateTo")
+  const search = cleanSearchTerm(url.searchParams.get("q"))
+  let expensesQuery = context.supabase
     .from("expenses")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("user_id", context.user.id)
+
+  if (search) {
+    expensesQuery = expensesQuery.ilike("description", `%${search}%`)
+  }
+
+  if (dateFrom) {
+    expensesQuery = expensesQuery.gte("expense_date", dateFrom)
+  }
+
+  if (dateTo) {
+    expensesQuery = expensesQuery.lte("expense_date", dateTo)
+  }
+
+  const expensesResult = await expensesQuery
     .order("expense_date", { ascending: false })
     .order("created_at", { ascending: false })
-  const allocationsPromise = context.supabase
+    .range(pagination.from, pagination.to)
+
+  const expenseIds = (expensesResult.data ?? []).map((expense) => expense.id)
+  const allocationsResult = expenseIds.length
+    ? await context.supabase
     .from("expense_allocations")
     .select("*")
     .eq("user_id", context.user.id)
+        .in("expense_id", expenseIds)
     .order("created_at", { ascending: false })
-
-  const [expensesResult, allocationsResult] = await Promise.all([
-    expensesPromise,
-    allocationsPromise,
-  ])
+    : { data: [], error: null }
 
   if (expensesResult.error || allocationsResult.error) {
     return jsonError("Nao foi possivel listar as despesas.", 500)
@@ -44,6 +69,7 @@ export async function GET(): Promise<NextResponse> {
   return NextResponse.json({
     allocations: allocationsResult.data,
     expenses: expensesResult.data,
+    pagination: paginationMeta(expensesResult.count, pagination),
   })
 }
 
