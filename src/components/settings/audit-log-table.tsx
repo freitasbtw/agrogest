@@ -20,23 +20,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { auditResourceTypeLabel } from "@/lib/audit/resource-types"
 import type { ActivityLog } from "@/lib/supabase/database.types"
 
-const resourceTypeLabels: Record<string, string> = {
-  animal: "Animal",
-  animal_loss: "Baixa",
-  breed: "Raça",
-  expense: "Despesa",
-  farm: "Fazenda",
-  lot: "Lote",
-  lot_loss: "Baixa (lote)",
-  sale: "Venda",
-}
-
 const actionLabels: Record<string, string> = {
-  create: "Criação",
-  delete: "Exclusão",
-  update: "Edição",
+  create: "Criacao",
+  delete: "Exclusao",
+  update: "Edicao",
 }
 
 type ActionVariant = "default" | "destructive" | "secondary"
@@ -66,9 +56,7 @@ export function AuditLogTable({ logs }: { logs: ActivityLog[] }) {
     return logs.filter(
       (log) =>
         (log.resource_name ?? "").toLowerCase().includes(term) ||
-        (resourceTypeLabels[log.resource_type] ?? log.resource_type)
-          .toLowerCase()
-          .includes(term) ||
+        auditResourceTypeLabel(log.resource_type).toLowerCase().includes(term) ||
         (actionLabels[log.action] ?? log.action).toLowerCase().includes(term)
     )
   }, [logs, search])
@@ -78,7 +66,7 @@ export function AuditLogTable({ logs }: { logs: ActivityLog[] }) {
       <CardHeader>
         <CardTitle>Logs de auditoria</CardTitle>
         <CardDescription>
-          Registro de todas as ações realizadas na sua conta.
+          Registro de todas as acoes realizadas na sua conta.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -118,10 +106,10 @@ export function AuditLogTable({ logs }: { logs: ActivityLog[] }) {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {resourceTypeLabels[log.resource_type] ?? log.resource_type}
+                      {auditResourceTypeLabel(log.resource_type)}
                     </TableCell>
                     <TableCell className="font-medium">
-                      {log.resource_name ?? "—"}
+                      {log.resource_name ?? "-"}
                     </TableCell>
                   </TableRow>
                 ))

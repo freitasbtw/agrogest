@@ -1,3 +1,4 @@
+import type { AuditResourceType } from "@/lib/audit/resource-types"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { logSecondaryFailure } from "@/lib/api/logging"
 
@@ -8,7 +9,7 @@ type WriteLogOptions = {
   details?: Record<string, unknown>
   resourceId?: string
   resourceName?: string
-  resourceType: string
+  resourceType: AuditResourceType
   userId: string
 }
 
