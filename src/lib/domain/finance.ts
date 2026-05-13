@@ -228,6 +228,43 @@ export type FeedingSaleSensitivityCell = {
   salePricePerArroba: number
 }
 
+export type LotRiskSeverity = "verde" | "amarelo" | "vermelho"
+
+export type LotRiskAlert = {
+  category: "financeiro" | "zootecnico"
+  message: string
+  metric: string
+  severity: Exclude<LotRiskSeverity, "verde">
+}
+
+export type LotRiskInput = {
+  actualDailyGainKg: number | null
+  costPerProducedArroba: number | null
+  currentQuantity: number
+  initialQuantity: number
+  lotId: string
+  marginPercent: number | null
+  name: string
+  projectedMargin: number
+  targetCostPerArroba: number
+  targetDailyGainKg: number
+  totalLosses: number
+}
+
+export type LotRiskThresholds = {
+  marginWarningPercent: number
+  mortalityRedPercent: number
+  mortalityYellowPercent: number
+}
+
+export type LotRiskSummary = {
+  alerts: LotRiskAlert[]
+  lotId: string
+  mortalityPercent: number
+  name: string
+  severity: LotRiskSeverity
+}
+
 function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
@@ -964,4 +1001,127 @@ export function buildFeedingSaleSensitivity({
   }
 
   return cells
+}
+
+function highestSeverity(alerts: LotRiskAlert[]): LotRiskSeverity {
+  if (alerts.some((alert) => alert.severity === "vermelho")) {
+    return "vermelho"
+  }
+
+  if (alerts.some((alert) => alert.severity === "amarelo")) {
+    return "amarelo"
+  }
+
+  return "verde"
+}
+
+export function buildLotRiskSummaries({
+  lots,
+  thresholds,
+}: {
+  lots: LotRiskInput[]
+  thresholds: LotRiskThresholds
+}): LotRiskSummary[] {
+  return lots
+    .map((lot) => {
+      const alerts: LotRiskAlert[] = []
+      const mortalityPercent =
+        lot.initialQuantity > 0 ? lot.totalLosses / lot.initialQuantity : 0
+
+      if (lot.projectedMargin < 0) {
+        alerts.push({
+          category: "financeiro",
+          message: "Margem projetada negativa.",
+          metric: "Margem",
+          severity: "vermelho",
+        })
+      } else if (
+        lot.marginPercent !== null &&
+        lot.marginPercent < thresholds.marginWarningPercent
+      ) {
+        alerts.push({
+          category: "financeiro",
+          message: "Margem abaixo do limite de seguranca.",
+          metric: "Margem",
+          severity: "amarelo",
+        })
+      }
+
+      if (
+        lot.costPerProducedArroba !== null &&
+        lot.costPerProducedArroba > lot.targetCostPerArroba * 1.15
+      ) {
+        alerts.push({
+          category: "financeiro",
+          message: "Custo por arroba acima da meta em mais de 15%.",
+          metric: "Custo/@",
+          severity: "vermelho",
+        })
+      } else if (
+        lot.costPerProducedArroba !== null &&
+        lot.costPerProducedArroba > lot.targetCostPerArroba
+      ) {
+        alerts.push({
+          category: "financeiro",
+          message: "Custo por arroba acima da meta.",
+          metric: "Custo/@",
+          severity: "amarelo",
+        })
+      }
+
+      if (mortalityPercent >= thresholds.mortalityRedPercent) {
+        alerts.push({
+          category: "zootecnico",
+          message: "Mortalidade/perdas acima do limite critico.",
+          metric: "Baixas",
+          severity: "vermelho",
+        })
+      } else if (mortalityPercent >= thresholds.mortalityYellowPercent) {
+        alerts.push({
+          category: "zootecnico",
+          message: "Mortalidade/perdas acima do limite de atencao.",
+          metric: "Baixas",
+          severity: "amarelo",
+        })
+      }
+
+      if (
+        lot.actualDailyGainKg !== null &&
+        lot.actualDailyGainKg < lot.targetDailyGainKg * 0.85
+      ) {
+        alerts.push({
+          category: "zootecnico",
+          message: "GMD muito abaixo da meta.",
+          metric: "GMD",
+          severity: "vermelho",
+        })
+      } else if (
+        lot.actualDailyGainKg !== null &&
+        lot.actualDailyGainKg < lot.targetDailyGainKg * 0.95
+      ) {
+        alerts.push({
+          category: "zootecnico",
+          message: "GMD abaixo da meta.",
+          metric: "GMD",
+          severity: "amarelo",
+        })
+      }
+
+      return {
+        alerts,
+        lotId: lot.lotId,
+        mortalityPercent: roundDecimal(mortalityPercent, 4),
+        name: lot.name,
+        severity: highestSeverity(alerts),
+      }
+    })
+    .sort((a, b) => {
+      const order: Record<LotRiskSeverity, number> = {
+        vermelho: 0,
+        amarelo: 1,
+        verde: 2,
+      }
+
+      return order[a.severity] - order[b.severity]
+    })
 }

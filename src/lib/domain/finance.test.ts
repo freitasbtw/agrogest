@@ -5,6 +5,7 @@ import {
   buildLotCostPerArrobaSummaries,
   buildLotGmdSummaries,
   buildLotMarginSummaries,
+  buildLotRiskSummaries,
   buildProjectedCashFlow,
   buildFeedingSaleSensitivity,
   calculateBreakEvenPricePerArroba,
@@ -375,5 +376,66 @@ describe("finance domain rules", () => {
 
     expect(cells).toHaveLength(25)
     expect(cells.some((cell) => cell.profit > 0)).toBe(true)
+  })
+
+  it("classifica risco financeiro e zootecnico por lote", () => {
+    const [risk] = buildLotRiskSummaries({
+      lots: [
+        {
+          actualDailyGainKg: 0.8,
+          costPerProducedArroba: 390,
+          currentQuantity: 90,
+          initialQuantity: 100,
+          lotId: "lot-a",
+          marginPercent: -0.1,
+          name: "Lote A",
+          projectedMargin: -5_000,
+          targetCostPerArroba: 300,
+          targetDailyGainKg: 1.2,
+          totalLosses: 6,
+        },
+      ],
+      thresholds: {
+        marginWarningPercent: 0.1,
+        mortalityRedPercent: 0.05,
+        mortalityYellowPercent: 0.02,
+      },
+    })
+
+    expect(risk.severity).toBe("vermelho")
+    expect(risk.alerts.some((alert) => alert.category === "financeiro")).toBe(
+      true
+    )
+    expect(risk.alerts.some((alert) => alert.category === "zootecnico")).toBe(
+      true
+    )
+  })
+
+  it("mantem lote sem alertas como verde", () => {
+    const [risk] = buildLotRiskSummaries({
+      lots: [
+        {
+          actualDailyGainKg: 1.25,
+          costPerProducedArroba: 280,
+          currentQuantity: 100,
+          initialQuantity: 100,
+          lotId: "lot-b",
+          marginPercent: 0.2,
+          name: "Lote B",
+          projectedMargin: 20_000,
+          targetCostPerArroba: 300,
+          targetDailyGainKg: 1.2,
+          totalLosses: 0,
+        },
+      ],
+      thresholds: {
+        marginWarningPercent: 0.1,
+        mortalityRedPercent: 0.05,
+        mortalityYellowPercent: 0.02,
+      },
+    })
+
+    expect(risk.severity).toBe("verde")
+    expect(risk.alerts).toHaveLength(0)
   })
 })

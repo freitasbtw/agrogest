@@ -3,6 +3,7 @@ import { ChartNoAxesCombinedIcon } from "lucide-react"
 import { LotCostPerArrobaPanel } from "@/components/analytics/lot-cost-per-arroba-panel"
 import { LotGmdPanel } from "@/components/analytics/lot-gmd-panel"
 import { LotMarginPanel } from "@/components/analytics/lot-margin-panel"
+import { LotRiskAlertsPanel } from "@/components/analytics/lot-risk-alerts-panel"
 import { ProjectedCashFlowPanel } from "@/components/analytics/projected-cash-flow-panel"
 import { SaleSimulatorPanel } from "@/components/analytics/sale-simulator-panel"
 import { PageHeader } from "@/components/page-header"
@@ -12,6 +13,7 @@ import {
   getAnimalLots,
   getExpenseData,
   getFarms,
+  getLossesData,
   getLotSales,
   getSalePriceReferences,
 } from "@/lib/data/agro"
@@ -25,20 +27,28 @@ function formatCurrency(value: number): string {
 }
 
 export default async function AnalyticsPage() {
-  const [lotsResult, expensesResult, salesResult, referencesResult, farmsResult] =
-    await Promise.all([
-      getAnimalLots(),
-      getExpenseData(),
-      getLotSales(),
-      getSalePriceReferences(),
-      getFarms(),
-    ])
+  const [
+    lotsResult,
+    expensesResult,
+    salesResult,
+    referencesResult,
+    farmsResult,
+    lossesResult,
+  ] = await Promise.all([
+    getAnimalLots(),
+    getExpenseData(),
+    getLotSales(),
+    getSalePriceReferences(),
+    getFarms(),
+    getLossesData(),
+  ])
   const errors = [
     lotsResult.error,
     expensesResult.error,
     salesResult.error,
     referencesResult.error,
     farmsResult.error,
+    lossesResult.error,
   ].filter(Boolean)
   const farmNameById = new Map(
     farmsResult.data.map((farm) => [farm.id, farm.name])
@@ -110,6 +120,16 @@ export default async function AnalyticsPage() {
       lotId: allocation.lot_id,
     })
   )
+  const lossInputs = [
+    ...lossesResult.data.lotLosses.map((loss) => ({
+      lotId: loss.lot_id,
+      quantity: loss.quantity,
+    })),
+    ...lossesResult.data.animalLosses.map((loss) => ({
+      lotId: loss.lot_id,
+      quantity: 1,
+    })),
+  ]
   const lotMargins = buildLotMarginSummaries({
     expenseAllocations: expensesResult.data.allocations.map((allocation) => ({
       allocatedAmount: allocation.allocated_amount,
@@ -151,6 +171,15 @@ export default async function AnalyticsPage() {
         expenseAllocations={lotCostExpenseAllocations}
         lots={lotCostLots}
         sales={lotCostSales}
+      />
+      <LotRiskAlertsPanel
+        costExpenseAllocations={lotCostExpenseAllocations}
+        costLots={lotCostLots}
+        costSales={lotCostSales}
+        gmdLots={lotGmdLots}
+        gmdSales={lotGmdSales}
+        losses={lossInputs}
+        margins={lotMargins}
       />
       <ProjectedCashFlowPanel lots={lotCashFlowLots} />
       <SaleSimulatorPanel />
