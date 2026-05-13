@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   allocateExpenseByLot,
+  buildLotCostPerArrobaSummaries,
   buildLotGmdSummaries,
   buildLotMarginSummaries,
   calculateBreakEvenPricePerArroba,
@@ -202,5 +203,67 @@ describe("finance domain rules", () => {
     expect(summary.observedWeightKg).toBe(300)
     expect(summary.targetWeightKg).toBe(337.2)
     expect(summary.status).toBe("historico_parcial")
+  })
+
+  it("calcula custo por arroba produzida e serie semanal", () => {
+    const [summary] = buildLotCostPerArrobaSummaries({
+      expenseAllocations: [
+        {
+          allocatedAmount: 3_000,
+          expenseDate: "2026-01-15",
+          lotId: "lot-a",
+        },
+      ],
+      lots: [
+        {
+          entryDate: "2026-01-01",
+          entryWeightKg: 300,
+          id: "lot-a",
+          initialCost: 30_000,
+          initialQuantity: 10,
+          name: "Lote A",
+        },
+      ],
+      sales: [],
+      targetCostPerArroba: 1_200,
+      targetDailyGainKg: 1.2,
+      today: new Date("2026-02-01T00:00:00"),
+    })
+
+    expect(summary.producedArrobas).toBe(24.8)
+    expect(summary.totalCost).toBe(33_000)
+    expect(summary.costPerProducedArroba).toBeCloseTo(1_330.65, 2)
+    expect(summary.status).toBe("acima_meta")
+    expect(summary.weeklySeries.length).toBeGreaterThan(3)
+  })
+
+  it("usa peso medio da ultima venda no custo por arroba quando existir", () => {
+    const [summary] = buildLotCostPerArrobaSummaries({
+      expenseAllocations: [],
+      lots: [
+        {
+          entryDate: "2026-01-01",
+          entryWeightKg: 300,
+          id: "lot-b",
+          initialCost: 30_000,
+          initialQuantity: 10,
+          name: "Lote B",
+        },
+      ],
+      sales: [
+        {
+          averageWeightKg: 390,
+          lotId: "lot-b",
+          saleDate: "2026-03-01",
+        },
+      ],
+      targetCostPerArroba: 600,
+      targetDailyGainKg: 1.2,
+    })
+
+    expect(summary.observedWeightKg).toBe(390)
+    expect(summary.producedArrobas).toBe(60)
+    expect(summary.costPerProducedArroba).toBe(500)
+    expect(summary.status).toBe("dentro_meta")
   })
 })

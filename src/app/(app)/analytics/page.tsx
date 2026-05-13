@@ -1,5 +1,6 @@
 import { ChartNoAxesCombinedIcon } from "lucide-react"
 
+import { LotCostPerArrobaPanel } from "@/components/analytics/lot-cost-per-arroba-panel"
 import { LotGmdPanel } from "@/components/analytics/lot-gmd-panel"
 import { LotMarginPanel } from "@/components/analytics/lot-margin-panel"
 import { PageHeader } from "@/components/page-header"
@@ -51,6 +52,14 @@ export default async function AnalyticsPage() {
     id: lot.id,
     name: lot.name,
   }))
+  const lotCostLots = lotsResult.data.map((lot) => ({
+    entryDate: lot.entry_date,
+    entryWeightKg: lot.entry_weight_kg,
+    id: lot.id,
+    initialCost: lot.initial_cost,
+    initialQuantity: lot.initial_quantity,
+    name: lot.name,
+  }))
   const lotMarginSales = salesResult.data.map((sale) => ({
     averageWeightKg: sale.average_weight_kg,
     disclassificationDiscount: sale.disclassification_discount,
@@ -64,6 +73,26 @@ export default async function AnalyticsPage() {
     lotId: sale.lot_id,
     saleDate: sale.sale_date,
   }))
+  const lotCostSales = salesResult.data.map((sale) => ({
+    averageWeightKg: sale.average_weight_kg,
+    lotId: sale.lot_id,
+    saleDate: sale.sale_date,
+  }))
+  const expenseDateById = new Map(
+    expensesResult.data.expenses.map((expense) => [
+      expense.id,
+      expense.expense_date,
+    ])
+  )
+  const lotCostExpenseAllocations = expensesResult.data.allocations.map(
+    (allocation) => ({
+      allocatedAmount: allocation.allocated_amount,
+      expenseDate:
+        expenseDateById.get(allocation.expense_id) ??
+        allocation.created_at.substring(0, 10),
+      lotId: allocation.lot_id,
+    })
+  )
   const lotMargins = buildLotMarginSummaries({
     expenseAllocations: expensesResult.data.allocations.map((allocation) => ({
       allocatedAmount: allocation.allocated_amount,
@@ -101,6 +130,11 @@ export default async function AnalyticsPage() {
       {errors.length > 0 && <SetupNotice message={errors.join(" ")} />}
       <LotMarginPanel summaries={lotMargins} />
       <LotGmdPanel lots={lotGmdLots} sales={lotGmdSales} />
+      <LotCostPerArrobaPanel
+        expenseAllocations={lotCostExpenseAllocations}
+        lots={lotCostLots}
+        sales={lotCostSales}
+      />
     </div>
   )
 }

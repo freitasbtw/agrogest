@@ -123,6 +123,52 @@ export type LotGmdSummary = {
   targetWeightKg: number
 }
 
+export type LotCostPerArrobaLotInput = {
+  entryDate: string
+  entryWeightKg: number
+  id: string
+  initialCost: number
+  initialQuantity: number
+  name: string
+}
+
+export type LotCostPerArrobaExpenseInput = {
+  allocatedAmount: number
+  expenseDate: string
+  lotId: string
+}
+
+export type LotCostPerArrobaSaleInput = {
+  averageWeightKg: number
+  lotId: string
+  saleDate: string
+}
+
+export type LotCostPerArrobaStatus =
+  | "acima_meta"
+  | "dentro_meta"
+  | "sem_arroba"
+
+export type LotCostPerArrobaWeeklyPoint = {
+  costPerProducedArroba: number | null
+  cumulativeCost: number
+  producedArrobas: number
+  week: string
+}
+
+export type LotCostPerArrobaSummary = {
+  costPerProducedArroba: number | null
+  daysObserved: number
+  lotId: string
+  name: string
+  observedWeightKg: number
+  producedArrobas: number
+  status: LotCostPerArrobaStatus
+  targetCostPerArroba: number
+  totalCost: number
+  weeklySeries: LotCostPerArrobaWeeklyPoint[]
+}
+
 function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
@@ -135,6 +181,10 @@ function roundDecimal(value: number, decimals = 2): number {
 
 function dateOnly(value: string): Date {
   return new Date(`${value}T00:00:00`)
+}
+
+function dateKey(value: Date): string {
+  return value.toISOString().substring(0, 10)
 }
 
 function daysBetweenDates(start: string, end: string): number {
@@ -160,6 +210,12 @@ function latestSale(
 }
 
 function latestGmdSale(sales: LotGmdSaleInput[]): LotGmdSaleInput | undefined {
+  return [...sales].sort((a, b) => b.saleDate.localeCompare(a.saleDate))[0]
+}
+
+function latestCostSale(
+  sales: LotCostPerArrobaSaleInput[]
+): LotCostPerArrobaSaleInput | undefined {
   return [...sales].sort((a, b) => b.saleDate.localeCompare(a.saleDate))[0]
 }
 
@@ -522,5 +578,164 @@ export function buildLotGmdSummaries({
       }
 
       return (a.deviationKg ?? 0) - (b.deviationKg ?? 0)
+    })
+}
+
+function calculateProducedArrobas({
+  currentWeightKg,
+  entryWeightKg,
+  quantity,
+}: {
+  currentWeightKg: number
+  entryWeightKg: number
+  quantity: number
+}): number {
+  return Math.max(0, ((currentWeightKg - entryWeightKg) * quantity) / 15)
+}
+
+function buildWeeklyCostSeries({
+  expenses,
+  lot,
+  observedDate,
+  observedWeightKg,
+  targetDailyGainKg,
+}: {
+  expenses: LotCostPerArrobaExpenseInput[]
+  lot: LotCostPerArrobaLotInput
+  observedDate: string
+  observedWeightKg: number
+  targetDailyGainKg: number
+}): LotCostPerArrobaWeeklyPoint[] {
+  const points: LotCostPerArrobaWeeklyPoint[] = []
+  const start = dateOnly(lot.entryDate)
+  const end = dateOnly(observedDate)
+  const measuredDailyGainKg =
+    (observedWeightKg - lot.entryWeightKg) /
+    daysBetweenDates(lot.entryDate, observedDate)
+
+  for (
+    let current = new Date(start);
+    current <= end;
+    current.setDate(current.getDate() + 7)
+  ) {
+    const week = dateKey(current)
+    const days = daysBetweenDates(lot.entryDate, week)
+    const cumulativeExpense = expenses
+      .filter((expense) => expense.expenseDate <= week)
+      .reduce((total, expense) => total + expense.allocatedAmount, 0)
+    const cumulativeCost = lot.initialCost + cumulativeExpense
+    const dailyGainKg =
+      Number.isFinite(measuredDailyGainKg) && measuredDailyGainKg > 0
+        ? measuredDailyGainKg
+        : targetDailyGainKg
+    const currentWeightKg = lot.entryWeightKg + dailyGainKg * days
+    const producedArrobas = calculateProducedArrobas({
+      currentWeightKg,
+      entryWeightKg: lot.entryWeightKg,
+      quantity: lot.initialQuantity,
+    })
+    const costPerProducedArroba =
+      producedArrobas > 0 ? cumulativeCost / producedArrobas : null
+
+    points.push({
+      costPerProducedArroba:
+        costPerProducedArroba === null
+          ? null
+          : roundCurrency(costPerProducedArroba),
+      cumulativeCost: roundCurrency(cumulativeCost),
+      producedArrobas: roundDecimal(producedArrobas, 1),
+      week,
+    })
+  }
+
+  return points
+}
+
+export function buildLotCostPerArrobaSummaries({
+  expenseAllocations,
+  lots,
+  sales,
+  targetCostPerArroba,
+  targetDailyGainKg,
+  today = new Date(),
+}: {
+  expenseAllocations: LotCostPerArrobaExpenseInput[]
+  lots: LotCostPerArrobaLotInput[]
+  sales: LotCostPerArrobaSaleInput[]
+  targetCostPerArroba: number
+  targetDailyGainKg: number
+  today?: Date
+}): LotCostPerArrobaSummary[] {
+  const expensesByLotId = new Map<string, LotCostPerArrobaExpenseInput[]>()
+  const salesByLotId = new Map<string, LotCostPerArrobaSaleInput[]>()
+  const todayKey = today.toISOString().substring(0, 10)
+
+  for (const allocation of expenseAllocations) {
+    const current = expensesByLotId.get(allocation.lotId) ?? []
+    current.push(allocation)
+    expensesByLotId.set(allocation.lotId, current)
+  }
+
+  for (const sale of sales) {
+    const current = salesByLotId.get(sale.lotId) ?? []
+    current.push(sale)
+    salesByLotId.set(sale.lotId, current)
+  }
+
+  return lots
+    .map((lot) => {
+      const lotExpenses = expensesByLotId.get(lot.id) ?? []
+      const latestSaleForLot = latestCostSale(salesByLotId.get(lot.id) ?? [])
+      const observedDate = latestSaleForLot?.saleDate ?? todayKey
+      const daysObserved = daysBetweenDates(lot.entryDate, observedDate)
+      const observedWeightKg =
+        latestSaleForLot?.averageWeightKg ??
+        lot.entryWeightKg + targetDailyGainKg * daysObserved
+      const totalExpenses = lotExpenses.reduce(
+        (total, expense) => total + expense.allocatedAmount,
+        0
+      )
+      const totalCost = lot.initialCost + totalExpenses
+      const producedArrobas = calculateProducedArrobas({
+        currentWeightKg: observedWeightKg,
+        entryWeightKg: lot.entryWeightKg,
+        quantity: lot.initialQuantity,
+      })
+      const costPerProducedArroba =
+        producedArrobas > 0 ? totalCost / producedArrobas : null
+      const status: LotCostPerArrobaStatus =
+        costPerProducedArroba === null
+          ? "sem_arroba"
+          : costPerProducedArroba > targetCostPerArroba
+            ? "acima_meta"
+            : "dentro_meta"
+
+      return {
+        costPerProducedArroba:
+          costPerProducedArroba === null
+            ? null
+            : roundCurrency(costPerProducedArroba),
+        daysObserved,
+        lotId: lot.id,
+        name: lot.name,
+        observedWeightKg: roundDecimal(observedWeightKg, 1),
+        producedArrobas: roundDecimal(producedArrobas, 1),
+        status,
+        targetCostPerArroba: roundCurrency(targetCostPerArroba),
+        totalCost: roundCurrency(totalCost),
+        weeklySeries: buildWeeklyCostSeries({
+          expenses: lotExpenses,
+          lot,
+          observedDate,
+          observedWeightKg,
+          targetDailyGainKg,
+        }),
+      }
+    })
+    .sort((a, b) => {
+      const aCost = a.costPerProducedArroba ?? Number.POSITIVE_INFINITY
+      const bCost = b.costPerProducedArroba ?? Number.POSITIVE_INFINITY
+
+      return bCost - aCost
     })
 }
