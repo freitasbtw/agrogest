@@ -47,14 +47,6 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   Table,
   TableBody,
   TableCell,
@@ -73,6 +65,7 @@ import {
   SalesBreakEvenChart,
   type SalesBreakEvenChartItem,
 } from "@/components/sales/sales-break-even-chart"
+import { SelectField } from "@/components/shared/select-field"
 import { apiErrorMessage, readResponseJson } from "@/lib/client/api"
 import {
   animalLotAgeRangeLabels,
@@ -107,11 +100,6 @@ type SaleDraft = {
   price_per_arroba: string
   quantity_sold: string
   sale_date: string
-}
-
-type SelectItemOption = {
-  label: string
-  value: string
 }
 
 type SaleValues = {
@@ -169,46 +157,6 @@ const emptyDraft: SaleDraft = {
   price_per_arroba: "",
   quantity_sold: "",
   sale_date: "",
-}
-
-function SelectField({
-  items,
-  label,
-  onValueChange,
-  value,
-}: {
-  items: SelectItemOption[]
-  label: string
-  onValueChange: (value: string) => void
-  value: string
-}) {
-  return (
-    <Field>
-      <FieldLabel>{label}</FieldLabel>
-      <Select<string>
-        items={items}
-        onValueChange={(nextValue) => {
-          if (nextValue !== null) {
-            onValueChange(nextValue)
-          }
-        }}
-        value={value}
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {items.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-    </Field>
-  )
 }
 
 function formatCurrency(value: number): string {

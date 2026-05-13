@@ -15,6 +15,10 @@ import {
 import { toast } from "sonner"
 
 import { ConfirmAction } from "@/components/confirm-action"
+import {
+  SelectField,
+  type SelectFieldOption as SelectItemOption,
+} from "@/components/shared/select-field"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -45,14 +49,6 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   Table,
   TableBody,
@@ -110,11 +106,6 @@ type AnimalsManagerProps = {
 }
 
 type EntryMode = "single" | "lot"
-
-type SelectItemOption<T extends string> = {
-  label: string
-  value: T
-}
 
 type AnimalDraft = {
   age_range: AnimalLotAgeRange
@@ -246,46 +237,6 @@ const cultureItems = cultureTypes.map((type) => ({
 const tablePageSize = 8
 
 type PageToken = number | "ellipsis"
-
-function SelectField<T extends string>({
-  items,
-  label,
-  onValueChange,
-  value,
-}: {
-  items: Array<SelectItemOption<T>>
-  label: string
-  onValueChange: (value: T) => void
-  value: T
-}) {
-  return (
-    <Field>
-      <FieldLabel>{label}</FieldLabel>
-      <Select<T>
-        items={items}
-        onValueChange={(nextValue) => {
-          if (nextValue !== null) {
-            onValueChange(nextValue)
-          }
-        }}
-        value={value}
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {items.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-    </Field>
-  )
-}
 
 function animalToDraft(animal: Animal): AnimalDraft {
   return {

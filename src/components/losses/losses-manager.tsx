@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner"
 
 import { ConfirmAction } from "@/components/confirm-action"
+import { SelectField } from "@/components/shared/select-field"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -33,14 +34,6 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   Table,
   TableBody,
   TableCell,
@@ -50,6 +43,7 @@ import {
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { apiErrorMessage, readResponseJson } from "@/lib/client/api"
+import { prependItem, removeById, replaceById } from "@/lib/client/collections"
 import {
   animalLossMutationResponseSchema,
   animalLossResponseSchema,
@@ -86,11 +80,6 @@ type LossEditDraft = {
   reason: string
 }
 
-type SelectItemOption<T extends string> = {
-  label: string
-  value: T
-}
-
 type LossSource = "animal" | "lot"
 
 type HistoryEntry = {
@@ -125,44 +114,6 @@ const lossTypeItems = animalLossTypes.map((t) => ({
   value: t,
 }))
 
-function SelectField<T extends string>({
-  items,
-  label,
-  onValueChange,
-  value,
-}: {
-  items: Array<SelectItemOption<T>>
-  label: string
-  onValueChange: (value: T) => void
-  value: T
-}) {
-  return (
-    <Field>
-      <FieldLabel>{label}</FieldLabel>
-      <Select<T>
-        items={items}
-        onValueChange={(next) => {
-          if (next !== null) onValueChange(next)
-        }}
-        value={value}
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {items.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-    </Field>
-  )
-}
-
 function formatDate(value: string | null | undefined): string {
   if (!value) return "Sem data"
   return new Intl.DateTimeFormat("pt-BR", {
@@ -184,18 +135,14 @@ function displayDia(value: string | null): string {
   return value ?? "DIA pendente"
 }
 
-function replaceById<T extends { id: string }>(items: T[], item: T): T[] {
-  return items.map((current) => (current.id === item.id ? item : current))
-}
-
 function upsertActiveAnimal(items: Animal[], animal: Animal): Animal[] {
-  const withoutAnimal = items.filter((current) => current.id !== animal.id)
+  const withoutAnimal = removeById(items, animal.id)
 
   if (!animal.is_active) {
     return withoutAnimal
   }
 
-  return [animal, ...withoutAnimal]
+  return prependItem(withoutAnimal, animal)
 }
 
 export function LossesManager({
@@ -381,9 +328,7 @@ export function LossesManager({
           return
         }
 
-        setLotLosses((current) =>
-          current.filter((item) => item.id !== parsed.data.loss.id)
-        )
+        setLotLosses((current) => removeById(current, parsed.data.loss.id))
         setLots((current) => replaceById(current, parsed.data.lot))
       } else {
         const parsed = animalLossMutationResponseSchema.safeParse(body)
@@ -393,9 +338,7 @@ export function LossesManager({
           return
         }
 
-        setAnimalLosses((current) =>
-          current.filter((item) => item.id !== parsed.data.loss.id)
-        )
+        setAnimalLosses((current) => removeById(current, parsed.data.loss.id))
 
         const updatedAnimal = parsed.data.animal
         const updatedLot = parsed.data.lot
@@ -454,10 +397,8 @@ export function LossesManager({
         return
       }
 
-      setAnimals((current) =>
-        current.filter((a) => a.id !== parsed.data.animal.id)
-      )
-      setAnimalLosses((current) => [parsed.data.loss, ...current])
+      setAnimals((current) => removeById(current, parsed.data.animal.id))
+      setAnimalLosses((current) => prependItem(current, parsed.data.loss))
 
       if (parsed.data.lot) {
         setLots((current) =>
