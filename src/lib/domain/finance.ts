@@ -29,8 +29,141 @@ export type ExpenseAllocationResult = {
   lotId: string
 }
 
+export type LotMarginLotInput = {
+  ageRange?: string
+  entryWeightKg: number
+  id: string
+  initialCost: number
+  initialQuantity: number
+  name: string
+  quantity: number
+  sex?: string
+  species?: string
+}
+
+export type LotMarginSaleInput = {
+  averageWeightKg: number
+  disclassificationDiscount: number
+  lotId: string
+  pricePerArroba: number
+  quantitySold: number
+  saleDate?: string
+}
+
+export type LotMarginExpenseAllocationInput = {
+  allocatedAmount: number
+  lotId: string
+}
+
+export type LotMarginReferenceInput = {
+  ageRange?: string
+  pricePerArroba: number
+  saleMonth?: string
+  sex?: string
+  species?: string
+}
+
+export type LotMarginPriceSource =
+  | "historico_lote"
+  | "referencia_perfil"
+  | "referencia_geral"
+  | "sem_referencia"
+
+export type LotMarginSummary = {
+  allocatedExpenses: number
+  breakEvenPricePerArroba: number | null
+  costPerActiveHead: number
+  currentQuantity: number
+  estimatedPricePerArroba: number | null
+  expectedArrobas: number
+  initialCost: number
+  initialQuantity: number
+  lotId: string
+  marginPercent: number | null
+  name: string
+  priceSource: LotMarginPriceSource
+  projectedMargin: number
+  projectedRemainingRevenue: number
+  projectedRevenue: number
+  realizedRevenue: number
+  soldQuantity: number
+  status: "lucro" | "prejuizo" | "sem_preco"
+  totalCost: number
+}
+
 function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
+}
+
+function average(values: number[]): number | null {
+  if (values.length === 0) {
+    return null
+  }
+
+  return values.reduce((total, value) => total + value, 0) / values.length
+}
+
+function latestSale(
+  sales: LotMarginSaleInput[]
+): LotMarginSaleInput | undefined {
+  return [...sales].sort((a, b) =>
+    (b.saleDate ?? "").localeCompare(a.saleDate ?? "")
+  )[0]
+}
+
+function pickEstimatedPricePerArroba({
+  lot,
+  references,
+  sales,
+}: {
+  lot: LotMarginLotInput
+  references: LotMarginReferenceInput[]
+  sales: LotMarginSaleInput[]
+}): {
+  price: number | null
+  source: LotMarginPriceSource
+} {
+  const latestLotSale = latestSale(sales)
+
+  if (latestLotSale) {
+    return {
+      price: latestLotSale.pricePerArroba,
+      source: "historico_lote",
+    }
+  }
+
+  const profileReferences = references.filter(
+    (reference) =>
+      reference.species === lot.species &&
+      reference.sex === lot.sex &&
+      reference.ageRange === lot.ageRange
+  )
+  const profileAverage = average(
+    profileReferences.map((reference) => reference.pricePerArroba)
+  )
+
+  if (profileAverage !== null) {
+    return {
+      price: profileAverage,
+      source: "referencia_perfil",
+    }
+  }
+
+  const generalAverage = average(
+    references.map((reference) => reference.pricePerArroba)
+  )
+
+  if (generalAverage !== null) {
+    return {
+      price: generalAverage,
+      source: "referencia_geral",
+    }
+  }
+
+  return {
+    price: null,
+    source: "sem_referencia",
+  }
 }
 
 export function calculateLotSaleFinancials(
@@ -147,4 +280,122 @@ export function allocateExpenseByLot({
       lotId: lot.lotId,
     }
   })
+}
+
+export function buildLotMarginSummaries({
+  expenseAllocations,
+  lots,
+  references = [],
+  sales,
+}: {
+  expenseAllocations: LotMarginExpenseAllocationInput[]
+  lots: LotMarginLotInput[]
+  references?: LotMarginReferenceInput[]
+  sales: LotMarginSaleInput[]
+}): LotMarginSummary[] {
+  const allocatedExpensesByLotId = new Map<string, number>()
+  const salesByLotId = new Map<string, LotMarginSaleInput[]>()
+
+  for (const allocation of expenseAllocations) {
+    allocatedExpensesByLotId.set(
+      allocation.lotId,
+      (allocatedExpensesByLotId.get(allocation.lotId) ?? 0) +
+        allocation.allocatedAmount
+    )
+  }
+
+  for (const sale of sales) {
+    const current = salesByLotId.get(sale.lotId) ?? []
+    current.push(sale)
+    salesByLotId.set(sale.lotId, current)
+  }
+
+  return lots
+    .map((lot) => {
+      const lotSales = salesByLotId.get(lot.id) ?? []
+      const latestLotSale = latestSale(lotSales)
+      const soldQuantity = lotSales.reduce(
+        (total, sale) => total + sale.quantitySold,
+        0
+      )
+      const realizedRevenue = lotSales.reduce((total, sale) => {
+        const { netRevenue } = calculateLotSaleFinancials({
+          averageWeightKg: sale.averageWeightKg,
+          disclassificationDiscount: sale.disclassificationDiscount,
+          pricePerArroba: sale.pricePerArroba,
+          quantitySold: sale.quantitySold,
+        })
+
+        return total + netRevenue
+      }, 0)
+      const allocatedExpenses = allocatedExpensesByLotId.get(lot.id) ?? 0
+      const totalCost = lot.initialCost + allocatedExpenses
+      const estimatedPrice = pickEstimatedPricePerArroba({
+        lot,
+        references,
+        sales: lotSales,
+      })
+      const estimatedAverageWeightKg =
+        latestLotSale?.averageWeightKg ?? lot.entryWeightKg
+      const expectedArrobas =
+        lot.quantity > 0 ? (lot.quantity * estimatedAverageWeightKg) / 15 : 0
+      const projectedRemainingRevenue =
+        estimatedPrice.price !== null && lot.quantity > 0
+          ? calculateLotSaleFinancials({
+              averageWeightKg: estimatedAverageWeightKg,
+              pricePerArroba: estimatedPrice.price,
+              quantitySold: lot.quantity,
+            }).netRevenue
+          : 0
+      const projectedRevenue = realizedRevenue + projectedRemainingRevenue
+      const projectedMargin = projectedRevenue - totalCost
+      const remainingCostToRecover = Math.max(0, totalCost - realizedRevenue)
+      const breakEvenPricePerArroba =
+        lot.quantity > 0
+          ? calculateBreakEvenPricePerArroba({
+              averageWeightKg: estimatedAverageWeightKg,
+              quantitySold: lot.quantity,
+              totalCost: remainingCostToRecover,
+            })
+          : null
+      const marginPercent =
+        projectedRevenue > 0 ? projectedMargin / projectedRevenue : null
+      const status: LotMarginSummary["status"] =
+        estimatedPrice.price === null && lot.quantity > 0
+          ? "sem_preco"
+          : projectedMargin >= 0
+            ? "lucro"
+            : "prejuizo"
+
+      return {
+        allocatedExpenses: roundCurrency(allocatedExpenses),
+        breakEvenPricePerArroba:
+          breakEvenPricePerArroba === null
+            ? null
+            : roundCurrency(breakEvenPricePerArroba),
+        costPerActiveHead: roundCurrency(
+          totalCost / Math.max(1, lot.quantity || lot.initialQuantity)
+        ),
+        currentQuantity: lot.quantity,
+        estimatedPricePerArroba:
+          estimatedPrice.price === null
+            ? null
+            : roundCurrency(estimatedPrice.price),
+        expectedArrobas: roundCurrency(expectedArrobas),
+        initialCost: roundCurrency(lot.initialCost),
+        initialQuantity: lot.initialQuantity,
+        lotId: lot.id,
+        marginPercent,
+        name: lot.name,
+        priceSource: estimatedPrice.source,
+        projectedMargin: roundCurrency(projectedMargin),
+        projectedRemainingRevenue: roundCurrency(projectedRemainingRevenue),
+        projectedRevenue: roundCurrency(projectedRevenue),
+        realizedRevenue: roundCurrency(realizedRevenue),
+        soldQuantity,
+        status,
+        totalCost: roundCurrency(totalCost),
+      }
+    })
+    .sort((a, b) => a.projectedMargin - b.projectedMargin)
 }

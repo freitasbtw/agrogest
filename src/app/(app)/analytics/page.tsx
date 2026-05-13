@@ -1,0 +1,91 @@
+import { ChartNoAxesCombinedIcon } from "lucide-react"
+
+import { LotMarginPanel } from "@/components/analytics/lot-margin-panel"
+import { PageHeader } from "@/components/page-header"
+import { SetupNotice } from "@/components/setup-notice"
+import { buildLotMarginSummaries } from "@/lib/domain/finance"
+import {
+  getAnimalLots,
+  getExpenseData,
+  getLotSales,
+  getSalePriceReferences,
+} from "@/lib/data/agro"
+
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat("pt-BR", {
+    currency: "BRL",
+    maximumFractionDigits: 0,
+    style: "currency",
+  }).format(value)
+}
+
+export default async function AnalyticsPage() {
+  const [lotsResult, expensesResult, salesResult, referencesResult] =
+    await Promise.all([
+      getAnimalLots(),
+      getExpenseData(),
+      getLotSales(),
+      getSalePriceReferences(),
+    ])
+  const errors = [
+    lotsResult.error,
+    expensesResult.error,
+    salesResult.error,
+    referencesResult.error,
+  ].filter(Boolean)
+  const lotMargins = buildLotMarginSummaries({
+    expenseAllocations: expensesResult.data.allocations.map((allocation) => ({
+      allocatedAmount: allocation.allocated_amount,
+      lotId: allocation.lot_id,
+    })),
+    lots: lotsResult.data.map((lot) => ({
+      ageRange: lot.age_range,
+      entryWeightKg: lot.entry_weight_kg,
+      id: lot.id,
+      initialCost: lot.initial_cost,
+      initialQuantity: lot.initial_quantity,
+      name: lot.name,
+      quantity: lot.quantity,
+      sex: lot.sex,
+      species: lot.species,
+    })),
+    references: referencesResult.data.map((reference) => ({
+      ageRange: reference.age_range,
+      pricePerArroba: reference.price_per_arroba,
+      saleMonth: reference.sale_month,
+      sex: reference.sex,
+      species: reference.species,
+    })),
+    sales: salesResult.data.map((sale) => ({
+      averageWeightKg: sale.average_weight_kg,
+      disclassificationDiscount: sale.disclassification_discount,
+      lotId: sale.lot_id,
+      pricePerArroba: sale.price_per_arroba,
+      quantitySold: sale.quantity_sold,
+      saleDate: sale.sale_date,
+    })),
+  })
+  const consolidatedMargin = lotMargins.reduce(
+    (total, summary) => total + summary.projectedMargin,
+    0
+  )
+  const riskCount = lotMargins.filter((summary) => summary.status === "prejuizo")
+    .length
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        description="Acompanhe margem, receita esperada e custo acumulado por lote."
+        icon={ChartNoAxesCombinedIcon}
+        stats={[
+          { label: "lotes", value: lotMargins.length },
+          { label: "em risco", value: riskCount },
+          { label: "margem", value: formatCurrency(consolidatedMargin) },
+        ]}
+        title="Inteligencia de Lotes"
+      />
+      {errors.length > 0 && <SetupNotice message={errors.join(" ")} />}
+      <LotMarginPanel summaries={lotMargins} />
+    </div>
+  )
+}

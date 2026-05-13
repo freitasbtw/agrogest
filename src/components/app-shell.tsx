@@ -28,6 +28,7 @@ type AppShellProps = {
 
 const navigation = [
   { href: "/dashboard", icon: ChartNoAxesCombinedIcon, label: "Dashboard" },
+  { href: "/analytics", icon: ChartNoAxesCombinedIcon, label: "Analises" },
   { href: "/farms", icon: MapPinnedIcon, label: "Fazendas" },
   { href: "/animals", icon: BeefIcon, label: "Animais" },
   { href: "/losses", icon: SkullIcon, label: "Baixas" },

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   allocateExpenseByLot,
+  buildLotMarginSummaries,
   calculateBreakEvenPricePerArroba,
   calculateLotSaleFinancials,
   calculateRestoredLotQuantity,
@@ -85,5 +86,72 @@ describe("finance domain rules", () => {
         method: "peso",
       })
     ).toThrow("Existem lotes repetidos no rateio.")
+  })
+
+  it("consolida margem projetada por lote com custo, despesas, vendas e referencia", () => {
+    const [summary] = buildLotMarginSummaries({
+      expenseAllocations: [{ allocatedAmount: 5_000, lotId: "lot-a" }],
+      lots: [
+        {
+          ageRange: "13_24",
+          entryWeightKg: 330,
+          id: "lot-a",
+          initialCost: 40_000,
+          initialQuantity: 10,
+          name: "Lote A",
+          quantity: 6,
+          sex: "macho",
+          species: "bovino",
+        },
+      ],
+      references: [
+        {
+          ageRange: "13_24",
+          pricePerArroba: 300,
+          sex: "macho",
+          species: "bovino",
+        },
+      ],
+      sales: [
+        {
+          averageWeightKg: 450,
+          disclassificationDiscount: 0,
+          lotId: "lot-a",
+          pricePerArroba: 320,
+          quantitySold: 4,
+          saleDate: "2026-05-01",
+        },
+      ],
+    })
+
+    expect(summary.totalCost).toBe(45_000)
+    expect(summary.soldQuantity).toBe(4)
+    expect(summary.realizedRevenue).toBeCloseTo(37_774.08, 2)
+    expect(summary.estimatedPricePerArroba).toBe(320)
+    expect(summary.priceSource).toBe("historico_lote")
+    expect(summary.projectedRevenue).toBeCloseTo(94_435.2, 2)
+    expect(summary.projectedMargin).toBeCloseTo(49_435.2, 2)
+    expect(summary.status).toBe("lucro")
+  })
+
+  it("marca lote ativo sem preco como sem referencia de margem", () => {
+    const [summary] = buildLotMarginSummaries({
+      expenseAllocations: [],
+      lots: [
+        {
+          entryWeightKg: 300,
+          id: "lot-b",
+          initialCost: 10_000,
+          initialQuantity: 5,
+          name: "Lote B",
+          quantity: 5,
+        },
+      ],
+      sales: [],
+    })
+
+    expect(summary.estimatedPricePerArroba).toBeNull()
+    expect(summary.priceSource).toBe("sem_referencia")
+    expect(summary.status).toBe("sem_preco")
   })
 })
