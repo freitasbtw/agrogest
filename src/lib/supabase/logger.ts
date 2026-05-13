@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { logSecondaryFailure } from "@/lib/api/logging"
 
 type LogAction = "create" | "update" | "delete"
 
@@ -13,9 +14,19 @@ type WriteLogOptions = {
 
 export function writeLog(options: WriteLogOptions): void {
   createSupabaseServerClient()
-    .then((supabase) => {
-      if (!supabase) return
-      return supabase.from("activity_logs").insert({
+    .then(async (supabase) => {
+      if (!supabase) {
+        logSecondaryFailure({
+          event: "activity_log_skipped",
+          message: "Activity log skipped because Supabase is not configured.",
+          resourceId: options.resourceId,
+          resourceType: options.resourceType,
+          userId: options.userId,
+        })
+        return
+      }
+
+      const { error } = await supabase.from("activity_logs").insert({
         action: options.action,
         details: (options.details as unknown as import("@/lib/supabase/database.types").Json) ?? null,
         resource_id: options.resourceId ?? null,
@@ -23,6 +34,26 @@ export function writeLog(options: WriteLogOptions): void {
         resource_type: options.resourceType,
         user_id: options.userId,
       })
+
+      if (error) {
+        logSecondaryFailure({
+          error,
+          event: "activity_log_insert_failed",
+          message: "Activity log insert failed without blocking the main flow.",
+          resourceId: options.resourceId,
+          resourceType: options.resourceType,
+          userId: options.userId,
+        })
+      }
     })
-    .catch(() => undefined)
+    .catch((error: unknown) => {
+      logSecondaryFailure({
+        error,
+        event: "activity_log_unhandled_failure",
+        message: "Activity log failed before the insert request completed.",
+        resourceId: options.resourceId,
+        resourceType: options.resourceType,
+        userId: options.userId,
+      })
+    })
 }
