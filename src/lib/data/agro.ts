@@ -55,6 +55,16 @@ export type MonthlyFinancial = {
   revenue: number
 }
 
+export type FinancialHistoryPoint = {
+  cost: number
+  farmId: string | null
+  loss: number
+  lotId: string | null
+  month: string
+  result: number
+  revenue: number
+}
+
 export type DashboardLotCycleStage = "compra" | "engorda" | "venda"
 
 export type DashboardCycleFunnelItem = {
@@ -90,6 +100,7 @@ export type DashboardData = {
   breeds: AnimalBreed[]
   cycleFunnel: DashboardCycleFunnelItem[]
   farms: Farm[]
+  financialHistory: FinancialHistoryPoint[]
   healthChart: Array<{ status: string; total: number }>
   lotCycles: DashboardLotCycle[]
   lots: AnimalLot[]
@@ -172,6 +183,7 @@ const emptyDashboardData: DashboardData = {
   breeds: [],
   cycleFunnel: [],
   farms: [],
+  financialHistory: [],
   healthChart: [],
   lotCycles: [],
   lots: [],
@@ -215,7 +227,19 @@ type DashboardSaleInput = {
 
 type DashboardExpenseAllocationInput = {
   allocated_amount: number
+  expense_id?: string
   lot_id: string
+}
+
+type DashboardLotLossInput = {
+  lot_id: string
+  occurred_on: string
+  quantity: number
+}
+
+type DashboardAnimalLossInput = {
+  lot_id: string | null
+  occurred_on: string
 }
 
 function daysSinceDate(value: string, today: Date): number {
@@ -439,6 +463,133 @@ function buildMonthlyFinancials(
     }))
 }
 
+function addFinancialHistoryValue(
+  map: Map<string, FinancialHistoryPoint>,
+  input: {
+    cost?: number
+    farmId: string | null
+    loss?: number
+    lotId: string | null
+    month: string
+    revenue?: number
+  }
+) {
+  const key = `${input.month}:${input.farmId ?? "none"}:${input.lotId ?? "none"}`
+  const current =
+    map.get(key) ??
+    ({
+      cost: 0,
+      farmId: input.farmId,
+      loss: 0,
+      lotId: input.lotId,
+      month: input.month,
+      result: 0,
+      revenue: 0,
+    } satisfies FinancialHistoryPoint)
+  const next = {
+    ...current,
+    cost: current.cost + (input.cost ?? 0),
+    loss: current.loss + (input.loss ?? 0),
+    revenue: current.revenue + (input.revenue ?? 0),
+  }
+
+  next.result = next.revenue - next.cost - next.loss
+  map.set(key, next)
+}
+
+function buildFinancialHistory({
+  animalLosses,
+  expenseAllocations,
+  expenses,
+  lotLosses,
+  lots,
+  sales,
+}: {
+  animalLosses: DashboardAnimalLossInput[]
+  expenseAllocations: DashboardExpenseAllocationInput[]
+  expenses: Array<{ amount: number; expense_date: string; id: string }>
+  lotLosses: DashboardLotLossInput[]
+  lots: AnimalLot[]
+  sales: Array<{
+    average_weight_kg: number
+    disclassification_discount: number
+    lot_id: string
+    price_per_arroba: number
+    quantity_sold: number
+    sale_date: string
+  }>
+}): FinancialHistoryPoint[] {
+  const history = new Map<string, FinancialHistoryPoint>()
+  const lotById = new Map(lots.map((lot) => [lot.id, lot]))
+  const expenseById = new Map(expenses.map((expense) => [expense.id, expense]))
+
+  for (const allocation of expenseAllocations) {
+    const expense = allocation.expense_id
+      ? expenseById.get(allocation.expense_id)
+      : undefined
+    const lot = lotById.get(allocation.lot_id)
+
+    if (!expense) continue
+
+    addFinancialHistoryValue(history, {
+      cost: allocation.allocated_amount,
+      farmId: lot?.farm_id ?? null,
+      lotId: allocation.lot_id,
+      month: expense.expense_date.substring(0, 7),
+    })
+  }
+
+  for (const sale of sales) {
+    const lot = lotById.get(sale.lot_id)
+    const { netRevenue } = calculateLotSaleFinancials({
+      averageWeightKg: sale.average_weight_kg,
+      disclassificationDiscount: sale.disclassification_discount,
+      pricePerArroba: sale.price_per_arroba,
+      quantitySold: sale.quantity_sold,
+    })
+
+    addFinancialHistoryValue(history, {
+      farmId: lot?.farm_id ?? null,
+      lotId: sale.lot_id,
+      month: sale.sale_date.substring(0, 7),
+      revenue: netRevenue,
+    })
+  }
+
+  for (const loss of lotLosses) {
+    const lot = lotById.get(loss.lot_id)
+
+    if (!lot) continue
+
+    addFinancialHistoryValue(history, {
+      farmId: lot.farm_id,
+      loss:
+        (lot.initial_cost / Math.max(1, lot.initial_quantity)) * loss.quantity,
+      lotId: loss.lot_id,
+      month: loss.occurred_on.substring(0, 7),
+    })
+  }
+
+  for (const loss of animalLosses) {
+    if (!loss.lot_id) continue
+
+    const lot = lotById.get(loss.lot_id)
+
+    if (!lot) continue
+
+    addFinancialHistoryValue(history, {
+      farmId: lot.farm_id,
+      loss: lot.initial_cost / Math.max(1, lot.initial_quantity),
+      lotId: loss.lot_id,
+      month: loss.occurred_on.substring(0, 7),
+    })
+  }
+
+  return Array.from(history.values()).sort((a, b) =>
+    a.month.localeCompare(b.month)
+  )
+}
+
 function buildDashboardData(
   farms: Farm[],
   animals: Animal[],
@@ -510,6 +661,7 @@ function buildDashboardData(
     breeds,
     cycleFunnel: buildCycleFunnel(lotCycles),
     farms,
+    financialHistory: [],
     healthChart: Array.from(healthTotals, ([status, total]) => ({
       status,
       total,
@@ -1010,11 +1162,19 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     .eq("user_id", context.userId)
   const expenseAllocationsPromise = context.supabase
     .from("expense_allocations")
-    .select("lot_id, allocated_amount")
+    .select("expense_id, lot_id, allocated_amount")
     .eq("user_id", context.userId)
   const salesPromise = context.supabase
     .from("lot_sales")
     .select("id, lot_id, sale_date, price_per_arroba, average_weight_kg, disclassification_discount, quantity_sold")
+    .eq("user_id", context.userId)
+  const lotLossesPromise = context.supabase
+    .from("animal_lot_losses")
+    .select("lot_id, occurred_on, quantity")
+    .eq("user_id", context.userId)
+  const animalLossesPromise = context.supabase
+    .from("animal_losses")
+    .select("lot_id, occurred_on")
     .eq("user_id", context.userId)
 
   const [
@@ -1025,6 +1185,8 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     expensesResult,
     expenseAllocationsResult,
     salesResult,
+    lotLossesResult,
+    animalLossesResult,
   ] = await Promise.all([
     farmsPromise,
     animalsPromise,
@@ -1033,6 +1195,8 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     expensesPromise,
     expenseAllocationsPromise,
     salesPromise,
+    lotLossesPromise,
+    animalLossesPromise,
   ])
 
   const errors: string[] = []
@@ -1069,10 +1233,15 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     )
   }
 
+  if (lotLossesResult.error || animalLossesResult.error) {
+    errors.push("Nao foi possivel carregar as baixas para o historico financeiro.")
+  }
+
   const lots = lotsResult.data ?? []
   const expenses = (expensesResult.data ?? []) as Array<{
     amount: number
     expense_date: string
+    id: string
   }>
   const sales = (salesResult.data ?? []) as Array<{
     average_weight_kg: number
@@ -1084,8 +1253,11 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
   }>
   const expenseAllocations = (expenseAllocationsResult.data ?? []) as Array<{
     allocated_amount: number
+    expense_id: string
     lot_id: string
   }>
+  const lotLosses = (lotLossesResult.data ?? []) as DashboardLotLossInput[]
+  const animalLosses = (animalLossesResult.data ?? []) as DashboardAnimalLossInput[]
 
   const baseData = buildDashboardData(
     farmsResult.data ?? [],
@@ -1099,6 +1271,14 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
 
   const data: DashboardData = {
     ...baseData,
+    financialHistory: buildFinancialHistory({
+      animalLosses,
+      expenseAllocations,
+      expenses,
+      lotLosses,
+      lots,
+      sales,
+    }),
     monthlyFinancials: buildMonthlyFinancials(
       sales,
       expenses

@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 
+import { FinancialHistoryPanel } from "@/components/dashboard/financial-history-panel"
 import { DashboardOnboarding } from "@/components/onboarding/dashboard-onboarding"
 import { SetupNotice } from "@/components/setup-notice"
 import { Badge } from "@/components/ui/badge"
@@ -251,6 +252,12 @@ export default async function DashboardPage() {
           })}
         </div>
       </section>
+
+      <FinancialHistoryPanel
+        farms={result.data.farms}
+        history={result.data.financialHistory}
+        lots={result.data.lots}
+      />
 
       <section className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
