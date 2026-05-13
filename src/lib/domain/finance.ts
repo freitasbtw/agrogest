@@ -91,8 +91,56 @@ export type LotMarginSummary = {
   totalCost: number
 }
 
+export type LotGmdLotInput = {
+  entryDate: string
+  entryWeightKg: number
+  id: string
+  name: string
+}
+
+export type LotGmdSaleInput = {
+  averageWeightKg: number
+  lotId: string
+  saleDate: string
+}
+
+export type LotGmdStatus =
+  | "acima_meta"
+  | "abaixo_meta"
+  | "em_meta"
+  | "historico_parcial"
+
+export type LotGmdSummary = {
+  actualDailyGainKg: number | null
+  daysObserved: number
+  deviationKg: number | null
+  entryWeightKg: number
+  lotId: string
+  name: string
+  observedWeightKg: number
+  status: LotGmdStatus
+  targetDailyGainKg: number
+  targetWeightKg: number
+}
+
 function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
+}
+
+function roundDecimal(value: number, decimals = 2): number {
+  const factor = 10 ** decimals
+
+  return Math.round((value + Number.EPSILON) * factor) / factor
+}
+
+function dateOnly(value: string): Date {
+  return new Date(`${value}T00:00:00`)
+}
+
+function daysBetweenDates(start: string, end: string): number {
+  const diff = dateOnly(end).getTime() - dateOnly(start).getTime()
+
+  return Math.max(1, Math.floor(diff / (1000 * 60 * 60 * 24)))
 }
 
 function average(values: number[]): number | null {
@@ -109,6 +157,10 @@ function latestSale(
   return [...sales].sort((a, b) =>
     (b.saleDate ?? "").localeCompare(a.saleDate ?? "")
   )[0]
+}
+
+function latestGmdSale(sales: LotGmdSaleInput[]): LotGmdSaleInput | undefined {
+  return [...sales].sort((a, b) => b.saleDate.localeCompare(a.saleDate))[0]
 }
 
 function pickEstimatedPricePerArroba({
@@ -398,4 +450,77 @@ export function buildLotMarginSummaries({
       }
     })
     .sort((a, b) => a.projectedMargin - b.projectedMargin)
+}
+
+export function buildLotGmdSummaries({
+  lots,
+  sales,
+  targetDailyGainKg,
+  today = new Date(),
+}: {
+  lots: LotGmdLotInput[]
+  sales: LotGmdSaleInput[]
+  targetDailyGainKg: number
+  today?: Date
+}): LotGmdSummary[] {
+  const salesByLotId = new Map<string, LotGmdSaleInput[]>()
+  const todayKey = today.toISOString().substring(0, 10)
+
+  for (const sale of sales) {
+    const current = salesByLotId.get(sale.lotId) ?? []
+    current.push(sale)
+    salesByLotId.set(sale.lotId, current)
+  }
+
+  return lots
+    .map((lot) => {
+      const latestSaleForLot = latestGmdSale(salesByLotId.get(lot.id) ?? [])
+      const observedDate = latestSaleForLot?.saleDate ?? todayKey
+      const daysObserved = daysBetweenDates(lot.entryDate, observedDate)
+      const observedWeightKg =
+        latestSaleForLot?.averageWeightKg ?? lot.entryWeightKg
+      const targetWeightKg =
+        lot.entryWeightKg + targetDailyGainKg * daysObserved
+      const actualDailyGainKg = latestSaleForLot
+        ? (observedWeightKg - lot.entryWeightKg) / daysObserved
+        : null
+      const deviationKg =
+        actualDailyGainKg === null ? null : observedWeightKg - targetWeightKg
+      const status: LotGmdStatus =
+        actualDailyGainKg === null
+          ? "historico_parcial"
+          : actualDailyGainKg < targetDailyGainKg * 0.95
+            ? "abaixo_meta"
+            : actualDailyGainKg > targetDailyGainKg * 1.05
+              ? "acima_meta"
+              : "em_meta"
+
+      return {
+        actualDailyGainKg:
+          actualDailyGainKg === null ? null : roundDecimal(actualDailyGainKg),
+        daysObserved,
+        deviationKg: deviationKg === null ? null : roundDecimal(deviationKg, 1),
+        entryWeightKg: roundDecimal(lot.entryWeightKg, 1),
+        lotId: lot.id,
+        name: lot.name,
+        observedWeightKg: roundDecimal(observedWeightKg, 1),
+        status,
+        targetDailyGainKg: roundDecimal(targetDailyGainKg),
+        targetWeightKg: roundDecimal(targetWeightKg, 1),
+      }
+    })
+    .sort((a, b) => {
+      if (a.status !== b.status) {
+        const order: Record<LotGmdStatus, number> = {
+          abaixo_meta: 0,
+          historico_parcial: 1,
+          em_meta: 2,
+          acima_meta: 3,
+        }
+
+        return order[a.status] - order[b.status]
+      }
+
+      return (a.deviationKg ?? 0) - (b.deviationKg ?? 0)
+    })
 }

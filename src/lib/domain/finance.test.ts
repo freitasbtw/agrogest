@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   allocateExpenseByLot,
+  buildLotGmdSummaries,
   buildLotMarginSummaries,
   calculateBreakEvenPricePerArroba,
   calculateLotSaleFinancials,
@@ -153,5 +154,53 @@ describe("finance domain rules", () => {
     expect(summary.estimatedPricePerArroba).toBeNull()
     expect(summary.priceSource).toBe("sem_referencia")
     expect(summary.status).toBe("sem_preco")
+  })
+
+  it("calcula GMD real contra meta usando ultima venda do lote", () => {
+    const [summary] = buildLotGmdSummaries({
+      lots: [
+        {
+          entryDate: "2026-01-01",
+          entryWeightKg: 300,
+          id: "lot-a",
+          name: "Lote A",
+        },
+      ],
+      sales: [
+        {
+          averageWeightKg: 426,
+          lotId: "lot-a",
+          saleDate: "2026-04-01",
+        },
+      ],
+      targetDailyGainKg: 1.2,
+    })
+
+    expect(summary.daysObserved).toBe(90)
+    expect(summary.actualDailyGainKg).toBe(1.4)
+    expect(summary.targetWeightKg).toBe(408)
+    expect(summary.deviationKg).toBe(18)
+    expect(summary.status).toBe("acima_meta")
+  })
+
+  it("marca GMD sem venda como historico parcial", () => {
+    const [summary] = buildLotGmdSummaries({
+      lots: [
+        {
+          entryDate: "2026-01-01",
+          entryWeightKg: 300,
+          id: "lot-b",
+          name: "Lote B",
+        },
+      ],
+      sales: [],
+      targetDailyGainKg: 1.2,
+      today: new Date("2026-02-01T00:00:00"),
+    })
+
+    expect(summary.actualDailyGainKg).toBeNull()
+    expect(summary.observedWeightKg).toBe(300)
+    expect(summary.targetWeightKg).toBe(337.2)
+    expect(summary.status).toBe("historico_parcial")
   })
 })

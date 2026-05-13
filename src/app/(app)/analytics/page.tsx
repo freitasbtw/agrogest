@@ -1,5 +1,6 @@
 import { ChartNoAxesCombinedIcon } from "lucide-react"
 
+import { LotGmdPanel } from "@/components/analytics/lot-gmd-panel"
 import { LotMarginPanel } from "@/components/analytics/lot-margin-panel"
 import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
@@ -33,22 +34,42 @@ export default async function AnalyticsPage() {
     salesResult.error,
     referencesResult.error,
   ].filter(Boolean)
+  const lotMarginLots = lotsResult.data.map((lot) => ({
+    ageRange: lot.age_range,
+    entryWeightKg: lot.entry_weight_kg,
+    id: lot.id,
+    initialCost: lot.initial_cost,
+    initialQuantity: lot.initial_quantity,
+    name: lot.name,
+    quantity: lot.quantity,
+    sex: lot.sex,
+    species: lot.species,
+  }))
+  const lotGmdLots = lotsResult.data.map((lot) => ({
+    entryDate: lot.entry_date,
+    entryWeightKg: lot.entry_weight_kg,
+    id: lot.id,
+    name: lot.name,
+  }))
+  const lotMarginSales = salesResult.data.map((sale) => ({
+    averageWeightKg: sale.average_weight_kg,
+    disclassificationDiscount: sale.disclassification_discount,
+    lotId: sale.lot_id,
+    pricePerArroba: sale.price_per_arroba,
+    quantitySold: sale.quantity_sold,
+    saleDate: sale.sale_date,
+  }))
+  const lotGmdSales = salesResult.data.map((sale) => ({
+    averageWeightKg: sale.average_weight_kg,
+    lotId: sale.lot_id,
+    saleDate: sale.sale_date,
+  }))
   const lotMargins = buildLotMarginSummaries({
     expenseAllocations: expensesResult.data.allocations.map((allocation) => ({
       allocatedAmount: allocation.allocated_amount,
       lotId: allocation.lot_id,
     })),
-    lots: lotsResult.data.map((lot) => ({
-      ageRange: lot.age_range,
-      entryWeightKg: lot.entry_weight_kg,
-      id: lot.id,
-      initialCost: lot.initial_cost,
-      initialQuantity: lot.initial_quantity,
-      name: lot.name,
-      quantity: lot.quantity,
-      sex: lot.sex,
-      species: lot.species,
-    })),
+    lots: lotMarginLots,
     references: referencesResult.data.map((reference) => ({
       ageRange: reference.age_range,
       pricePerArroba: reference.price_per_arroba,
@@ -56,14 +77,7 @@ export default async function AnalyticsPage() {
       sex: reference.sex,
       species: reference.species,
     })),
-    sales: salesResult.data.map((sale) => ({
-      averageWeightKg: sale.average_weight_kg,
-      disclassificationDiscount: sale.disclassification_discount,
-      lotId: sale.lot_id,
-      pricePerArroba: sale.price_per_arroba,
-      quantitySold: sale.quantity_sold,
-      saleDate: sale.sale_date,
-    })),
+    sales: lotMarginSales,
   })
   const consolidatedMargin = lotMargins.reduce(
     (total, summary) => total + summary.projectedMargin,
@@ -86,6 +100,7 @@ export default async function AnalyticsPage() {
       />
       {errors.length > 0 && <SetupNotice message={errors.join(" ")} />}
       <LotMarginPanel summaries={lotMargins} />
+      <LotGmdPanel lots={lotGmdLots} sales={lotGmdSales} />
     </div>
   )
 }
