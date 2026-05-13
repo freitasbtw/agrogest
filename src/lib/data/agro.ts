@@ -24,7 +24,7 @@ import {
   lotSalesMigrationMessage,
   salePriceReferencesMigrationMessage,
 } from "@/lib/supabase/errors"
-import { funruralRates } from "@/lib/schemas/agro"
+import { calculateLotSaleFinancials } from "@/lib/domain/finance"
 
 export type AgroDataResult<T> =
   | { data: T; isConfigured: true; error: null }
@@ -275,13 +275,12 @@ function buildLotCycleData(
   }
 
   for (const sale of sales) {
-    const grossRevenue =
-      ((sale.quantity_sold * sale.average_weight_kg) / 15) *
-      sale.price_per_arroba
-    const netRevenue =
-      grossRevenue -
-      grossRevenue * funruralRates.total -
-      sale.disclassification_discount
+    const { netRevenue } = calculateLotSaleFinancials({
+      averageWeightKg: sale.average_weight_kg,
+      disclassificationDiscount: sale.disclassification_discount,
+      pricePerArroba: sale.price_per_arroba,
+      quantitySold: sale.quantity_sold,
+    })
     const current = salesByLotId.get(sale.lot_id) ?? {
       netRevenue: 0,
       soldQuantity: 0,
@@ -394,11 +393,14 @@ function buildMonthlyFinancials(
 
   for (const sale of sales) {
     const month = sale.sale_date.substring(0, 7)
-    const grossRevenue =
-      (sale.quantity_sold * sale.average_weight_kg / 15) *
-      sale.price_per_arroba
+    const { netRevenue } = calculateLotSaleFinancials({
+      averageWeightKg: sale.average_weight_kg,
+      disclassificationDiscount: sale.disclassification_discount,
+      pricePerArroba: sale.price_per_arroba,
+      quantitySold: sale.quantity_sold,
+    })
     const current = monthMap.get(month) ?? { revenue: 0, cost: 0 }
-    monthMap.set(month, { ...current, revenue: current.revenue + grossRevenue })
+    monthMap.set(month, { ...current, revenue: current.revenue + netRevenue })
   }
 
   for (const expense of expenses) {

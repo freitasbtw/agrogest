@@ -11,11 +11,14 @@ import {
 } from "@/lib/api"
 import { writeLog } from "@/lib/supabase/logger"
 import {
-  funruralRates,
   lotSaleInputSchema,
   lotSaleMutationResponseSchema,
   lotSaleUndoInputSchema,
 } from "@/lib/schemas/agro"
+import {
+  calculateRestoredLotQuantity,
+  isDiscountAboveSaleRevenue,
+} from "@/lib/domain/finance"
 import type { LotSaleInput } from "@/lib/schemas/agro"
 import type { LotSale, LotSaleInsert } from "@/lib/supabase/database.types"
 import {
@@ -207,12 +210,14 @@ async function recordLotSaleWithoutRpc(
     )
   }
 
-  const grossRevenue =
-    (input.quantity_sold * input.average_weight_kg * input.price_per_arroba) /
-    15
-  const funruralAmount = grossRevenue * funruralRates.total
-
-  if (input.disclassification_discount > grossRevenue - funruralAmount) {
+  if (
+    isDiscountAboveSaleRevenue({
+      averageWeightKg: input.average_weight_kg,
+      disclassificationDiscount: input.disclassification_discount,
+      pricePerArroba: input.price_per_arroba,
+      quantitySold: input.quantity_sold,
+    })
+  ) {
     return jsonError(
       "O desconto por desclassificacao nao pode superar o valor apos Funrural.",
       422
@@ -331,10 +336,11 @@ async function undoLotSaleWithoutRpc(
     typeof (sale as Partial<LotSale>).quantity_sold === "number"
       ? (sale as LotSale).quantity_sold
       : Math.max(lot.initial_quantity - lot.quantity, lot.initial_quantity)
-  const restoredQuantity = Math.min(
-    lot.initial_quantity,
-    lot.quantity + quantitySold
-  )
+  const restoredQuantity = calculateRestoredLotQuantity({
+    currentQuantity: lot.quantity,
+    initialQuantity: lot.initial_quantity,
+    quantitySold,
+  })
 
   const { error } = await context.supabase
     .from("lot_sales")
