@@ -13,6 +13,7 @@ export const expectedSupabaseMigrations = [
   "20260506130000_allow_expense_update_delete",
   "20260506131000_allow_full_lot_sale_zero_quantity",
   "20260512120000_create_user_onboarding",
+  "20260513120000_clear_user_data_rpc",
 ] as const
 
 export const expectedLatestSupabaseMigration =
@@ -64,5 +65,11 @@ export const remoteSchemaFallbacks = [
     fallback: "Mensagem de migration para onboarding do usuario.",
     removeWhen: "Ambientes remotos tiverem create_user_onboarding aplicada.",
     requiredMigration: "20260512120000_create_user_onboarding",
+  },
+  {
+    detection: "PGRST202 clear_user_data",
+    fallback: "Limpeza sequencial legada com verificacao pos-delete.",
+    removeWhen: "Ambientes remotos tiverem clear_user_data_rpc aplicada.",
+    requiredMigration: "20260513120000_clear_user_data_rpc",
   },
 ] as const

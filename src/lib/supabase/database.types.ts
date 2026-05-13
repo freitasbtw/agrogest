@@ -571,6 +571,10 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      clear_user_data: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       create_animal_lot_with_animals: {
         Args: {
           p_age_range: Database["public"]["Enums"]["animal_lot_age_range"]

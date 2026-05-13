@@ -8,11 +8,11 @@ Este projeto usa as migrations em `supabase/migrations` como fonte de verdade. A
    - Conferir `.env.local` e `supabase/.temp/project-ref`.
    - O ref esperado para este checkout deve ser validado antes de aplicar DDL.
 2. Conferir migrations aplicadas no Supabase remoto.
-   - A ultima migration esperada e `20260512120000_create_user_onboarding`.
+   - A ultima migration esperada e `20260513120000_clear_user_data_rpc`.
    - Todas as entries em `expectedSupabaseMigrations` devem aparecer no historico remoto.
 3. Fazer uma checagem de objeto, nao apenas de arquivo.
    - Tabelas: `animal_lots`, `animals`, `expenses`, `expense_allocations`, `lot_sales`, `activity_logs`, `sale_price_references`, `user_onboarding`.
-   - Funcoes: `create_animal_lot_with_animals`, `create_expense_with_allocations`, `record_lot_sale`, `undo_lot_sale`, `record_animal_loss`, `record_animal_lot_loss`, `update_animal_loss`, `delete_animal_loss`, `update_animal_lot_loss`, `delete_animal_lot_loss`, `create_sale_price_reference`.
+   - Funcoes: `create_animal_lot_with_animals`, `create_expense_with_allocations`, `record_lot_sale`, `undo_lot_sale`, `record_animal_loss`, `record_animal_lot_loss`, `update_animal_loss`, `delete_animal_loss`, `update_animal_lot_loss`, `delete_animal_lot_loss`, `create_sale_price_reference`, `clear_user_data`.
    - Constraint critica: `animal_lots` deve aceitar `quantity >= 0`.
 4. Rodar um smoke test autenticado.
    - Criar/listar recurso simples.

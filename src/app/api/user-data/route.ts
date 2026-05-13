@@ -1,23 +1,24 @@
 import { revalidatePath } from "next/cache"
 import { NextResponse } from "next/server"
 
-import { jsonError } from "@/lib/api"
+import {
+  jsonError,
+  rpcErrorMessage,
+  rpcErrorStatus,
+  type ApiErrorBody,
+} from "@/lib/api"
 import {
   getAuthenticatedApiContext,
+  type ApiSupabaseClient,
   isApiErrorResponse,
 } from "@/lib/api/auth"
+import { isMissingSupabaseFunction } from "@/lib/supabase/errors"
 
-export async function DELETE() {
-  const context = await getAuthenticatedApiContext()
-
-  if (isApiErrorResponse(context)) {
-    return context.response
-  }
-
-  const supabase = context.supabase
-  const uid = context.user.id
-
-  // Delete in dependency order (leaf tables first) to respect FK constraints.
+async function clearUserDataSequentially(
+  supabase: ApiSupabaseClient,
+  uid: string
+): Promise<NextResponse<ApiErrorBody> | null> {
+  // Fallback for remote projects that have not applied clear_user_data yet.
   const { error: e1 } = await supabase
     .from("activity_logs")
     .delete()
@@ -106,6 +107,36 @@ export async function DELETE() {
     .delete()
     .eq("user_id", uid)
   if (e10) return jsonError(`Erro ao limpar farms: ${e10.message}`, 500)
+
+  return null
+}
+
+export async function DELETE() {
+  const context = await getAuthenticatedApiContext()
+
+  if (isApiErrorResponse(context)) {
+    return context.response
+  }
+
+  const { error } = await context.supabase.rpc("clear_user_data")
+
+  if (error) {
+    if (isMissingSupabaseFunction(error, "clear_user_data")) {
+      const fallbackError = await clearUserDataSequentially(
+        context.supabase,
+        context.user.id
+      )
+
+      if (fallbackError) {
+        return fallbackError
+      }
+    } else {
+      return jsonError(
+        rpcErrorMessage(error, "Nao foi possivel limpar os dados da conta."),
+        rpcErrorStatus(error)
+      )
+    }
+  }
 
   revalidatePath("/", "layout")
 
