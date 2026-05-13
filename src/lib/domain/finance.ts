@@ -265,6 +265,31 @@ export type LotRiskSummary = {
   severity: LotRiskSeverity
 }
 
+export type LotBenchmarkLotInput = {
+  currentQuantity: number
+  entryDate: string
+  farmId: string | null
+  farmName?: string
+  id: string
+  name: string
+}
+
+export type LotBenchmarkRow = {
+  costPerProducedArroba: number | null
+  cycleStatus: "atual" | "historico"
+  entryDate: string
+  farmId: string | null
+  farmName: string
+  gmdKgPerDay: number | null
+  lotId: string
+  margin: number
+  name: string
+  rankCost: number
+  rankGmd: number
+  rankMargin: number
+  season: string
+}
+
 function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
@@ -1124,4 +1149,85 @@ export function buildLotRiskSummaries({
 
       return order[a.severity] - order[b.severity]
     })
+}
+
+function rankBy<T>({
+  getValue,
+  rows,
+  sort,
+}: {
+  getValue: (row: T) => number | null
+  rows: T[]
+  sort: "asc" | "desc"
+}): Map<T, number> {
+  const sorted = [...rows].sort((a, b) => {
+    const aValue = getValue(a)
+    const bValue = getValue(b)
+
+    if (aValue === null && bValue === null) return 0
+    if (aValue === null) return 1
+    if (bValue === null) return -1
+
+    return sort === "asc" ? aValue - bValue : bValue - aValue
+  })
+
+  return new Map(sorted.map((row, index) => [row, index + 1]))
+}
+
+export function buildLotBenchmarkRows({
+  costs,
+  gmds,
+  lots,
+  margins,
+}: {
+  costs: LotCostPerArrobaSummary[]
+  gmds: LotGmdSummary[]
+  lots: LotBenchmarkLotInput[]
+  margins: LotMarginSummary[]
+}): LotBenchmarkRow[] {
+  const rowsWithoutRank = lots.map((lot) => {
+    const margin = margins.find((item) => item.lotId === lot.id)
+    const cost = costs.find((item) => item.lotId === lot.id)
+    const gmd = gmds.find((item) => item.lotId === lot.id)
+
+    return {
+      costPerProducedArroba: cost?.costPerProducedArroba ?? null,
+      cycleStatus: lot.currentQuantity > 0 ? "atual" : "historico",
+      entryDate: lot.entryDate,
+      farmId: lot.farmId,
+      farmName: lot.farmName ?? "Sem fazenda",
+      gmdKgPerDay: gmd?.actualDailyGainKg ?? null,
+      lotId: lot.id,
+      margin: margin?.projectedMargin ?? 0,
+      name: lot.name,
+      season: lot.entryDate.substring(0, 4),
+    } satisfies Omit<
+      LotBenchmarkRow,
+      "rankCost" | "rankGmd" | "rankMargin"
+    >
+  })
+  const marginRanks = rankBy({
+    getValue: (row) => row.margin,
+    rows: rowsWithoutRank,
+    sort: "desc",
+  })
+  const costRanks = rankBy({
+    getValue: (row) => row.costPerProducedArroba,
+    rows: rowsWithoutRank,
+    sort: "asc",
+  })
+  const gmdRanks = rankBy({
+    getValue: (row) => row.gmdKgPerDay,
+    rows: rowsWithoutRank,
+    sort: "desc",
+  })
+
+  return rowsWithoutRank
+    .map((row) => ({
+      ...row,
+      rankCost: costRanks.get(row) ?? rowsWithoutRank.length,
+      rankGmd: gmdRanks.get(row) ?? rowsWithoutRank.length,
+      rankMargin: marginRanks.get(row) ?? rowsWithoutRank.length,
+    }))
+    .sort((a, b) => a.rankMargin - b.rankMargin)
 }

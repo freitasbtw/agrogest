@@ -8,6 +8,7 @@ import {
   buildLotRiskSummaries,
   buildProjectedCashFlow,
   buildFeedingSaleSensitivity,
+  buildLotBenchmarkRows,
   calculateBreakEvenPricePerArroba,
   calculateLotSaleFinancials,
   calculateRestoredLotQuantity,
@@ -437,5 +438,130 @@ describe("finance domain rules", () => {
 
     expect(risk.severity).toBe("verde")
     expect(risk.alerts).toHaveLength(0)
+  })
+
+  it("ranqueia lotes por margem, custo por arroba e GMD", () => {
+    const rows = buildLotBenchmarkRows({
+      costs: [
+        {
+          costPerProducedArroba: 280,
+          daysObserved: 30,
+          lotId: "lot-a",
+          name: "Lote A",
+          observedWeightKg: 350,
+          producedArrobas: 20,
+          status: "dentro_meta",
+          targetCostPerArroba: 300,
+          totalCost: 5_600,
+          weeklySeries: [],
+        },
+        {
+          costPerProducedArroba: 340,
+          daysObserved: 30,
+          lotId: "lot-b",
+          name: "Lote B",
+          observedWeightKg: 350,
+          producedArrobas: 20,
+          status: "acima_meta",
+          targetCostPerArroba: 300,
+          totalCost: 6_800,
+          weeklySeries: [],
+        },
+      ],
+      gmds: [
+        {
+          actualDailyGainKg: 1.3,
+          daysObserved: 30,
+          deviationKg: 3,
+          entryWeightKg: 300,
+          lotId: "lot-a",
+          name: "Lote A",
+          observedWeightKg: 339,
+          status: "acima_meta",
+          targetDailyGainKg: 1.2,
+          targetWeightKg: 336,
+        },
+        {
+          actualDailyGainKg: 1,
+          daysObserved: 30,
+          deviationKg: -6,
+          entryWeightKg: 300,
+          lotId: "lot-b",
+          name: "Lote B",
+          observedWeightKg: 330,
+          status: "abaixo_meta",
+          targetDailyGainKg: 1.2,
+          targetWeightKg: 336,
+        },
+      ],
+      lots: [
+        {
+          currentQuantity: 10,
+          entryDate: "2026-01-01",
+          farmId: "farm-a",
+          farmName: "Fazenda A",
+          id: "lot-a",
+          name: "Lote A",
+        },
+        {
+          currentQuantity: 0,
+          entryDate: "2025-01-01",
+          farmId: "farm-a",
+          farmName: "Fazenda A",
+          id: "lot-b",
+          name: "Lote B",
+        },
+      ],
+      margins: [
+        {
+          allocatedExpenses: 0,
+          breakEvenPricePerArroba: 200,
+          costPerActiveHead: 100,
+          currentQuantity: 10,
+          estimatedPricePerArroba: 300,
+          expectedArrobas: 100,
+          initialCost: 10_000,
+          initialQuantity: 10,
+          lotId: "lot-a",
+          marginPercent: 0.2,
+          name: "Lote A",
+          priceSource: "referencia_geral",
+          projectedMargin: 20_000,
+          projectedRemainingRevenue: 30_000,
+          projectedRevenue: 30_000,
+          realizedRevenue: 0,
+          soldQuantity: 0,
+          status: "lucro",
+          totalCost: 10_000,
+        },
+        {
+          allocatedExpenses: 0,
+          breakEvenPricePerArroba: 200,
+          costPerActiveHead: 100,
+          currentQuantity: 0,
+          estimatedPricePerArroba: 300,
+          expectedArrobas: 100,
+          initialCost: 10_000,
+          initialQuantity: 10,
+          lotId: "lot-b",
+          marginPercent: 0.1,
+          name: "Lote B",
+          priceSource: "referencia_geral",
+          projectedMargin: 5_000,
+          projectedRemainingRevenue: 0,
+          projectedRevenue: 15_000,
+          realizedRevenue: 15_000,
+          soldQuantity: 10,
+          status: "lucro",
+          totalCost: 10_000,
+        },
+      ],
+    })
+
+    expect(rows[0].lotId).toBe("lot-a")
+    expect(rows[0].rankMargin).toBe(1)
+    expect(rows[0].rankCost).toBe(1)
+    expect(rows[0].rankGmd).toBe(1)
+    expect(rows[1].cycleStatus).toBe("historico")
   })
 })

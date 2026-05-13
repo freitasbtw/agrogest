@@ -1,6 +1,7 @@
 import { ChartNoAxesCombinedIcon } from "lucide-react"
 
 import { LotCostPerArrobaPanel } from "@/components/analytics/lot-cost-per-arroba-panel"
+import { LotBenchmarkPanel } from "@/components/analytics/lot-benchmark-panel"
 import { LotGmdPanel } from "@/components/analytics/lot-gmd-panel"
 import { LotMarginPanel } from "@/components/analytics/lot-margin-panel"
 import { LotRiskAlertsPanel } from "@/components/analytics/lot-risk-alerts-panel"
@@ -76,6 +77,14 @@ export default async function AnalyticsPage() {
     id: lot.id,
     initialCost: lot.initial_cost,
     initialQuantity: lot.initial_quantity,
+    name: lot.name,
+  }))
+  const lotBenchmarkLots = lotsResult.data.map((lot) => ({
+    currentQuantity: lot.quantity,
+    entryDate: lot.entry_date,
+    farmId: lot.farm_id,
+    farmName: lot.farm_id ? farmNameById.get(lot.farm_id) : undefined,
+    id: lot.id,
     name: lot.name,
   }))
   const lotCashFlowLots = lotsResult.data.map((lot) => ({
@@ -179,6 +188,15 @@ export default async function AnalyticsPage() {
         gmdLots={lotGmdLots}
         gmdSales={lotGmdSales}
         losses={lossInputs}
+        margins={lotMargins}
+      />
+      <LotBenchmarkPanel
+        benchmarkLots={lotBenchmarkLots}
+        costExpenseAllocations={lotCostExpenseAllocations}
+        costLots={lotCostLots}
+        costSales={lotCostSales}
+        gmdLots={lotGmdLots}
+        gmdSales={lotGmdSales}
         margins={lotMargins}
       />
       <ProjectedCashFlowPanel lots={lotCashFlowLots} />
