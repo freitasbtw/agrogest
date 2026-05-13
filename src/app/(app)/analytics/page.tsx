@@ -4,6 +4,7 @@ import { LotCostPerArrobaPanel } from "@/components/analytics/lot-cost-per-arrob
 import { LotGmdPanel } from "@/components/analytics/lot-gmd-panel"
 import { LotMarginPanel } from "@/components/analytics/lot-margin-panel"
 import { ProjectedCashFlowPanel } from "@/components/analytics/projected-cash-flow-panel"
+import { SaleSimulatorPanel } from "@/components/analytics/sale-simulator-panel"
 import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
 import { buildLotMarginSummaries } from "@/lib/domain/finance"
@@ -152,6 +153,7 @@ export default async function AnalyticsPage() {
         sales={lotCostSales}
       />
       <ProjectedCashFlowPanel lots={lotCashFlowLots} />
+      <SaleSimulatorPanel />
     </div>
   )
 }

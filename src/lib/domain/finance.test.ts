@@ -6,10 +6,12 @@ import {
   buildLotGmdSummaries,
   buildLotMarginSummaries,
   buildProjectedCashFlow,
+  buildFeedingSaleSensitivity,
   calculateBreakEvenPricePerArroba,
   calculateLotSaleFinancials,
   calculateRestoredLotQuantity,
   isDiscountAboveSaleRevenue,
+  simulateFeedingSaleScenario,
 } from "./finance"
 
 describe("finance domain rules", () => {
@@ -337,5 +339,41 @@ describe("finance domain rules", () => {
 
     expect(projection[0].lotCount).toBe(1)
     expect(projection[0].totalOutflow).toBe(50)
+  })
+
+  it("simula compra e venda com lucro, margem e break-even", () => {
+    const result = simulateFeedingSaleScenario({
+      daysOnFeed: 100,
+      initialWeightKg: 300,
+      purchasePricePerKg: 10,
+      quantity: 10,
+      salePricePerArroba: 300,
+      targetDailyGainKg: 1.2,
+      weeklyCostPerHead: 35,
+    })
+
+    expect(result.finalWeightKg).toBe(420)
+    expect(result.purchaseCost).toBe(30_000)
+    expect(result.operatingCost).toBe(5_000)
+    expect(result.netRevenue).toBeCloseTo(82_630.8, 2)
+    expect(result.profit).toBeCloseTo(47_630.8, 2)
+    expect(result.breakEvenPricePerArroba).toBeCloseTo(127.07, 2)
+  })
+
+  it("gera grade de sensibilidade de preco e GMD", () => {
+    const cells = buildFeedingSaleSensitivity({
+      input: {
+        daysOnFeed: 100,
+        initialWeightKg: 300,
+        purchasePricePerKg: 10,
+        quantity: 10,
+        salePricePerArroba: 300,
+        targetDailyGainKg: 1.2,
+        weeklyCostPerHead: 35,
+      },
+    })
+
+    expect(cells).toHaveLength(25)
+    expect(cells.some((cell) => cell.profit > 0)).toBe(true)
   })
 })

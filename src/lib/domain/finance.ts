@@ -200,6 +200,34 @@ export type ProjectedCashFlowWeek = {
   week: number
 }
 
+export type FeedingSaleScenarioInput = {
+  daysOnFeed: number
+  initialWeightKg: number
+  purchasePricePerKg: number
+  quantity: number
+  salePricePerArroba: number
+  targetDailyGainKg: number
+  weeklyCostPerHead: number
+}
+
+export type FeedingSaleScenarioResult = {
+  breakEvenPricePerArroba: number | null
+  finalWeightKg: number
+  grossRevenue: number
+  marginPercent: number | null
+  netRevenue: number
+  operatingCost: number
+  profit: number
+  purchaseCost: number
+  totalCost: number
+}
+
+export type FeedingSaleSensitivityCell = {
+  dailyGainKg: number
+  profit: number
+  salePricePerArroba: number
+}
+
 function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
@@ -851,5 +879,89 @@ export function buildProjectedCashFlow({
       totalOutflow: roundCurrency(totalOutflow),
       week,
     }
+    })
+}
+
+export function simulateFeedingSaleScenario(
+  input: FeedingSaleScenarioInput
+): FeedingSaleScenarioResult {
+  const finalWeightKg =
+    input.initialWeightKg + input.targetDailyGainKg * input.daysOnFeed
+  const purchaseCost =
+    input.quantity * input.initialWeightKg * input.purchasePricePerKg
+  const operatingCost =
+    input.quantity * input.weeklyCostPerHead * (input.daysOnFeed / 7)
+  const totalCost = purchaseCost + operatingCost
+  const saleFinancials = calculateLotSaleFinancials({
+    averageWeightKg: finalWeightKg,
+    pricePerArroba: input.salePricePerArroba,
+    quantitySold: input.quantity,
   })
+  const profit = saleFinancials.netRevenue - totalCost
+  const marginPercent =
+    saleFinancials.netRevenue > 0 ? profit / saleFinancials.netRevenue : null
+  const breakEvenPricePerArroba = calculateBreakEvenPricePerArroba({
+    averageWeightKg: finalWeightKg,
+    quantitySold: input.quantity,
+    totalCost,
+  })
+
+  return {
+    breakEvenPricePerArroba:
+      breakEvenPricePerArroba === null
+        ? null
+        : roundCurrency(breakEvenPricePerArroba),
+    finalWeightKg: roundDecimal(finalWeightKg, 1),
+    grossRevenue: roundCurrency(saleFinancials.grossRevenue),
+    marginPercent,
+    netRevenue: roundCurrency(saleFinancials.netRevenue),
+    operatingCost: roundCurrency(operatingCost),
+    profit: roundCurrency(profit),
+    purchaseCost: roundCurrency(purchaseCost),
+    totalCost: roundCurrency(totalCost),
+  }
+}
+
+export function buildFeedingSaleSensitivity({
+  dailyGainSteps = 5,
+  input,
+  priceSteps = 5,
+}: {
+  dailyGainSteps?: number
+  input: FeedingSaleScenarioInput
+  priceSteps?: number
+}): FeedingSaleSensitivityCell[] {
+  const cells: FeedingSaleSensitivityCell[] = []
+  const gainRange = input.targetDailyGainKg * 0.4
+  const priceRange = input.salePricePerArroba * 0.4
+  const minGain = Math.max(0, input.targetDailyGainKg - gainRange / 2)
+  const minPrice = Math.max(0, input.salePricePerArroba - priceRange / 2)
+
+  for (let gainIndex = 0; gainIndex < dailyGainSteps; gainIndex += 1) {
+    for (let priceIndex = 0; priceIndex < priceSteps; priceIndex += 1) {
+      const dailyGainKg =
+        minGain +
+        (dailyGainSteps === 1
+          ? 0
+          : (gainRange * gainIndex) / (dailyGainSteps - 1))
+      const salePricePerArroba =
+        minPrice +
+        (priceSteps === 1
+          ? 0
+          : (priceRange * priceIndex) / (priceSteps - 1))
+      const result = simulateFeedingSaleScenario({
+        ...input,
+        salePricePerArroba,
+        targetDailyGainKg: dailyGainKg,
+      })
+
+      cells.push({
+        dailyGainKg: roundDecimal(dailyGainKg),
+        profit: result.profit,
+        salePricePerArroba: roundCurrency(salePricePerArroba),
+      })
+    }
+  }
+
+  return cells
 }
