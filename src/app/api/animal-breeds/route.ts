@@ -1,7 +1,10 @@
 import { revalidatePath } from "next/cache"
 import { NextResponse } from "next/server"
-import type { User } from "@supabase/supabase-js"
 
+import {
+  getAuthenticatedApiContext,
+  isApiErrorResponse,
+} from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import { animalBreedInputSchema } from "@/lib/schemas/agro"
 import type { AnimalBreedInsert } from "@/lib/supabase/database.types"
@@ -10,37 +13,11 @@ import {
   animalBreedsMigrationMessage,
   isMissingSupabaseTable,
 } from "@/lib/supabase/errors"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
-
-async function getAuthenticatedContext(): Promise<
-  | {
-      supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>
-      user: User
-    }
-  | { response: NextResponse }
-> {
-  const supabase = await createSupabaseServerClient()
-
-  if (supabase === null) {
-    return { response: jsonError("Supabase nao configurado.", 500) }
-  }
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || user === null) {
-    return { response: jsonError("Sessao invalida.", 401) }
-  }
-
-  return { supabase, user }
-}
 
 export async function GET(): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
+  const context = await getAuthenticatedApiContext()
 
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 
@@ -64,9 +41,9 @@ export async function GET(): Promise<NextResponse> {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
+  const context = await getAuthenticatedApiContext()
 
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 

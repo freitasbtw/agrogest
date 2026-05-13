@@ -1,83 +1,26 @@
 import { revalidatePath } from "next/cache"
 import { NextResponse } from "next/server"
-import type { User } from "@supabase/supabase-js"
 import { z } from "zod"
 
+import {
+  getAuthenticatedApiContext,
+  isApiErrorResponse,
+  userOwnsBreedForSpecies,
+  userOwnsFarm,
+} from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import { animalLotUpdateSchema } from "@/lib/schemas/agro"
 import { writeLog } from "@/lib/supabase/logger"
-import type { AnimalLotUpdate, AnimalSpecies } from "@/lib/supabase/database.types"
+import type { AnimalLotUpdate } from "@/lib/supabase/database.types"
 import {
   animalLotsMigrationMessage,
   isMissingSupabaseTable,
 } from "@/lib/supabase/errors"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 const idSchema = z.string().uuid()
 
 type RouteContext = {
   params: Promise<{ id: string }>
-}
-
-async function getAuthenticatedContext(): Promise<
-  | {
-      supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>
-      user: User
-    }
-  | { response: NextResponse }
-> {
-  const supabase = await createSupabaseServerClient()
-
-  if (supabase === null) {
-    return { response: jsonError("Supabase nao configurado.", 500) }
-  }
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || user === null) {
-    return { response: jsonError("Sessao invalida.", 401) }
-  }
-
-  return { supabase, user }
-}
-
-async function userOwnsFarm(
-  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
-  userId: string,
-  farmId: string | null | undefined
-): Promise<boolean> {
-  if (farmId === undefined || farmId === null) {
-    return true
-  }
-
-  const { data, error } = await supabase
-    .from("farms")
-    .select("id")
-    .eq("id", farmId)
-    .eq("user_id", userId)
-    .maybeSingle()
-
-  return !error && data !== null
-}
-
-async function userOwnsBreedForSpecies(
-  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
-  userId: string,
-  breedId: string,
-  species: AnimalSpecies
-): Promise<boolean> {
-  const { data, error } = await supabase
-    .from("animal_breeds")
-    .select("id")
-    .eq("id", breedId)
-    .eq("user_id", userId)
-    .eq("species", species)
-    .maybeSingle()
-
-  return !error && data !== null
 }
 
 export async function GET(
@@ -91,9 +34,9 @@ export async function GET(
     return jsonError("Identificador de lote invalido.", 400)
   }
 
-  const auth = await getAuthenticatedContext()
+  const auth = await getAuthenticatedApiContext()
 
-  if ("response" in auth) {
+  if (isApiErrorResponse(auth)) {
     return auth.response
   }
 
@@ -127,9 +70,9 @@ export async function PATCH(
     return jsonError("Identificador de lote invalido.", 400)
   }
 
-  const auth = await getAuthenticatedContext()
+  const auth = await getAuthenticatedApiContext()
 
-  if ("response" in auth) {
+  if (isApiErrorResponse(auth)) {
     return auth.response
   }
 
@@ -220,9 +163,9 @@ export async function DELETE(
     return jsonError("Identificador de lote invalido.", 400)
   }
 
-  const auth = await getAuthenticatedContext()
+  const auth = await getAuthenticatedApiContext()
 
-  if ("response" in auth) {
+  if (isApiErrorResponse(auth)) {
     return auth.response
   }
 

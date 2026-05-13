@@ -1,97 +1,22 @@
 import { revalidatePath } from "next/cache"
 import { NextResponse } from "next/server"
-import type { User } from "@supabase/supabase-js"
 
+import {
+  getAuthenticatedApiContext,
+  isApiErrorResponse,
+  userOwnsAnimalLot,
+  userOwnsBreedForSpecies,
+  userOwnsFarm,
+} from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import { animalInputSchema } from "@/lib/schemas/agro"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
-import type { AnimalInsert, AnimalSpecies } from "@/lib/supabase/database.types"
+import type { AnimalInsert } from "@/lib/supabase/database.types"
 import { writeLog } from "@/lib/supabase/logger"
 
-async function getAuthenticatedContext(): Promise<
-  | {
-      supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>
-      user: User
-    }
-  | { response: NextResponse }
-> {
-  const supabase = await createSupabaseServerClient()
-
-  if (supabase === null) {
-    return { response: jsonError("Supabase nao configurado.", 500) }
-  }
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || user === null) {
-    return { response: jsonError("Sessao invalida.", 401) }
-  }
-
-  return { supabase, user }
-}
-
-async function userOwnsFarm(
-  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
-  userId: string,
-  farmId: string | null | undefined
-): Promise<boolean> {
-  if (!farmId) {
-    return true
-  }
-
-  const { data, error } = await supabase
-    .from("farms")
-    .select("id")
-    .eq("id", farmId)
-    .eq("user_id", userId)
-    .maybeSingle()
-
-  return !error && data !== null
-}
-
-async function userOwnsLot(
-  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
-  userId: string,
-  lotId: string | null | undefined
-): Promise<boolean> {
-  if (!lotId) {
-    return true
-  }
-
-  const { data, error } = await supabase
-    .from("animal_lots")
-    .select("id")
-    .eq("id", lotId)
-    .eq("user_id", userId)
-    .maybeSingle()
-
-  return !error && data !== null
-}
-
-async function userOwnsBreedForSpecies(
-  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
-  userId: string,
-  breedId: string,
-  species: AnimalSpecies
-): Promise<boolean> {
-  const { data, error } = await supabase
-    .from("animal_breeds")
-    .select("id")
-    .eq("id", breedId)
-    .eq("user_id", userId)
-    .eq("species", species)
-    .maybeSingle()
-
-  return !error && data !== null
-}
-
 export async function GET(): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
+  const context = await getAuthenticatedApiContext()
 
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 
@@ -113,9 +38,9 @@ export async function GET(): Promise<NextResponse> {
 export async function POST(
   request: Request
 ): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
+  const context = await getAuthenticatedApiContext()
 
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 
@@ -134,7 +59,7 @@ export async function POST(
       parsed.data.breed_id,
       parsed.data.species
     ),
-    userOwnsLot(context.supabase, context.user.id, parsed.data.lot_id),
+    userOwnsAnimalLot(context.supabase, context.user.id, parsed.data.lot_id),
   ])
 
   if (!ownsFarm) {

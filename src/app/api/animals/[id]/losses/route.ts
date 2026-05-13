@@ -1,8 +1,11 @@
 import { revalidatePath } from "next/cache"
 import { NextResponse } from "next/server"
-import type { User } from "@supabase/supabase-js"
 import { z } from "zod"
 
+import {
+  getAuthenticatedApiContext,
+  isApiErrorResponse,
+} from "@/lib/api/auth"
 import {
   jsonError,
   readJson,
@@ -16,37 +19,11 @@ import {
   atomicOperationsMigrationMessage,
   isMissingSupabaseFunction,
 } from "@/lib/supabase/errors"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 const idSchema = z.string().uuid()
 
 type RouteContext = {
   params: Promise<{ id: string }>
-}
-
-async function getAuthenticatedContext(): Promise<
-  | {
-      supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>
-      user: User
-    }
-  | { response: NextResponse }
-> {
-  const supabase = await createSupabaseServerClient()
-
-  if (supabase === null) {
-    return { response: jsonError("Supabase nao configurado.", 500) }
-  }
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || user === null) {
-    return { response: jsonError("Sessao invalida.", 401) }
-  }
-
-  return { supabase, user }
 }
 
 export async function POST(
@@ -60,9 +37,9 @@ export async function POST(
     return jsonError("Identificador de animal invalido.", 400)
   }
 
-  const auth = await getAuthenticatedContext()
+  const auth = await getAuthenticatedApiContext()
 
-  if ("response" in auth) {
+  if (isApiErrorResponse(auth)) {
     return auth.response
   }
 

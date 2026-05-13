@@ -1,7 +1,11 @@
 import { revalidatePath } from "next/cache"
 import { NextResponse } from "next/server"
-import type { User } from "@supabase/supabase-js"
 
+import {
+  getAuthenticatedApiContext,
+  isApiErrorResponse,
+  type AuthenticatedApiContext,
+} from "@/lib/api/auth"
 import {
   jsonError,
   readJson,
@@ -28,34 +32,6 @@ import {
   lotSaleOperationsMigrationMessage,
   lotSalesMigrationMessage,
 } from "@/lib/supabase/errors"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
-
-type AuthenticatedContext = {
-  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>
-  user: User
-}
-
-async function getAuthenticatedContext(): Promise<
-  | AuthenticatedContext
-  | { response: NextResponse }
-> {
-  const supabase = await createSupabaseServerClient()
-
-  if (supabase === null) {
-    return { response: jsonError("Supabase nao configurado.", 500) }
-  }
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || user === null) {
-    return { response: jsonError("Sessao invalida.", 401) }
-  }
-
-  return { supabase, user }
-}
 
 function saleWithQuantity(
   sale: LotSale,
@@ -82,7 +58,7 @@ function isZeroLotQuantityConstraintError(error: {
 }
 
 async function selectLotAnimalIdsForSale(
-  context: AuthenticatedContext,
+  context: AuthenticatedApiContext,
   lotId: string,
   quantity: number
 ): Promise<string[]> {
@@ -103,7 +79,7 @@ async function selectLotAnimalIdsForSale(
 }
 
 async function deactivateSoldLotAnimals(
-  context: AuthenticatedContext,
+  context: AuthenticatedApiContext,
   lotId: string,
   saleId: string,
   saleDate: string,
@@ -127,7 +103,7 @@ async function deactivateSoldLotAnimals(
 }
 
 async function reactivateSoldLotAnimals(
-  context: AuthenticatedContext,
+  context: AuthenticatedApiContext,
   lotId: string,
   saleId: string,
   quantitySold: number
@@ -180,7 +156,7 @@ async function reactivateSoldLotAnimals(
 }
 
 async function recordLotSaleWithoutRpc(
-  context: AuthenticatedContext,
+  context: AuthenticatedApiContext,
   input: LotSaleInput
 ): Promise<NextResponse> {
   const { data: lot, error: lotError } = await context.supabase
@@ -293,7 +269,7 @@ async function recordLotSaleWithoutRpc(
 }
 
 async function undoLotSaleWithoutRpc(
-  context: AuthenticatedContext,
+  context: AuthenticatedApiContext,
   saleId: string
 ): Promise<NextResponse> {
   const { data: sale, error: findError } = await context.supabase
@@ -383,9 +359,9 @@ async function undoLotSaleWithoutRpc(
 }
 
 export async function GET(): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
+  const context = await getAuthenticatedApiContext()
 
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 
@@ -409,9 +385,9 @@ export async function GET(): Promise<NextResponse> {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
+  const context = await getAuthenticatedApiContext()
 
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 
@@ -477,9 +453,9 @@ export async function POST(request: Request): Promise<NextResponse> {
 }
 
 export async function DELETE(request: Request): Promise<NextResponse> {
-  const context = await getAuthenticatedContext()
+  const context = await getAuthenticatedApiContext()
 
-  if ("response" in context) {
+  if (isApiErrorResponse(context)) {
     return context.response
   }
 
