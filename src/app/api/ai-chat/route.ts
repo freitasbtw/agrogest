@@ -72,7 +72,9 @@ export async function POST(request: Request): Promise<NextResponse> {
       body: JSON.stringify({
         max_tokens: 600,
         messages: [systemMessage, ...parsed.data.messages],
-        model: process.env.OPENROUTER_MODEL ?? "openrouter/auto",
+        model:
+          process.env.OPENROUTER_MODEL ??
+          "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
         temperature: 0.3,
       }),
       headers: {
