@@ -6,6 +6,7 @@ import {
   isApiErrorResponse,
 } from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
+import { extractOpenRouterAssistantMessage } from "@/lib/ai/openrouter"
 
 const chatMessageSchema = z.object({
   content: z.string().trim().min(1).max(2_000),
@@ -14,18 +15,6 @@ const chatMessageSchema = z.object({
 
 const aiChatRequestSchema = z.object({
   messages: z.array(chatMessageSchema).min(1).max(12),
-})
-
-const openRouterResponseSchema = z.object({
-  choices: z
-    .array(
-      z.object({
-        message: z.object({
-          content: z.string().nullable().optional(),
-        }),
-      })
-    )
-    .min(1),
 })
 
 const openRouterErrorSchema = z.object({
@@ -38,6 +27,9 @@ const openRouterErrorSchema = z.object({
 
 const OPENROUTER_CHAT_COMPLETIONS_URL =
   "https://openrouter.ai/api/v1/chat/completions"
+const OPENROUTER_DEFAULT_MODEL =
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+const OPENROUTER_MAX_COMPLETION_TOKENS = 1_200
 
 const systemMessage = {
   content:
@@ -70,11 +62,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     response = await fetch(OPENROUTER_CHAT_COMPLETIONS_URL, {
       body: JSON.stringify({
-        max_tokens: 600,
+        max_completion_tokens: OPENROUTER_MAX_COMPLETION_TOKENS,
         messages: [systemMessage, ...parsed.data.messages],
-        model:
-          process.env.OPENROUTER_MODEL ??
-          "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        model: process.env.OPENROUTER_MODEL ?? OPENROUTER_DEFAULT_MODEL,
+        reasoning: {
+          effort: "none",
+          exclude: true,
+        },
         temperature: 0.3,
       }),
       headers: {
@@ -107,12 +101,16 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const payload = await response.json()
-  const result = openRouterResponseSchema.safeParse(payload)
-  const message = result.success ? result.data.choices[0].message.content : null
+  const result = extractOpenRouterAssistantMessage(payload)
 
-  if (!message) {
-    return jsonError("A IA retornou uma resposta vazia.", 502)
+  if (!result.message) {
+    return jsonError(
+      result.finishReason === "length" || result.hasReasoningOnly
+        ? "A IA consumiu a resposta em raciocinio interno e nao retornou texto. Tente novamente."
+        : "A IA retornou uma resposta sem texto.",
+      502
+    )
   }
 
-  return NextResponse.json({ message })
+  return NextResponse.json({ message: result.message })
 }
