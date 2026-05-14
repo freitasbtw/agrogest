@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react"
 import {
+  BeefIcon,
   CheckIcon,
   LoaderCircleIcon,
   PencilIcon,
   PlusIcon,
+  SparklesIcon,
   Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -53,6 +55,10 @@ import {
   animalSpecies,
   animalSpeciesLabels,
 } from "@/lib/schemas/agro"
+import {
+  defaultBovineBreedNames,
+  isDefaultBovineBreed,
+} from "@/lib/domain/default-breeds"
 import type { AnimalBreed, AnimalSpecies } from "@/lib/supabase/database.types"
 
 type BreedsManagerProps = {
@@ -96,6 +102,12 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
     })
     return totals
   }, [breeds])
+  const defaultBovineBreedCount = useMemo(
+    () => breeds.filter(isDefaultBovineBreed).length,
+    [breeds]
+  )
+  const customBreedCount = breeds.length - defaultBovineBreedCount
+  const bovineBreedCount = totalsBySpecies.get("bovino") ?? 0
 
   function startEdit(breed: AnimalBreed) {
     setEditDraft(breedToDraft(breed))
@@ -220,11 +232,48 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
+      <div className="rounded-lg border bg-muted/30 p-4 xl:col-span-2">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <BeefIcon aria-hidden="true" className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Raças bovinas padrão</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Novas contas já começam com {defaultBovineBreedNames.length} opções
+                bovinas prontas para cadastros de animais e lotes.
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-2 text-sm sm:grid-cols-3 lg:min-w-[420px]">
+            <div className="rounded-md border bg-background px-3 py-2">
+              <span className="block text-lg font-semibold">
+                {defaultBovineBreedCount}
+              </span>
+              <span className="text-muted-foreground">padrão na conta</span>
+            </div>
+            <div className="rounded-md border bg-background px-3 py-2">
+              <span className="block text-lg font-semibold">
+                {customBreedCount}
+              </span>
+              <span className="text-muted-foreground">personalizadas</span>
+            </div>
+            <div className="rounded-md border bg-background px-3 py-2">
+              <span className="block text-lg font-semibold">
+                {bovineBreedCount}
+              </span>
+              <span className="text-muted-foreground">bovinas</span>
+            </div>
+          </div>
+        </div>
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>Nova raça</CardTitle>
           <CardDescription>
-            As raças cadastradas aparecem nos menus de animal e lote.
+            Adicione variações específicas da sua operação sem perder as raças
+            padrão.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -296,65 +345,106 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
             {breeds.length} raças em {totalsBySpecies.size} espécies.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Table className="min-w-[480px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Raça</TableHead>
-                <TableHead>Espécie</TableHead>
-                <TableHead className="w-20" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {breeds.length ? (
-                breeds.map((breed) => (
-                  <TableRow key={breed.id}>
-                    <TableCell className="font-medium">{breed.name}</TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">
-                        {animalSpeciesLabels[breed.species]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          onClick={() => startEdit(breed)}
-                          size="icon"
-                          title="Editar"
-                          variant="ghost"
-                        >
-                          <PencilIcon aria-hidden="true" className="size-4" />
-                        </Button>
-                        <ConfirmAction
-                          confirmLabel="Remover"
-                          description={`A raça "${breed.name}" será removida do cadastro.`}
-                          onConfirm={() => deleteBreed(breed)}
-                          title="Remover raça?"
-                        >
-                          <Button
-                            size="icon"
-                            title="Remover"
-                            variant="ghost"
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {defaultBovineBreedNames.map((name) => (
+              <Badge
+                className="gap-1 rounded-md px-2 py-1"
+                key={name}
+                variant="secondary"
+              >
+                <SparklesIcon aria-hidden="true" className="size-3" />
+                {name}
+              </Badge>
+            ))}
+          </div>
+          <div className="overflow-x-auto">
+            <Table className="min-w-[620px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Raça</TableHead>
+                  <TableHead>Espécie</TableHead>
+                  <TableHead>Origem</TableHead>
+                  <TableHead className="w-20" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {breeds.length ? (
+                  breeds.map((breed) => {
+                    const isDefaultBreed = isDefaultBovineBreed(breed)
+
+                    return (
+                      <TableRow key={breed.id}>
+                        <TableCell className="font-medium">
+                          {breed.name}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">
+                            {animalSpeciesLabels[breed.species]}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            className="gap-1"
+                            variant={isDefaultBreed ? "default" : "outline"}
                           >
-                            <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
-                          </Button>
-                        </ConfirmAction>
-                      </div>
+                            {isDefaultBreed && (
+                              <SparklesIcon
+                                aria-hidden="true"
+                                className="size-3"
+                              />
+                            )}
+                            {isDefaultBreed ? "Padrão" : "Personalizada"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              onClick={() => startEdit(breed)}
+                              size="icon"
+                              title="Editar"
+                              variant="ghost"
+                            >
+                              <PencilIcon
+                                aria-hidden="true"
+                                className="size-4"
+                              />
+                            </Button>
+                            <ConfirmAction
+                              confirmLabel="Remover"
+                              description={`A raça "${breed.name}" será removida do cadastro.`}
+                              onConfirm={() => deleteBreed(breed)}
+                              title="Remover raça?"
+                            >
+                              <Button
+                                size="icon"
+                                title="Remover"
+                                variant="ghost"
+                              >
+                                <Trash2Icon
+                                  aria-hidden="true"
+                                  className="size-4 text-destructive"
+                                />
+                              </Button>
+                            </ConfirmAction>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                ) : (
+                  <TableRow>
+                    <TableCell
+                      className="h-28 text-center text-muted-foreground"
+                      colSpan={4}
+                    >
+                      Nenhuma raça cadastrada.
                     </TableCell>
                   </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    className="h-28 text-center text-muted-foreground"
-                    colSpan={3}
-                  >
-                    Nenhuma raça cadastrada.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 

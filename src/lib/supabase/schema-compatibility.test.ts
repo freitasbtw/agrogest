@@ -9,7 +9,7 @@ import {
 describe("schema compatibility catalog", () => {
   it("mantem a ultima migration esperada explicita", () => {
     expect(expectedLatestSupabaseMigration).toBe(
-      "20260513120000_clear_user_data_rpc"
+      "20260514120000_seed_default_bovine_breeds"
     )
   })
 

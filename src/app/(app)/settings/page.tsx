@@ -11,7 +11,7 @@ export default async function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        description="Cadastro de raças de animais."
+        description="Raças padrão e personalizadas para cadastros de animais e lotes."
         icon={SlidersHorizontalIcon}
         stats={[{ value: breedsResult.data.length, label: "raças cadastradas" }]}
         title="Parâmetros"
