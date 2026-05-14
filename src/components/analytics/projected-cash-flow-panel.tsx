@@ -12,6 +12,10 @@ import {
 } from "recharts"
 
 import {
+  GmdTargetField,
+  useGmdProjectionTarget,
+} from "@/components/analytics/gmd-target-field"
+import {
   Card,
   CardContent,
   CardDescription,
@@ -76,7 +80,12 @@ export function ProjectedCashFlowPanel({ lots }: ProjectedCashFlowPanelProps) {
   const [weeks, setWeeks] = useState(12)
   const [saleWeek, setSaleWeek] = useState(12)
   const [pricePerArroba, setPricePerArroba] = useState(320)
-  const [targetDailyGainKg, setTargetDailyGainKg] = useState(1.2)
+  const {
+    isUsingDefaultGmd,
+    resetDefaultGmd,
+    setCustomTargetDailyGainKg,
+    targetDailyGainKg,
+  } = useGmdProjectionTarget()
   const [feedPerHead, setFeedPerHead] = useState(28)
   const [healthPerHead, setHealthPerHead] = useState(6)
   const [handlingPerHead, setHandlingPerHead] = useState(4)
@@ -224,21 +233,14 @@ export function ProjectedCashFlowPanel({ lots }: ProjectedCashFlowPanelProps) {
               value={pricePerArroba}
             />
           </div>
-          <div>
-            <Label htmlFor="cash-gmd">GMD kg/dia</Label>
-            <Input
-              id="cash-gmd"
-              min={0}
-              onChange={(event) =>
-                setTargetDailyGainKg(
-                  Math.max(0, parseNumber(event.target.value, 1.2))
-                )
-              }
-              step={0.05}
-              type="number"
-              value={targetDailyGainKg}
-            />
-          </div>
+          <GmdTargetField
+            id="cash-gmd"
+            isUsingDefault={isUsingDefaultGmd}
+            label="GMD kg/dia"
+            onReset={resetDefaultGmd}
+            onValueChange={setCustomTargetDailyGainKg}
+            value={targetDailyGainKg}
+          />
           <div>
             <Label htmlFor="cash-feed">Racao/cab.</Label>
             <Input

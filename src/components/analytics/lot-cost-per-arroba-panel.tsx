@@ -13,6 +13,10 @@ import {
 
 import { Badge } from "@/components/ui/badge"
 import {
+  GmdTargetField,
+  useGmdProjectionTarget,
+} from "@/components/analytics/gmd-target-field"
+import {
   Card,
   CardContent,
   CardDescription,
@@ -100,7 +104,12 @@ export function LotCostPerArrobaPanel({
   lots,
   sales,
 }: LotCostPerArrobaPanelProps) {
-  const [targetDailyGainKg, setTargetDailyGainKg] = useState(1.2)
+  const {
+    isUsingDefaultGmd,
+    resetDefaultGmd,
+    setCustomTargetDailyGainKg,
+    targetDailyGainKg,
+  } = useGmdProjectionTarget()
   const [targetCostPerArroba, setTargetCostPerArroba] = useState(300)
   const summaries = useMemo(
     () =>
@@ -160,14 +169,6 @@ export function LotCostPerArrobaPanel({
     (summary) => summary.status === "acima_meta"
   ).length
 
-  function updateTargetDailyGain(value: string) {
-    const parsed = Number(value)
-
-    if (Number.isFinite(parsed)) {
-      setTargetDailyGainKg(Math.min(4, Math.max(0, parsed)))
-    }
-  }
-
   function updateTargetCost(value: string) {
     const parsed = Number(value)
 
@@ -199,17 +200,14 @@ export function LotCostPerArrobaPanel({
               value={targetCostPerArroba}
             />
           </div>
-          <div>
-            <Label htmlFor="cost-gmd">GMD projetado</Label>
-            <Input
-              id="cost-gmd"
-              min={0}
-              onChange={(event) => updateTargetDailyGain(event.target.value)}
-              step={0.05}
-              type="number"
-              value={targetDailyGainKg}
-            />
-          </div>
+          <GmdTargetField
+            id="cost-gmd"
+            isUsingDefault={isUsingDefaultGmd}
+            label="GMD projetado"
+            onReset={resetDefaultGmd}
+            onValueChange={setCustomTargetDailyGainKg}
+            value={targetDailyGainKg}
+          />
         </div>
       </div>
 

@@ -3,6 +3,10 @@
 import { useState } from "react"
 
 import {
+  GmdTargetField,
+  useGmdProjectionTarget,
+} from "@/components/analytics/gmd-target-field"
+import {
   Card,
   CardContent,
   CardDescription,
@@ -67,7 +71,12 @@ export function SaleSimulatorPanel() {
   const [quantity, setQuantity] = useState(40)
   const [initialWeightKg, setInitialWeightKg] = useState(320)
   const [purchasePricePerKg, setPurchasePricePerKg] = useState(10)
-  const [targetDailyGainKg, setTargetDailyGainKg] = useState(1.2)
+  const {
+    isUsingDefaultGmd,
+    resetDefaultGmd,
+    setCustomTargetDailyGainKg,
+    targetDailyGainKg,
+  } = useGmdProjectionTarget()
   const [daysOnFeed, setDaysOnFeed] = useState(100)
   const [salePricePerArroba, setSalePricePerArroba] = useState(320)
   const [weeklyCostPerHead, setWeeklyCostPerHead] = useState(45)
@@ -153,21 +162,14 @@ export function SaleSimulatorPanel() {
                   value={purchasePricePerKg}
                 />
               </div>
-              <div>
-                <Label htmlFor="sim-gmd">GMD kg/dia</Label>
-                <Input
-                  id="sim-gmd"
-                  min={0}
-                  onChange={(event) =>
-                    setTargetDailyGainKg(
-                      Math.max(0, parseNumber(event.target.value, 1.2))
-                    )
-                  }
-                  step={0.05}
-                  type="number"
-                  value={targetDailyGainKg}
-                />
-              </div>
+              <GmdTargetField
+                id="sim-gmd"
+                isUsingDefault={isUsingDefaultGmd}
+                label="GMD kg/dia"
+                onReset={resetDefaultGmd}
+                onValueChange={setCustomTargetDailyGainKg}
+                value={targetDailyGainKg}
+              />
               <div>
                 <Label htmlFor="sim-days">Dias de engorda</Label>
                 <Input

@@ -4,6 +4,10 @@ import { useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import {
+  GmdTargetField,
+  useGmdProjectionTarget,
+} from "@/components/analytics/gmd-target-field"
+import {
   Card,
   CardContent,
   CardDescription,
@@ -78,7 +82,12 @@ export function LotRiskAlertsPanel({
   losses,
   margins,
 }: LotRiskAlertsPanelProps) {
-  const [targetDailyGainKg, setTargetDailyGainKg] = useState(1.2)
+  const {
+    isUsingDefaultGmd,
+    resetDefaultGmd,
+    setCustomTargetDailyGainKg,
+    targetDailyGainKg,
+  } = useGmdProjectionTarget()
   const [targetCostPerArroba, setTargetCostPerArroba] = useState(300)
   const [marginWarningPercent, setMarginWarningPercent] = useState(10)
   const [mortalityYellowPercent, setMortalityYellowPercent] = useState(2)
@@ -213,19 +222,14 @@ export function LotRiskAlertsPanel({
                 value={targetCostPerArroba}
               />
             </div>
-            <div>
-              <Label htmlFor="risk-gmd">Meta GMD</Label>
-              <Input
-                id="risk-gmd"
-                min={0}
-                onChange={(event) =>
-                  updateNumber(event.target.value, setTargetDailyGainKg, 1.2)
-                }
-                step={0.05}
-                type="number"
-                value={targetDailyGainKg}
-              />
-            </div>
+            <GmdTargetField
+              id="risk-gmd"
+              isUsingDefault={isUsingDefaultGmd}
+              label="Meta GMD"
+              onReset={resetDefaultGmd}
+              onValueChange={setCustomTargetDailyGainKg}
+              value={targetDailyGainKg}
+            />
             <div>
               <Label htmlFor="risk-mortality-yellow">Baixas amarelo %</Label>
               <Input

@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import {
   CartesianGrid,
   Legend,
@@ -19,13 +19,15 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import {
+  GmdTargetField,
+  useGmdProjectionTarget,
+} from "@/components/analytics/gmd-target-field"
+import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   Table,
   TableBody,
@@ -73,7 +75,12 @@ function statusVariant(
 }
 
 export function LotGmdPanel({ lots, sales }: LotGmdPanelProps) {
-  const [targetDailyGainKg, setTargetDailyGainKg] = useState(1.2)
+  const {
+    isUsingDefaultGmd,
+    resetDefaultGmd,
+    setCustomTargetDailyGainKg,
+    targetDailyGainKg,
+  } = useGmdProjectionTarget()
   const summaries = useMemo(
     () =>
       buildLotGmdSummaries({
@@ -102,16 +109,6 @@ export function LotGmdPanel({ lots, sales }: LotGmdPanelProps) {
     targetWeightKg: summary.targetWeightKg,
   }))
 
-  function handleTargetChange(value: string) {
-    const parsed = Number(value)
-
-    if (!Number.isFinite(parsed)) {
-      return
-    }
-
-    setTargetDailyGainKg(Math.min(4, Math.max(0, parsed)))
-  }
-
   return (
     <section className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -123,17 +120,15 @@ export function LotGmdPanel({ lots, sales }: LotGmdPanelProps) {
             Compara o peso observado com a curva-meta de ganho medio diario.
           </p>
         </div>
-        <div className="w-full max-w-48">
-          <Label htmlFor="target-gmd">Meta GMD kg/dia</Label>
-          <Input
-            id="target-gmd"
-            min={0}
-            onChange={(event) => handleTargetChange(event.target.value)}
-            step={0.05}
-            type="number"
-            value={targetDailyGainKg}
-          />
-        </div>
+        <GmdTargetField
+          className="w-full max-w-64"
+          id="target-gmd"
+          isUsingDefault={isUsingDefaultGmd}
+          label="Meta GMD kg/dia"
+          onReset={resetDefaultGmd}
+          onValueChange={setCustomTargetDailyGainKg}
+          value={targetDailyGainKg}
+        />
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">

@@ -5,6 +5,10 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
 import { Badge } from "@/components/ui/badge"
 import {
+  GmdTargetField,
+  useGmdProjectionTarget,
+} from "@/components/analytics/gmd-target-field"
+import {
   Card,
   CardContent,
   CardDescription,
@@ -115,17 +119,23 @@ export function LotBenchmarkPanel({
   const [selectedSeason, setSelectedSeason] = useState("all")
   const [periodDays, setPeriodDays] = useState("all")
   const [rankingMetric, setRankingMetric] = useState<RankingMetric>("margin")
+  const {
+    isUsingDefaultGmd,
+    resetDefaultGmd,
+    setCustomTargetDailyGainKg,
+    targetDailyGainKg,
+  } = useGmdProjectionTarget()
   const costSummaries = buildLotCostPerArrobaSummaries({
     expenseAllocations: costExpenseAllocations,
     lots: costLots,
     sales: costSales,
     targetCostPerArroba: 300,
-    targetDailyGainKg: 1.2,
+    targetDailyGainKg,
   })
   const gmdSummaries = buildLotGmdSummaries({
     lots: gmdLots,
     sales: gmdSales,
-    targetDailyGainKg: 1.2,
+    targetDailyGainKg,
   })
   const rows = buildLotBenchmarkRows({
     costs: costSummaries,
@@ -176,7 +186,7 @@ export function LotBenchmarkPanel({
         </p>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-4">
+      <div className="grid gap-3 lg:grid-cols-5">
         <div>
           <label className="text-sm font-medium" htmlFor="bench-metric">
             Ranking
@@ -246,6 +256,14 @@ export function LotBenchmarkPanel({
             <option value="180">Ultimos 180 dias</option>
           </select>
         </div>
+        <GmdTargetField
+          id="bench-gmd"
+          isUsingDefault={isUsingDefaultGmd}
+          label="GMD projetado"
+          onReset={resetDefaultGmd}
+          onValueChange={setCustomTargetDailyGainKg}
+          value={targetDailyGainKg}
+        />
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">

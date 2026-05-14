@@ -12,11 +12,21 @@ import {
   calculateBreakEvenPricePerArroba,
   calculateLotSaleFinancials,
   calculateRestoredLotQuantity,
+  defaultGmdProjection,
   isDiscountAboveSaleRevenue,
   simulateFeedingSaleScenario,
 } from "./finance"
 
 describe("finance domain rules", () => {
+  it("define GMD padrao para projecoes iniciais de novilha Nelore a pasto", () => {
+    expect(defaultGmdProjection).toMatchObject({
+      breed: "Nelore",
+      category: "Femea / Novilha",
+      dailyGainKg: 0.6,
+      system: "Brasil a pasto com proteico 0,30",
+    })
+  })
+
   it("calcula venda de lote com arrobas, Funrural, desconto e receita liquida", () => {
     const result = calculateLotSaleFinancials({
       averageWeightKg: 450,
