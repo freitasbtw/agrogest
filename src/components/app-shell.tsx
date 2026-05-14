@@ -17,6 +17,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 
+import { AiChatWidget } from "@/components/ai-chat-widget"
 import { LogoutButton } from "@/components/auth/logout-button"
 import { BrandMark } from "@/components/brand-mark"
 import { cn } from "@/lib/utils"
@@ -157,6 +158,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
         <main className="mx-auto flex w-full max-w-screen-2xl min-w-0 flex-1 flex-col overflow-y-auto px-3 py-5 [scrollbar-gutter:stable] sm:px-6 sm:py-6 lg:px-8">
           {children}
         </main>
+        <AiChatWidget />
       </div>
     </div>
   )
