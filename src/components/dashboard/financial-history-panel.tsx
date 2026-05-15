@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { aggregateFinancialHistory } from "@/lib/data/financial-history"
 import type { FinancialHistoryPoint } from "@/lib/data/agro"
 import type { AnimalLot, Farm } from "@/lib/supabase/database.types"
 
@@ -39,15 +40,6 @@ type FinancialHistoryPanelProps = {
   farms: Farm[]
   history: FinancialHistoryPoint[]
   lots: AnimalLot[]
-}
-
-type AggregatedMonth = {
-  cost: number
-  label: string
-  loss: number
-  month: string
-  result: number
-  revenue: number
 }
 
 const chartConfig = {
@@ -63,85 +55,6 @@ function formatCurrency(value: number): string {
     maximumFractionDigits: 0,
     style: "currency",
   }).format(value)
-}
-
-function formatMonth(value: string): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    month: "short",
-    year: "2-digit",
-  }).format(new Date(`${value}-01T00:00:00`))
-}
-
-function addMonths(month: string, amount: number): string {
-  const date = new Date(`${month}-01T00:00:00`)
-  date.setMonth(date.getMonth() + amount)
-
-  return date.toISOString().substring(0, 7)
-}
-
-function monthRange(start: string, end: string): string[] {
-  const months: string[] = []
-
-  for (let current = start; current <= end; current = addMonths(current, 1)) {
-    months.push(current)
-  }
-
-  return months
-}
-
-function aggregateHistory({
-  history,
-  period,
-}: {
-  history: FinancialHistoryPoint[]
-  period: string
-}): AggregatedMonth[] {
-  if (history.length === 0) {
-    return []
-  }
-
-  const sortedMonths = Array.from(new Set(history.map((point) => point.month))).sort()
-  const lastMonth = sortedMonths.at(-1)
-
-  if (!lastMonth) {
-    return []
-  }
-
-  const firstMonth =
-    period === "all"
-      ? sortedMonths[0]
-      : addMonths(lastMonth, -(Number(period) - 1))
-  const months = monthRange(firstMonth, lastMonth)
-  const valuesByMonth = new Map<string, AggregatedMonth>(
-    months.map((month) => [
-      month,
-      {
-        cost: 0,
-        label: formatMonth(month),
-        loss: 0,
-        month,
-        result: 0,
-        revenue: 0,
-      },
-    ])
-  )
-
-  for (const point of history) {
-    if (point.month < firstMonth || point.month > lastMonth) {
-      continue
-    }
-
-    const current = valuesByMonth.get(point.month)
-
-    if (!current) continue
-
-    current.cost += point.cost
-    current.loss += point.loss
-    current.revenue += point.revenue
-    current.result = current.revenue - current.cost - current.loss
-  }
-
-  return Array.from(valuesByMonth.values())
 }
 
 export function FinancialHistoryPanel({
@@ -173,7 +86,7 @@ export function FinancialHistoryPanel({
 
     return true
   })
-  const monthlyData = aggregateHistory({
+  const monthlyData = aggregateFinancialHistory({
     history: filteredHistory,
     period,
   })
