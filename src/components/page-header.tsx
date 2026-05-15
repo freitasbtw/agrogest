@@ -20,39 +20,36 @@ export function PageHeader({
   title,
 }: PageHeaderProps) {
   return (
-    <div className="relative overflow-hidden rounded-xl bg-primary px-6 py-5 text-primary-foreground">
-      <div className="pointer-events-none absolute -right-8 -top-8 size-44 rounded-full bg-white/5" />
-      <div className="pointer-events-none absolute -bottom-4 right-24 size-24 rounded-full bg-white/5" />
-
-      <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/15">
-            <Icon aria-hidden="true" className="size-5" />
-          </div>
-          <div>
-            <h1 className="font-heading text-xl font-bold">{title}</h1>
-            <p className="text-sm text-primary-foreground/70">{description}</p>
-          </div>
+    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex items-center gap-4">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border bg-card text-primary shadow-sm">
+          <Icon aria-hidden="true" className="size-6" />
         </div>
-
-        {stats && stats.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {stats.map((stat) => (
-              <div
-                key={stat.label}
-                className="flex flex-col items-center rounded-lg bg-white/10 px-4 py-2"
-              >
-                <span className="font-heading text-xl font-bold tabular-nums">
-                  {typeof stat.value === "number"
-                    ? new Intl.NumberFormat("pt-BR").format(stat.value)
-                    : stat.value}
-                </span>
-                <span className="text-xs text-primary-foreground/60">{stat.label}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        <div>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
       </div>
+
+      {stats && stats.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+          {stats.map((stat) => (
+            <div
+              key={stat.label}
+              className="flex flex-col rounded-xl border bg-card px-4 py-2 shadow-sm"
+            >
+              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                {stat.label}
+              </span>
+              <span className="font-heading text-lg font-semibold tracking-tight text-foreground tabular-nums">
+                {typeof stat.value === "number"
+                  ? new Intl.NumberFormat("pt-BR").format(stat.value)
+                  : stat.value}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

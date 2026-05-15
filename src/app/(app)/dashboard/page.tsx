@@ -203,49 +203,48 @@ export default async function DashboardPage() {
   ).length
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       {result.error && <SetupNotice message={result.error} />}
       {onboardingResult.error && <SetupNotice message={onboardingResult.error} />}
       <DashboardOnboarding state={onboardingResult.data} />
 
-      <section className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-xl font-semibold">
+      <section className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">
             Resumo do pecuarista
           </h1>
           <p className="text-sm text-muted-foreground">
             Cinco indicadores para decidir a proxima acao em ate 30 segundos.
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           {producerSummaryCards.map((card) => {
             const TrendIcon = trendIcon(card.trend)
 
             return (
               <Link
-                className="flex min-h-[148px] flex-col justify-between rounded-xl border bg-card p-4 text-card-foreground shadow-sm transition-colors hover:bg-muted/40"
+                className="flex flex-col justify-between rounded-xl border bg-card p-5 text-card-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:bg-muted/30 hover:shadow-md"
                 href={card.href}
                 key={card.label}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <card.icon aria-hidden="true" className="size-5" />
+                <div className="flex items-center gap-2.5">
+                  <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <card.icon aria-hidden="true" className="size-4" />
                   </div>
-                  <TrendIcon
-                    aria-hidden="true"
-                    className={`size-4 ${trendClassName(card.tone)}`}
-                  />
+                  <p className="text-sm font-medium text-foreground/80">{card.label}</p>
                 </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">{card.label}</p>
-                  <p className="mt-1 truncate text-xl font-semibold tabular-nums">
+                <div className="mt-4">
+                  <p className="truncate text-3xl font-bold tabular-nums tracking-tight">
                     {card.value}
                   </p>
-                  <p
-                    className={`mt-2 text-xs ${trendClassName(card.tone)}`}
-                  >
-                    {card.description}
-                  </p>
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <span className={`flex items-center text-xs font-semibold ${trendClassName(card.tone)}`}>
+                      <TrendIcon aria-hidden="true" className="mr-0.5 size-3.5" />
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {card.description}
+                    </span>
+                  </div>
                 </div>
               </Link>
             )
@@ -259,115 +258,115 @@ export default async function DashboardPage() {
         lots={result.data.lots}
       />
 
-      <section className="flex min-w-0 flex-col gap-3">
+      <section className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-col gap-1">
-            <h1 className="font-heading text-xl font-semibold">
+          <div className="flex flex-col gap-1.5">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight">
               Ciclos por lote
             </h1>
             <p className="text-sm text-muted-foreground">
               Etapa, dias no cocho e resultado parcial do ciclo.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Badge variant={bottleneckCount > 0 ? "destructive" : "secondary"}>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Badge variant={bottleneckCount > 0 ? "destructive" : "secondary"} className="px-2.5 py-0.5">
               {formatInteger(bottleneckCount)} gargalos
             </Badge>
-            <Badge variant={nearSaleCount > 0 ? "outline" : "secondary"}>
-              {formatInteger(nearSaleCount)} proximos da venda
+            <Badge variant={nearSaleCount > 0 ? "default" : "secondary"} className={nearSaleCount > 0 ? "bg-amber-600 hover:bg-amber-700 px-2.5 py-0.5" : "px-2.5 py-0.5"}>
+              {formatInteger(nearSaleCount)} próximos da venda
             </Badge>
-            <Badge variant="secondary">
+            <Badge variant="secondary" className="px-2.5 py-0.5 text-muted-foreground">
               {formatInteger(lotCycles.length)} ciclos
             </Badge>
           </div>
         </div>
 
         {lotCycles.length ? (
-          <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {lotCycles.map((cycle) => (
               <article
-                className={`flex min-h-[258px] flex-col rounded-xl border border-l-[3px] bg-card p-4 text-card-foreground shadow-sm ${cycleStageBorderClass(cycle.stage)}`}
+                className={`flex min-h-[258px] flex-col rounded-xl border border-l-[4px] bg-card p-5 text-card-foreground shadow-sm transition-all hover:bg-muted/10 hover:shadow-md ${cycleStageBorderClass(cycle.stage)}`}
                 key={cycle.lotId}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="truncate font-heading text-base font-semibold">
+                    <h2 className="truncate font-heading text-lg font-semibold tracking-tight">
                       {cycle.name}
                     </h2>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       {animalSpeciesLabels[cycle.species]}
                     </p>
                   </div>
-                  <Badge variant={cycleStageVariant(cycle.stage)}>
+                  <Badge variant={cycleStageVariant(cycle.stage)} className="px-2.5 py-0.5">
                     {cycle.stageLabel}
                   </Badge>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <div className="rounded-lg bg-muted/50 p-2">
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  <div className="rounded-lg bg-muted/40 p-3">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                       <ClockIcon aria-hidden="true" className="size-3.5" />
                       Dias no cocho
                     </div>
-                    <div className="mt-1 text-lg font-semibold tabular-nums">
+                    <div className="mt-1.5 text-xl font-semibold tabular-nums tracking-tight">
                       {formatInteger(cycle.daysOnFeed)}
                     </div>
                   </div>
 
-                  <div className="rounded-lg bg-muted/50 p-2">
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="rounded-lg bg-muted/40 p-3">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                       <BeefIcon aria-hidden="true" className="size-3.5" />
                       Saldo
                     </div>
-                    <div className="mt-1 text-lg font-semibold tabular-nums">
+                    <div className="mt-1.5 text-xl font-semibold tabular-nums tracking-tight">
                       {formatInteger(cycle.currentQuantity)}
-                      <span className="text-xs font-normal text-muted-foreground">
+                      <span className="text-sm font-normal text-muted-foreground">
                         {" "}
                         / {formatInteger(cycle.initialQuantity)}
                       </span>
                     </div>
                   </div>
 
-                  <div className="rounded-lg bg-muted/50 p-2">
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="rounded-lg bg-muted/40 p-3">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                       <DollarSignIcon aria-hidden="true" className="size-3.5" />
                       Custo/cab.
                     </div>
-                    <div className="mt-1 text-sm font-semibold tabular-nums">
+                    <div className="mt-1.5 text-base font-semibold tabular-nums tracking-tight">
                       {formatCurrency(cycle.costPerHead)}
                     </div>
                   </div>
 
-                  <div className="rounded-lg bg-muted/50 p-2">
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="rounded-lg bg-muted/40 p-3">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                       <FlagIcon aria-hidden="true" className="size-3.5" />
                       Vendidos
                     </div>
-                    <div className="mt-1 text-sm font-semibold tabular-nums">
+                    <div className="mt-1.5 text-base font-semibold tabular-nums tracking-tight">
                       {formatInteger(cycle.soldQuantity)}
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-4">
+                <div className="mt-auto pt-6">
                   <div className="flex items-end justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs font-medium text-muted-foreground">
                         Resultado parcial
                       </p>
                       <p
-                        className={`mt-1 truncate text-lg font-semibold tabular-nums ${resultClassName(cycle.partialResult)}`}
+                        className={`mt-1 truncate text-2xl font-bold tabular-nums tracking-tight ${resultClassName(cycle.partialResult)}`}
                       >
                         {formatCurrency(cycle.partialResult)}
                       </p>
                     </div>
-                    <Badge variant={cycle.statusVariant}>
+                    <Badge variant={cycle.statusVariant} className="mb-0.5">
                       {cycle.statusLabel}
                     </Badge>
                   </div>
-                  <div className="mt-3 h-2 rounded-full bg-muted">
+                  <div className="mt-4 h-2.5 rounded-full bg-muted overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${cycleProgressClass(cycle.stage)}`}
+                      className={`h-full rounded-full transition-all duration-500 ease-in-out ${cycleProgressClass(cycle.stage)}`}
                       style={{ width: `${cycle.progressPercent}%` }}
                     />
                   </div>

@@ -60,13 +60,13 @@ export function AppShell({ children, userEmail }: AppShellProps) {
         {/* Logo + toggle */}
         <div
           className={cn(
-            "flex h-16 items-center",
-            collapsed ? "justify-center" : "justify-between px-4"
+            "flex h-20 items-center",
+            collapsed ? "justify-center" : "justify-between px-6"
           )}
         >
           {!collapsed && (
-            <Link href="/dashboard">
-              <BrandMark className="h-8 w-auto" />
+            <Link href="/dashboard" className="transition-opacity hover:opacity-80">
+              <BrandMark className="h-12 w-auto mix-blend-multiply" />
             </Link>
           )}
           <button
@@ -82,44 +82,50 @@ export function AppShell({ children, userEmail }: AppShellProps) {
           </button>
         </div>
 
-        <div className="mx-3 border-t border-sidebar-border" />
+        <div className="mx-4 border-t border-sidebar-border" />
 
-        <nav className="flex flex-1 flex-col gap-0.5 p-2">
-          {navigation.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={collapsed ? item.label : undefined}
-              aria-current={isActive(item.href) ? "page" : undefined}
-              className={cn(
-                "flex h-9 items-center gap-2.5 rounded-lg text-sm font-medium transition-colors",
-                collapsed ? "w-9 justify-center" : "px-3",
-                isActive(item.href)
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                  : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              )}
-            >
-              <item.icon aria-hidden="true" className="size-4 shrink-0" />
-              {!collapsed && item.label}
-            </Link>
-          ))}
+        <nav className="flex flex-1 flex-col gap-1 p-3">
+          {navigation.map((item) => {
+            const active = isActive(item.href)
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={collapsed ? item.label : undefined}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-all duration-200",
+                  collapsed ? "w-10 justify-center" : "px-3.5",
+                  active
+                    ? "bg-primary/[0.08] text-primary"
+                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                )}
+              >
+                <item.icon
+                  aria-hidden="true"
+                  className={cn("size-4.5 shrink-0 transition-colors", active ? "text-primary" : "text-sidebar-foreground/70")}
+                />
+                {!collapsed && item.label}
+              </Link>
+            )
+          })}
         </nav>
 
         {/* Footer */}
         <div
           className={cn(
-            "flex flex-col gap-2 border-t border-sidebar-border p-2",
+            "flex flex-col gap-2 border-t border-sidebar-border p-3",
             collapsed && "items-center"
           )}
         >
           {!collapsed && (
-            <p className="truncate px-1 text-xs text-sidebar-foreground/40">{userEmail}</p>
+            <p className="truncate px-2 text-xs font-medium text-sidebar-foreground/50">{userEmail}</p>
           )}
           <LogoutButton
             iconOnly={collapsed}
             className={cn(
-              "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              collapsed ? "size-9" : "w-full justify-start"
+              "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              collapsed ? "size-10" : "w-full justify-start px-2"
             )}
             variant="ghost"
           />
@@ -130,13 +136,13 @@ export function AppShell({ children, userEmail }: AppShellProps) {
         {/* Header mobile */}
         <header className="flex h-14 items-center justify-between border-b bg-background px-4 lg:hidden">
           <Link href="/dashboard">
-            <BrandMark className="h-7 w-auto" />
+            <BrandMark className="h-10 w-auto" />
           </Link>
           <LogoutButton iconOnly variant="outline" />
         </header>
 
         {/* Nav mobile */}
-        <nav className="flex max-w-full gap-1.5 overflow-x-auto border-b bg-background px-3 py-2 lg:hidden">
+        <nav className="flex max-w-full gap-1.5 overflow-x-auto border-b bg-background px-4 py-2.5 lg:hidden">
           {navigation.map((item) => (
             <Link
               key={item.href}
@@ -155,7 +161,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
           ))}
         </nav>
 
-        <main className="mx-auto flex w-full max-w-screen-2xl min-w-0 flex-1 flex-col overflow-y-auto px-3 py-5 [scrollbar-gutter:stable] sm:px-6 sm:py-6 lg:px-8">
+        <main className="mx-auto flex w-full max-w-screen-2xl min-w-0 flex-1 flex-col overflow-y-auto px-4 py-6 [scrollbar-gutter:stable] sm:px-6 sm:py-8 lg:px-8 lg:py-10">
           {children}
         </main>
         <AiChatWidget />

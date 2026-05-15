@@ -14,8 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AgroGest Web",
-  description: "Gestão agropecuária SaaS com Next.js e Supabase.",
+  title: "AgroGest | Gestão que faz o campo avançar",
+  description:
+    "Gestão agropecuária prática e confiável para organizar dados do campo e transformar a rotina rural em decisões estratégicas.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -33,9 +34,9 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full overflow-hidden antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} antialiased`}
     >
-      <body className="h-full w-full overflow-hidden">
+      <body className="min-h-screen bg-background text-foreground">
         {children}
         <Toaster position="top-right" richColors />
       </body>

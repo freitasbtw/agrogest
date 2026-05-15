@@ -57,7 +57,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
         </div>
       </div>
 
-      <main className="flex min-h-dvh flex-col bg-[radial-gradient(circle_at_top_right,oklch(0.94_0.025_100)_0,transparent_34%),linear-gradient(180deg,oklch(0.988_0.005_100),oklch(0.965_0.014_108))] px-4 py-8 sm:px-6 lg:px-10">
+      <main className="flex min-h-dvh flex-col bg-background px-4 py-8 sm:px-6 lg:px-10">
         <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col justify-center gap-8">
           <div className="flex justify-center lg:hidden">
             <Link href="/dashboard">
