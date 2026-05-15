@@ -9,6 +9,8 @@ export type AggregatedFinancialHistoryMonth = {
   revenue: number
 }
 
+export type FinancialHistoryChartMonth = AggregatedFinancialHistoryMonth
+
 export function formatMonthKey(date: Date): string {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, "0")
@@ -30,16 +32,6 @@ export function formatFinancialHistoryMonth(value: string): string {
   }).format(new Date(`${value}-01T00:00:00`))
 }
 
-function monthRange(start: string, end: string): string[] {
-  const months: string[] = []
-
-  for (let current = start; current <= end; current = addMonths(current, 1)) {
-    months.push(current)
-  }
-
-  return months
-}
-
 function periodLength(period: string): number {
   const parsed = Number(period)
 
@@ -55,52 +47,68 @@ export function aggregateFinancialHistory({
   period: string
   referenceMonth?: string
 }): AggregatedFinancialHistoryMonth[] {
-  const sortedMonths = Array.from(new Set(history.map((point) => point.month))).sort()
-  const lastHistoricalMonth = sortedMonths.at(-1)
-
-  if (period === "all" && !lastHistoricalMonth) {
+  if (history.length === 0) {
     return []
   }
 
+  const sortedMonths = Array.from(new Set(history.map((point) => point.month))).sort()
   const firstMonth =
     period === "all"
       ? sortedMonths[0]
       : addMonths(referenceMonth, -(periodLength(period) - 1))
-  const lastMonth = period === "all" ? lastHistoricalMonth : referenceMonth
+  const lastMonth = period === "all" ? sortedMonths.at(-1) : referenceMonth
 
   if (!firstMonth || !lastMonth) {
     return []
   }
 
-  const months = monthRange(firstMonth, lastMonth)
-  const valuesByMonth = new Map<string, AggregatedFinancialHistoryMonth>(
-    months.map((month) => [
-      month,
-      {
-        cost: 0,
-        label: formatFinancialHistoryMonth(month),
-        loss: 0,
-        month,
-        result: 0,
-        revenue: 0,
-      },
-    ])
-  )
+  const valuesByMonth = new Map<string, AggregatedFinancialHistoryMonth>()
 
   for (const point of history) {
     if (point.month < firstMonth || point.month > lastMonth) {
       continue
     }
 
-    const current = valuesByMonth.get(point.month)
-
-    if (!current) continue
+    const current =
+      valuesByMonth.get(point.month) ??
+      ({
+        cost: 0,
+        label: formatFinancialHistoryMonth(point.month),
+        loss: 0,
+        month: point.month,
+        result: 0,
+        revenue: 0,
+      } satisfies AggregatedFinancialHistoryMonth)
 
     current.cost += point.cost
     current.loss += point.loss
     current.revenue += point.revenue
     current.result = current.revenue - current.cost - current.loss
+    valuesByMonth.set(point.month, current)
   }
 
-  return Array.from(valuesByMonth.values())
+  return Array.from(valuesByMonth.values()).sort((a, b) =>
+    a.month.localeCompare(b.month)
+  )
+}
+
+function negativeChartValue(value: number): number {
+  return value === 0 ? 0 : -value
+}
+
+export function buildFinancialHistoryChartData(
+  months: AggregatedFinancialHistoryMonth[]
+): FinancialHistoryChartMonth[] {
+  let accumulatedResult = 0
+
+  return months.map((month) => {
+    accumulatedResult += month.revenue - month.cost - month.loss
+
+    return {
+      ...month,
+      cost: negativeChartValue(month.cost),
+      loss: negativeChartValue(month.loss),
+      result: accumulatedResult,
+    }
+  })
 }

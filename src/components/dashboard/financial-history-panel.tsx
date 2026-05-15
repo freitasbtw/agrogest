@@ -7,6 +7,7 @@ import {
   ComposedChart,
   Legend,
   Line,
+  ReferenceLine,
   XAxis,
   YAxis,
 } from "recharts"
@@ -21,7 +22,6 @@ import {
 import {
   ChartContainer,
   ChartTooltip,
-  ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
 import {
@@ -32,7 +32,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { aggregateFinancialHistory } from "@/lib/data/financial-history"
+import {
+  aggregateFinancialHistory,
+  buildFinancialHistoryChartData,
+} from "@/lib/data/financial-history"
 import type { FinancialHistoryPoint } from "@/lib/data/agro"
 import type { AnimalLot, Farm } from "@/lib/supabase/database.types"
 
@@ -45,9 +48,24 @@ type FinancialHistoryPanelProps = {
 const chartConfig = {
   cost: { color: "#ff6f1e", label: "Custos" },
   loss: { color: "oklch(0.577 0.245 27.325)", label: "Perdas" },
-  result: { color: "#0c502f", label: "Resultado" },
+  result: { color: "#0c502f", label: "Resultado acumulado" },
   revenue: { color: "#00bf63", label: "Receita" },
 } satisfies ChartConfig
+
+const tooltipOrder = ["revenue", "cost", "loss", "result"] as const
+const tooltipLabels: Record<(typeof tooltipOrder)[number], string> = {
+  cost: "Custos",
+  loss: "Perdas",
+  result: "Resultado acumulado",
+  revenue: "Receita",
+}
+
+type FinancialTooltipPayloadItem = {
+  color?: string
+  dataKey?: number | string
+  payload?: { label?: string }
+  value?: number | string
+}
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat("pt-BR", {
@@ -55,6 +73,72 @@ function formatCurrency(value: number): string {
     maximumFractionDigits: 0,
     style: "currency",
   }).format(value)
+}
+
+function FinancialHistoryTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean
+  payload?: FinancialTooltipPayloadItem[]
+}) {
+  if (!active || !payload?.length) {
+    return null
+  }
+
+  const payloadByKey = new Map(
+    payload.map((item) => [String(item.dataKey), item])
+  )
+  const items = tooltipOrder
+    .map((key) => {
+      const item = payloadByKey.get(key)
+      const value = item?.value
+
+      if (typeof value !== "number" || (key !== "result" && value === 0)) {
+        return null
+      }
+
+      return {
+        color: item?.color ?? `var(--color-${key})`,
+        key,
+        label: tooltipLabels[key],
+        value,
+      }
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+
+  if (items.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="min-w-56 rounded-lg border border-border/50 bg-background px-3 py-2 text-xs shadow-xl">
+      <div className="font-semibold">{payload[0]?.payload?.label}</div>
+      <div className="mt-2 grid gap-1.5">
+        {items.map((item) => (
+          <div
+            className={`flex items-center justify-between gap-6 ${
+              item.key === "result" ? "mt-1.5 border-t border-border/60 pt-1.5" : ""
+            }`}
+            key={item.key}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className="size-2.5 shrink-0 rounded-[2px]"
+                style={{ backgroundColor: item.color }}
+              />
+              <span className="truncate text-muted-foreground">
+                {item.label}
+              </span>
+            </div>
+            <span className="font-mono font-medium tabular-nums text-foreground">
+              {formatCurrency(item.value)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export function FinancialHistoryPanel({
@@ -99,6 +183,7 @@ export function FinancialHistoryPanel({
     }),
     { cost: 0, loss: 0, result: 0, revenue: 0 }
   )
+  const chartData = buildFinancialHistoryChartData(monthlyData)
 
   function updateFarm(value: string) {
     setSelectedFarmId(value)
@@ -116,8 +201,8 @@ export function FinancialHistoryPanel({
             </p>
           </div>
           <p className="text-sm text-muted-foreground">
-            Historico mensal consolidado por vendas, despesas rateadas e
-            perdas.
+            Historico mensal consolidado por vendas, custos de compra,
+            despesas rateadas e perdas.
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-3 lg:min-w-[560px]">
@@ -225,7 +310,7 @@ export function FinancialHistoryPanel({
         <CardHeader>
           <CardTitle>Serie historica mensal</CardTitle>
           <CardDescription>
-            Meses sem movimento aparecem zerados para nao parecer erro.
+            Apenas meses com movimento aparecem na serie.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -235,7 +320,7 @@ export function FinancialHistoryPanel({
               config={chartConfig}
               initialDimension={{ height: 320, width: 900 }}
             >
-              <ComposedChart accessibilityLayer data={monthlyData}>
+              <ComposedChart accessibilityLayer data={chartData}>
                 <CartesianGrid vertical={false} />
                 <XAxis
                   axisLine={false}
@@ -249,8 +334,15 @@ export function FinancialHistoryPanel({
                   tickLine={false}
                   width={88}
                 />
-                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartTooltip content={<FinancialHistoryTooltip />} />
                 <Legend />
+                <ReferenceLine
+                  ifOverflow="extendDomain"
+                  stroke="var(--foreground)"
+                  strokeOpacity={0.7}
+                  strokeWidth={1.5}
+                  y={0}
+                />
                 <Bar
                   dataKey="revenue"
                   fill="var(--color-revenue)"
@@ -261,17 +353,17 @@ export function FinancialHistoryPanel({
                   dataKey="cost"
                   fill="var(--color-cost)"
                   name="Custos"
-                  radius={[4, 4, 0, 0]}
+                  radius={[0, 0, 4, 4]}
                 />
                 <Bar
                   dataKey="loss"
                   fill="var(--color-loss)"
                   name="Perdas"
-                  radius={[4, 4, 0, 0]}
+                  radius={[0, 0, 4, 4]}
                 />
                 <Line
                   dataKey="result"
-                  name="Resultado"
+                  name="Resultado acumulado"
                   stroke="var(--color-result)"
                   strokeWidth={2}
                   type="monotone"

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { AnimalLot } from "@/lib/supabase/database.types"
 
-import { buildLotCycleData } from "./agro"
+import { buildFinancialHistory, buildLotCycleData } from "./agro"
 
 function makeLot(overrides: Partial<AnimalLot> = {}): AnimalLot {
   return {
@@ -78,5 +78,102 @@ describe("dashboard lot cycles", () => {
 
     expect(cycle.stage).toBe("venda")
     expect(cycle.daysOnFeed).toBe(59)
+  })
+})
+
+describe("dashboard financial history", () => {
+  it("lanca o custo de compra do lote no mes de entrada", () => {
+    const history = buildFinancialHistory({
+      animalLosses: [],
+      animals: [],
+      expenseAllocations: [],
+      expenses: [],
+      lotLosses: [],
+      lots: [
+        makeLot({
+          entry_date: "2023-05-20",
+          farm_id: "farm-a",
+          id: "lot-a",
+          initial_cost: 95_000,
+        }),
+      ],
+      sales: [],
+    })
+
+    expect(history).toEqual([
+      {
+        cost: 95_000,
+        farmId: "farm-a",
+        loss: 0,
+        lotId: "lot-a",
+        month: "2023-05",
+        result: -95_000,
+        revenue: 0,
+      },
+    ])
+  })
+
+  it("nao duplica custo de animais que ja pertencem a um lote", () => {
+    const history = buildFinancialHistory({
+      animalLosses: [],
+      animals: [
+        {
+          entry_date: "2023-05-20",
+          farm_id: "farm-a",
+          initial_cost: 9_500,
+          lot_id: "lot-a",
+        },
+      ],
+      expenseAllocations: [],
+      expenses: [],
+      lotLosses: [],
+      lots: [
+        makeLot({
+          entry_date: "2023-05-20",
+          farm_id: "farm-a",
+          id: "lot-a",
+          initial_cost: 95_000,
+        }),
+      ],
+      sales: [],
+    })
+
+    expect(history).toHaveLength(1)
+    expect(history[0]).toMatchObject({
+      cost: 95_000,
+      lotId: "lot-a",
+      month: "2023-05",
+    })
+  })
+
+  it("inclui custo de compra de animal avulso em todos os lotes", () => {
+    const history = buildFinancialHistory({
+      animalLosses: [],
+      animals: [
+        {
+          entry_date: "2023-04-15",
+          farm_id: "farm-a",
+          initial_cost: 7_000,
+          lot_id: null,
+        },
+      ],
+      expenseAllocations: [],
+      expenses: [],
+      lotLosses: [],
+      lots: [],
+      sales: [],
+    })
+
+    expect(history).toEqual([
+      {
+        cost: 7_000,
+        farmId: "farm-a",
+        loss: 0,
+        lotId: null,
+        month: "2023-04",
+        result: -7_000,
+        revenue: 0,
+      },
+    ])
   })
 })

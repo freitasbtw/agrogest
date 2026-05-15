@@ -31,6 +31,7 @@ import {
 } from "@/lib/audit/resource-types"
 import type { PaginationMeta } from "@/lib/api/pagination"
 import { paginationMeta } from "@/lib/api/pagination"
+import { aggregateFinancialHistory } from "@/lib/data/financial-history"
 
 export type AgroDataResult<T> =
   | { data: T; isConfigured: true; error: null }
@@ -445,48 +446,6 @@ function buildCycleFunnel(
   })
 }
 
-function buildMonthlyFinancials(
-  sales: Array<{
-    lot_id: string
-    sale_date: string
-    price_per_arroba: number
-    average_weight_kg: number
-    disclassification_discount: number
-    quantity_sold: number
-  }>,
-  expenses: Array<{ amount: number; expense_date: string }>
-): MonthlyFinancial[] {
-  const monthMap = new Map<string, { revenue: number; cost: number }>()
-
-  for (const sale of sales) {
-    const month = sale.sale_date.substring(0, 7)
-    const { netRevenue } = calculateLotSaleFinancials({
-      averageWeightKg: sale.average_weight_kg,
-      disclassificationDiscount: sale.disclassification_discount,
-      pricePerArroba: sale.price_per_arroba,
-      quantitySold: sale.quantity_sold,
-    })
-    const current = monthMap.get(month) ?? { revenue: 0, cost: 0 }
-    monthMap.set(month, { ...current, revenue: current.revenue + netRevenue })
-  }
-
-  for (const expense of expenses) {
-    const month = expense.expense_date.substring(0, 7)
-    const current = monthMap.get(month) ?? { revenue: 0, cost: 0 }
-    monthMap.set(month, { ...current, cost: current.cost + expense.amount })
-  }
-
-  return Array.from(monthMap.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .slice(-6)
-    .map(([month, { revenue, cost }]) => ({
-      cost,
-      month,
-      result: revenue - cost,
-      revenue,
-    }))
-}
-
 function addFinancialHistoryValue(
   map: Map<string, FinancialHistoryPoint>,
   input: {
@@ -521,8 +480,9 @@ function addFinancialHistoryValue(
   map.set(key, next)
 }
 
-function buildFinancialHistory({
+export function buildFinancialHistory({
   animalLosses,
+  animals,
   expenseAllocations,
   expenses,
   lotLosses,
@@ -530,6 +490,12 @@ function buildFinancialHistory({
   sales,
 }: {
   animalLosses: DashboardAnimalLossInput[]
+  animals: Array<{
+    entry_date: string
+    farm_id: string | null
+    initial_cost: number
+    lot_id: string | null
+  }>
   expenseAllocations: DashboardExpenseAllocationInput[]
   expenses: Array<{ amount: number; expense_date: string; id: string }>
   lotLosses: DashboardLotLossInput[]
@@ -546,6 +512,28 @@ function buildFinancialHistory({
   const history = new Map<string, FinancialHistoryPoint>()
   const lotById = new Map(lots.map((lot) => [lot.id, lot]))
   const expenseById = new Map(expenses.map((expense) => [expense.id, expense]))
+
+  for (const lot of lots) {
+    if (lot.initial_cost <= 0) continue
+
+    addFinancialHistoryValue(history, {
+      cost: lot.initial_cost,
+      farmId: lot.farm_id,
+      lotId: lot.id,
+      month: lot.entry_date.substring(0, 7),
+    })
+  }
+
+  for (const animal of animals) {
+    if (animal.lot_id !== null || animal.initial_cost <= 0) continue
+
+    addFinancialHistoryValue(history, {
+      cost: animal.initial_cost,
+      farmId: animal.farm_id,
+      lotId: null,
+      month: animal.entry_date.substring(0, 7),
+    })
+  }
 
   for (const allocation of expenseAllocations) {
     const expense = allocation.expense_id
@@ -1293,20 +1281,29 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     expenseAllocations
   )
 
+  const financialHistory = buildFinancialHistory({
+    animalLosses,
+    animals: animalsResult.data ?? [],
+    expenseAllocations,
+    expenses,
+    lotLosses,
+    lots,
+    sales,
+  })
+  const monthlyFinancials = aggregateFinancialHistory({
+    history: financialHistory,
+    period: "6",
+  }).map(({ cost, month, result, revenue }) => ({
+    cost,
+    month,
+    result,
+    revenue,
+  }))
+
   const data: DashboardData = {
     ...baseData,
-    financialHistory: buildFinancialHistory({
-      animalLosses,
-      expenseAllocations,
-      expenses,
-      lotLosses,
-      lots,
-      sales,
-    }),
-    monthlyFinancials: buildMonthlyFinancials(
-      sales,
-      expenses
-    ),
+    financialHistory,
+    monthlyFinancials,
   }
 
   if (errors.length > 0) {

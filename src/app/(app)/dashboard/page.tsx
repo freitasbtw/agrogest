@@ -101,7 +101,8 @@ function buildProducerSummaryCards(
   )
   const costPerArroba =
     totalActiveArrobas > 0 ? totalActiveCost / totalActiveArrobas : 0
-  const currentMargin = lotCycles.reduce(
+  const hasActiveCycles = activeCycles.length > 0
+  const currentMargin = activeCycles.reduce(
     (total, cycle) => total + cycle.partialResult,
     0
   )
@@ -127,9 +128,6 @@ function buildProducerSummaryCards(
       ? breakEvenValues.reduce((total, value) => total + value, 0) /
         breakEvenValues.length
       : 0
-  const riskCount = lotCycles.filter(
-    (cycle) => cycle.statusLabel === "Gargalo" || cycle.partialResult < 0
-  ).length
 
   return [
     {
@@ -151,13 +149,21 @@ function buildProducerSummaryCards(
       value: totalActiveArrobas > 0 ? formatCurrency(costPerArroba) : "-",
     },
     {
-      description: `${formatSignedCurrency(marginVariation)} vs mes anterior`,
+      description: hasActiveCycles
+        ? `${formatSignedCurrency(marginVariation)} vs mes anterior`
+        : "Sem lotes ativos",
       href: "/analytics",
       icon: ArrowUpRightIcon,
       label: "Margem atual",
-      tone: currentMargin >= 0 ? "good" : "bad",
-      trend: marginVariation > 0 ? "up" : marginVariation < 0 ? "down" : "flat",
-      value: formatCurrency(currentMargin),
+      tone: !hasActiveCycles ? "neutral" : currentMargin >= 0 ? "good" : "bad",
+      trend: !hasActiveCycles
+        ? "flat"
+        : marginVariation > 0
+          ? "up"
+          : marginVariation < 0
+            ? "down"
+            : "flat",
+      value: hasActiveCycles ? formatCurrency(currentMargin) : "-",
     },
     {
       description: "Preco minimo medio dos lotes ativos",
@@ -167,16 +173,6 @@ function buildProducerSummaryCards(
       tone: "neutral",
       trend: "flat",
       value: averageBreakEven > 0 ? `${formatCurrency(averageBreakEven)}/@` : "-",
-    },
-    {
-      description:
-        riskCount > 0 ? `${formatInteger(riskCount)} exige acao` : "Sem alerta critico",
-      href: "/analytics",
-      icon: ClockIcon,
-      label: "Lotes em risco",
-      tone: riskCount > 0 ? "bad" : "good",
-      trend: riskCount > 0 ? "down" : "flat",
-      value: formatInteger(riskCount),
     },
   ]
 }
@@ -232,10 +228,10 @@ export default async function DashboardPage() {
             </p>
           </div>
           <p className="text-sm text-muted-foreground">
-            Cinco indicadores para decidir a proxima acao.
+            Quatro indicadores para decidir a proxima acao.
           </p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {producerSummaryCards.map((card) => {
             const TrendIcon = trendIcon(card.trend)
 
