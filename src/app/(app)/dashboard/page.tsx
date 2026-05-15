@@ -23,6 +23,7 @@ import {
   type DashboardLotCycleStage,
 } from "@/lib/data/agro"
 import { getOnboardingState } from "@/lib/data/onboarding"
+import { cn } from "@/lib/utils"
 
 function formatInteger(value: number): string {
   return new Intl.NumberFormat("pt-BR").format(value)
@@ -180,12 +181,12 @@ function buildProducerSummaryCards(
   ]
 }
 
-function cycleStageVariant(
-  stage: DashboardLotCycleStage
-): "default" | "outline" | "secondary" {
-  if (stage === "compra") return "outline"
-  if (stage === "venda") return "secondary"
-  return "default"
+function cycleStageBadgeClass(stage: DashboardLotCycleStage): string {
+  if (stage === "compra")
+    return "border-accent/30 bg-accent/10 text-accent"
+  if (stage === "venda")
+    return "border-border bg-muted text-muted-foreground"
+  return "border-primary/30 bg-primary/10 text-primary"
 }
 
 function cycleStageBorderClass(stage: DashboardLotCycleStage): string {
@@ -292,7 +293,14 @@ export default async function DashboardPage() {
             <Badge variant={bottleneckCount > 0 ? "destructive" : "secondary"} className="px-2.5 py-0.5">
               {formatInteger(bottleneckCount)} gargalos
             </Badge>
-            <Badge variant={nearSaleCount > 0 ? "default" : "secondary"} className={nearSaleCount > 0 ? "bg-amber-600 hover:bg-amber-700 px-2.5 py-0.5" : "px-2.5 py-0.5"}>
+            <Badge
+              variant={nearSaleCount > 0 ? "default" : "secondary"}
+              className={cn(
+                "px-2.5 py-0.5",
+                nearSaleCount > 0 &&
+                  "bg-accent text-accent-foreground hover:bg-accent/90"
+              )}
+            >
               {formatInteger(nearSaleCount)} próximos da venda
             </Badge>
             <Badge variant="secondary" className="px-2.5 py-0.5 text-muted-foreground">
@@ -317,7 +325,13 @@ export default async function DashboardPage() {
                       {animalSpeciesLabels[cycle.species]}
                     </p>
                   </div>
-                  <Badge variant={cycleStageVariant(cycle.stage)} className="px-2.5 py-0.5">
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "border px-2.5 py-0.5",
+                      cycleStageBadgeClass(cycle.stage)
+                    )}
+                  >
                     {cycle.stageLabel}
                   </Badge>
                 </div>

@@ -104,23 +104,24 @@ export function AiChatWidget() {
   return (
     <div className="fixed right-4 bottom-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-3">
       {open && (
-        <section className="flex h-[min(620px,calc(100vh-7rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-xl">
-          <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
+        <section className="flex h-[min(620px,calc(100vh-7rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl shadow-primary/10">
+          <header className="flex items-center justify-between gap-3 border-b border-primary/10 bg-primary px-4 py-3 text-primary-foreground">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-white/15 text-white">
                 <BotIcon className="size-4" />
               </span>
               <div className="min-w-0">
                 <h2 className="truncate font-heading text-sm font-semibold">
                   Assistente AgroGest
                 </h2>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="truncate text-xs text-primary-foreground/75">
                   Respostas gerais, sem consulta aos seus dados reais.
                 </p>
               </div>
             </div>
             <Button
               aria-label="Fechar chat IA"
+              className="text-primary-foreground/85 hover:bg-white/10 hover:text-white"
               onClick={() => setOpen(false)}
               size="icon-sm"
               type="button"
@@ -207,7 +208,7 @@ export function AiChatWidget() {
       <Button
         aria-expanded={open}
         aria-label={open ? "Fechar chat IA" : "Abrir chat IA"}
-        className="size-12 rounded-full shadow-lg"
+        className="size-12 rounded-full shadow-lg shadow-primary/30 ring-2 ring-accent/40 ring-offset-2 ring-offset-background"
         onClick={() => setOpen((current) => !current)}
         type="button"
       >

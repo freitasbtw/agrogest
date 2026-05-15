@@ -7,6 +7,7 @@ import {
   LoaderCircleIcon,
   PencilIcon,
   PlusIcon,
+  ReceiptTextIcon,
   SearchIcon,
   Trash2Icon,
   UsersIcon,
@@ -35,6 +36,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { EmptyState } from "@/components/ui/empty-state"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -766,7 +768,7 @@ export function ExpensesManager({
       </Card>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
-        <Card>
+        <Card className="order-2 xl:order-1">
           <CardHeader>
             <CardTitle>Nova despesa do lote</CardTitle>
             <CardDescription>
@@ -888,7 +890,7 @@ export function ExpensesManager({
           </CardContent>
         </Card>
 
-        <Card className="min-w-0">
+        <Card className="order-1 min-w-0 xl:order-2">
           <CardHeader>
             <CardTitle>Despesas lancadas</CardTitle>
             <CardDescription>
@@ -984,13 +986,20 @@ export function ExpensesManager({
                   })
                 ) : (
                   <TableRow>
-                    <TableCell
-                      className="h-28 text-center text-muted-foreground"
-                      colSpan={5}
-                    >
-                      {expenseSearch
-                        ? `Nenhuma despesa encontrada para "${expenseSearch}".`
-                        : "Nenhuma despesa lancada."}
+                    <TableCell className="whitespace-normal text-center" colSpan={5}>
+                      <EmptyState
+                        description={
+                          expenseSearch
+                            ? "Tente uma busca mais ampla ou limpe o filtro."
+                            : "Lance a primeira despesa no formulario de cadastro."
+                        }
+                        icon={ReceiptTextIcon}
+                        title={
+                          expenseSearch
+                            ? `Nenhum resultado para "${expenseSearch}"`
+                            : "Nenhuma despesa lancada"
+                        }
+                      />
                     </TableCell>
                   </TableRow>
                 )}

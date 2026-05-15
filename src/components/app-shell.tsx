@@ -201,7 +201,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
           ))}
         </nav>
 
-        <main className="mx-auto flex w-full max-w-screen-2xl min-w-0 flex-1 flex-col overflow-y-auto px-4 py-6 [scrollbar-gutter:stable] sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-6 [scrollbar-gutter:stable] sm:px-6 sm:py-8 lg:px-8 lg:py-10">
           {children}
         </main>
         <AiChatWidget />
