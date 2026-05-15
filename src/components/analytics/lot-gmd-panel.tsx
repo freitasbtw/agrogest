@@ -109,60 +109,61 @@ export function LotGmdPanel({ lots, sales }: LotGmdPanelProps) {
     targetWeightKg: summary.targetWeightKg,
   }))
 
+  const partialHistoryCount = summaries.filter(
+    (summary) => summary.status === "historico_parcial"
+  ).length
+
   return (
-    <section className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="font-heading text-lg font-semibold">
-            GMD real vs meta
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Compara peso vivo observado na venda com a curva-meta de ganho medio diario.
-          </p>
-        </div>
-        <GmdTargetField
-          className="w-full max-w-64"
-          id="target-gmd"
-          isUsingDefault={isUsingDefaultGmd}
-          label="Meta GMD kg/dia"
-          onReset={resetDefaultGmd}
-          onValueChange={setCustomTargetDailyGainKg}
-          value={targetDailyGainKg}
-        />
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardDescription>GMD medio medido</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
+    <section className="flex min-w-0 flex-col gap-3">
+      <Card size="sm">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <CardTitle className="font-heading text-lg font-semibold">
+              GMD real vs meta
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Compara peso vivo observado na venda com a curva-meta de ganho medio diario.
+            </CardDescription>
+          </div>
+          <GmdTargetField
+            className="w-full shrink-0 sm:w-60"
+            id="target-gmd"
+            isUsingDefault={isUsingDefaultGmd}
+            label="Meta GMD kg/dia"
+            onReset={resetDefaultGmd}
+            onValueChange={setCustomTargetDailyGainKg}
+            value={targetDailyGainKg}
+          />
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 divide-y rounded-lg border bg-muted/30 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="px-4 py-3">
+            <p className="text-xs font-medium text-muted-foreground">
+              GMD medio medido
+            </p>
+            <p className="mt-0.5 font-heading text-xl font-semibold tabular-nums">
               {averageGmd === null ? "-" : `${formatNumber(averageGmd)} kg/dia`}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardDescription>Abaixo da meta</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
+            </p>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-xs font-medium text-muted-foreground">
+              Abaixo da meta
+            </p>
+            <p className="mt-0.5 font-heading text-xl font-semibold tabular-nums">
               {belowTargetCount}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardDescription>Historico parcial</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
-              {
-                summaries.filter(
-                  (summary) => summary.status === "historico_parcial"
-                ).length
-              }
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
+            </p>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-xs font-medium text-muted-foreground">
+              Historico parcial
+            </p>
+            <p className="mt-0.5 font-heading text-xl font-semibold tabular-nums">
+              {partialHistoryCount}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
 
-      <Card>
+      <Card size="sm">
         <CardHeader>
           <CardTitle>Curva real x curva-meta</CardTitle>
           <CardDescription>
@@ -172,9 +173,9 @@ export function LotGmdPanel({ lots, sales }: LotGmdPanelProps) {
         <CardContent>
           {chartData.length ? (
             <ChartContainer
-              className="h-[320px] w-full"
+              className="h-[280px] w-full"
               config={chartConfig}
-              initialDimension={{ height: 320, width: 900 }}
+              initialDimension={{ height: 280, width: 900 }}
             >
               <LineChart accessibilityLayer data={chartData}>
                 <CartesianGrid vertical={false} />
@@ -210,14 +211,14 @@ export function LotGmdPanel({ lots, sales }: LotGmdPanelProps) {
               </LineChart>
             </ChartContainer>
           ) : (
-            <div className="flex min-h-44 items-center justify-center rounded-lg border bg-muted/20 text-sm text-muted-foreground">
+            <div className="flex min-h-40 items-center justify-center rounded-lg border bg-muted/20 text-sm text-muted-foreground">
               Cadastre lotes para visualizar a curva de GMD.
             </div>
           )}
         </CardContent>
       </Card>
 
-      <Card>
+      <Card size="sm">
         <CardHeader>
           <CardTitle>Desvios por lote</CardTitle>
           <CardDescription>

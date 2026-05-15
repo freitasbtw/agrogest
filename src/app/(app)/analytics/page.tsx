@@ -171,8 +171,11 @@ export default async function AnalyticsPage() {
   const riskCount = lotMargins.filter((summary) => summary.status === "prejuizo")
     .length
 
+  const triggerClass =
+    "data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm"
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeader
         description="Acompanhe margem, receita esperada e custo acumulado por lote."
         icon={ChartNoAxesCombinedIcon}
@@ -186,30 +189,30 @@ export default async function AnalyticsPage() {
       {errors.length > 0 && <SetupNotice message={errors.join(" ")} />}
       <Tabs defaultValue="margem">
         <div className="overflow-x-auto">
-          <TabsList className="w-max bg-primary/[0.06] p-1">
-            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="margem">Margem</TabsTrigger>
-            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="gmd">GMD</TabsTrigger>
-            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="custo">Custo/@</TabsTrigger>
-            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="riscos">Riscos</TabsTrigger>
-            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="benchmark">Benchmark</TabsTrigger>
-            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="fluxo">Fluxo</TabsTrigger>
-            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="simulador">Simulador</TabsTrigger>
+          <TabsList className="w-max bg-primary/[0.06] p-[3px]">
+            <TabsTrigger className={triggerClass} value="margem">Margem</TabsTrigger>
+            <TabsTrigger className={triggerClass} value="gmd">GMD</TabsTrigger>
+            <TabsTrigger className={triggerClass} value="custo">Custo/@</TabsTrigger>
+            <TabsTrigger className={triggerClass} value="riscos">Riscos</TabsTrigger>
+            <TabsTrigger className={triggerClass} value="benchmark">Benchmark</TabsTrigger>
+            <TabsTrigger className={triggerClass} value="fluxo">Fluxo</TabsTrigger>
+            <TabsTrigger className={triggerClass} value="simulador">Simulador</TabsTrigger>
           </TabsList>
         </div>
-        <TabsContent value="margem" className="mt-6">
+        <TabsContent value="margem" className="mt-4">
           <LotMarginPanel summaries={lotMargins} />
         </TabsContent>
-        <TabsContent value="gmd" className="mt-6">
+        <TabsContent value="gmd" className="mt-4">
           <LotGmdPanel lots={lotGmdLots} sales={lotGmdSales} />
         </TabsContent>
-        <TabsContent value="custo" className="mt-6">
+        <TabsContent value="custo" className="mt-4">
           <LotCostPerArrobaPanel
             expenseAllocations={lotCostExpenseAllocations}
             lots={lotCostLots}
             sales={lotCostSales}
           />
         </TabsContent>
-        <TabsContent value="riscos" className="mt-6">
+        <TabsContent value="riscos" className="mt-4">
           <LotRiskAlertsPanel
             costExpenseAllocations={lotCostExpenseAllocations}
             costLots={lotCostLots}
@@ -220,7 +223,7 @@ export default async function AnalyticsPage() {
             margins={lotMargins}
           />
         </TabsContent>
-        <TabsContent value="benchmark" className="mt-6">
+        <TabsContent value="benchmark" className="mt-4">
           <LotBenchmarkPanel
             benchmarkLots={lotBenchmarkLots}
             costExpenseAllocations={lotCostExpenseAllocations}
@@ -231,10 +234,10 @@ export default async function AnalyticsPage() {
             margins={lotMargins}
           />
         </TabsContent>
-        <TabsContent value="fluxo" className="mt-6">
+        <TabsContent value="fluxo" className="mt-4">
           <ProjectedCashFlowPanel lots={lotCashFlowLots} />
         </TabsContent>
-        <TabsContent value="simulador" className="mt-6">
+        <TabsContent value="simulador" className="mt-4">
           <SaleSimulatorPanel />
         </TabsContent>
       </Tabs>

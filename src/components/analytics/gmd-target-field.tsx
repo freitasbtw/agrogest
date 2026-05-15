@@ -77,10 +77,16 @@ export function GmdTargetField({
     }
   }
 
+  const helperText = isUsingDefault
+    ? `Padrao: ${defaultGmdProjection.category}, ${defaultGmdProjection.breed}, ${defaultGmdProjection.system}.`
+    : "Usando valor ajustado para esta projecao."
+
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-1", className)}>
       <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id}>{label}</Label>
+        <Label className="text-xs font-medium text-muted-foreground" htmlFor={id}>
+          {label}
+        </Label>
         <Badge variant={isUsingDefault ? "secondary" : "outline"}>
           {isUsingDefault ? "Padrao" : "Personalizado"}
         </Badge>
@@ -109,10 +115,8 @@ export function GmdTargetField({
           </Button>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">
-        {isUsingDefault
-          ? `Usando padrao: ${defaultGmdProjection.category}, ${defaultGmdProjection.breed}, ${defaultGmdProjection.system}.`
-          : "Usando valor ajustado para esta projecao."}
+      <p className="text-[11px] leading-snug text-muted-foreground" title={helperText}>
+        {helperText}
       </p>
     </div>
   )
