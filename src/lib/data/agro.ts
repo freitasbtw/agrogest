@@ -223,6 +223,7 @@ type DashboardSaleInput = {
   lot_id: string
   price_per_arroba: number
   quantity_sold: number
+  sale_date: string
 }
 
 type DashboardExpenseAllocationInput = {
@@ -242,15 +243,27 @@ type DashboardAnimalLossInput = {
   occurred_on: string
 }
 
-function daysSinceDate(value: string, today: Date): number {
-  const entryDate = new Date(`${value}T00:00:00`)
-  const todayDate = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate()
-  )
+function dateOnlyTime(value: string): number {
+  return new Date(`${value}T00:00:00`).getTime()
+}
 
-  return Math.max(0, Math.floor((todayDate.getTime() - entryDate.getTime()) / msPerDay))
+function dateKeyFromDate(value: Date): string {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, "0")
+  const day = String(value.getDate()).padStart(2, "0")
+
+  return `${year}-${month}-${day}`
+}
+
+function daysBetweenDates(startDate: string, endDate: string): number {
+  return Math.max(
+    0,
+    Math.floor((dateOnlyTime(endDate) - dateOnlyTime(startDate)) / msPerDay)
+  )
+}
+
+function daysSinceDate(value: string, today: Date): number {
+  return daysBetweenDates(value, dateKeyFromDate(today))
 }
 
 function getCycleStage(
@@ -297,7 +310,7 @@ function getCycleStatus(
   return { statusLabel: "Em engorda", statusVariant: "secondary" }
 }
 
-function buildLotCycleData(
+export function buildLotCycleData(
   lots: AnimalLot[],
   sales: DashboardSaleInput[],
   expenseAllocations: DashboardExpenseAllocationInput[]
@@ -305,7 +318,7 @@ function buildLotCycleData(
   const allocatedExpensesByLotId = new Map<string, number>()
   const salesByLotId = new Map<
     string,
-    { netRevenue: number; soldQuantity: number }
+    { latestSaleDate: string | null; netRevenue: number; soldQuantity: number }
   >()
   const today = new Date()
 
@@ -325,11 +338,16 @@ function buildLotCycleData(
       quantitySold: sale.quantity_sold,
     })
     const current = salesByLotId.get(sale.lot_id) ?? {
+      latestSaleDate: null,
       netRevenue: 0,
       soldQuantity: 0,
     }
 
     salesByLotId.set(sale.lot_id, {
+      latestSaleDate:
+        current.latestSaleDate === null || sale.sale_date > current.latestSaleDate
+          ? sale.sale_date
+          : current.latestSaleDate,
       netRevenue: current.netRevenue + netRevenue,
       soldQuantity: current.soldQuantity + sale.quantity_sold,
     })
@@ -338,11 +356,17 @@ function buildLotCycleData(
   return lots
     .map((lot) => {
       const salesSummary = salesByLotId.get(lot.id) ?? {
+        latestSaleDate: null,
         netRevenue: 0,
         soldQuantity: 0,
       }
       const allocatedExpenses = allocatedExpensesByLotId.get(lot.id) ?? 0
-      const daysOnFeed = daysSinceDate(lot.entry_date, today)
+      const closedCycle =
+        lot.quantity <= 0 || salesSummary.soldQuantity >= lot.initial_quantity
+      const daysOnFeed =
+        closedCycle && salesSummary.latestSaleDate !== null
+          ? daysBetweenDates(lot.entry_date, salesSummary.latestSaleDate)
+          : daysSinceDate(lot.entry_date, today)
       const stage = getCycleStage(lot, salesSummary.soldQuantity, daysOnFeed)
       const totalCost = lot.initial_cost + allocatedExpenses
       const effectiveQuantity =

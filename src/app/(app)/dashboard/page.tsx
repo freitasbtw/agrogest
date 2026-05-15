@@ -5,6 +5,7 @@ import {
   ClockIcon,
   DollarSignIcon,
   FlagIcon,
+  LayersIcon,
   MinusIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -14,6 +15,7 @@ import { FinancialHistoryPanel } from "@/components/dashboard/financial-history-
 import { DashboardOnboarding } from "@/components/onboarding/dashboard-onboarding"
 import { SetupNotice } from "@/components/setup-notice"
 import { Badge } from "@/components/ui/badge"
+import { EmptyState } from "@/components/ui/empty-state"
 import { calculateBreakEvenPricePerArroba } from "@/lib/domain/finance"
 import { animalSpeciesLabels } from "@/lib/schemas/agro"
 import {
@@ -67,6 +69,18 @@ function trendClassName(tone: ProducerSummaryCard["tone"]): string {
   if (tone === "good") return "text-primary"
   if (tone === "bad") return "text-destructive"
   return "text-muted-foreground"
+}
+
+function toneAccentClass(tone: ProducerSummaryCard["tone"]): string {
+  if (tone === "good") return "border-t-primary"
+  if (tone === "bad") return "border-t-destructive"
+  return "border-t-accent"
+}
+
+function toneIconClass(tone: ProducerSummaryCard["tone"]): string {
+  if (tone === "good") return "bg-primary/10 text-primary"
+  if (tone === "bad") return "bg-destructive/10 text-destructive"
+  return "bg-accent/10 text-accent"
 }
 
 function buildProducerSummaryCards(
@@ -209,12 +223,15 @@ export default async function DashboardPage() {
       <DashboardOnboarding state={onboardingResult.data} />
 
       <section className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">
-            Resumo do pecuarista
-          </h1>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+            <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+              Resumo do pecuarista
+            </p>
+          </div>
           <p className="text-sm text-muted-foreground">
-            Cinco indicadores para decidir a proxima acao em ate 30 segundos.
+            Cinco indicadores para decidir a proxima acao.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -223,13 +240,13 @@ export default async function DashboardPage() {
 
             return (
               <Link
-                className="flex flex-col justify-between rounded-xl border bg-card p-5 text-card-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:bg-muted/30 hover:shadow-md"
+                className={`flex flex-col justify-between rounded-xl border border-t-[3px] bg-card p-5 text-card-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${toneAccentClass(card.tone)}`}
                 href={card.href}
                 key={card.label}
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <card.icon aria-hidden="true" className="size-4" />
+                  <div className={`flex size-9 items-center justify-center rounded-lg ${toneIconClass(card.tone)}`}>
+                    <card.icon aria-hidden="true" className="size-4.5" />
                   </div>
                   <p className="text-sm font-medium text-foreground/80">{card.label}</p>
                 </div>
@@ -260,10 +277,13 @@ export default async function DashboardPage() {
 
       <section className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-col gap-1.5">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight">
-              Ciclos por lote
-            </h1>
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+              <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+                Ciclos por lote
+              </p>
+            </div>
             <p className="text-sm text-muted-foreground">
               Etapa, dias no cocho e resultado parcial do ciclo.
             </p>
@@ -281,7 +301,7 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {lotCycles.length ? (
+        {lotCycles.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {lotCycles.map((cycle) => (
               <article
@@ -375,8 +395,13 @@ export default async function DashboardPage() {
             ))}
           </div>
         ) : (
-          <div className="flex min-h-56 items-center justify-center rounded-xl border bg-card text-sm text-muted-foreground">
-            Nenhum lote cadastrado.
+          <div className="rounded-xl border border-dashed bg-card">
+            <EmptyState
+              action={{ href: "/animals", label: "Cadastrar primeiro lote" }}
+              description="Cadastre seu primeiro lote para acompanhar dias no cocho, custo por cabeça e resultado parcial em tempo real."
+              icon={LayersIcon}
+              title="Nenhum lote cadastrado"
+            />
           </div>
         )}
       </section>

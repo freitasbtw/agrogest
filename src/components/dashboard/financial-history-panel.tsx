@@ -24,6 +24,14 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import type { FinancialHistoryPoint } from "@/lib/data/agro"
 import type { AnimalLot, Farm } from "@/lib/supabase/database.types"
 
@@ -144,6 +152,12 @@ export function FinancialHistoryPanel({
   const [selectedFarmId, setSelectedFarmId] = useState("all")
   const [selectedLotId, setSelectedLotId] = useState("all")
   const [period, setPeriod] = useState("6")
+
+  const periodItems = [
+    { label: "Ultimos 6 meses", value: "6" },
+    { label: "Ultimos 12 meses", value: "12" },
+    { label: "Todo historico", value: "all" },
+  ]
   const availableLots =
     selectedFarmId === "all"
       ? lots
@@ -179,56 +193,88 @@ export function FinancialHistoryPanel({
   }
 
   return (
-    <section className="flex min-w-0 flex-col gap-3">
+    <section className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h2 className="font-heading text-xl font-semibold">
-            Dashboard financeiro
-          </h2>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+            <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+              Dashboard financeiro
+            </p>
+          </div>
           <p className="text-sm text-muted-foreground">
             Historico mensal consolidado por vendas, despesas rateadas e
             perdas.
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-3 lg:min-w-[560px]">
-          <select
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            onChange={(event) => setPeriod(event.target.value)}
+          <Select
+            items={periodItems}
+            onValueChange={(value) => { if (value !== null) setPeriod(value) }}
             value={period}
           >
-            <option value="6">Ultimos 6 meses</option>
-            <option value="12">Ultimos 12 meses</option>
-            <option value="all">Todo historico</option>
-          </select>
-          <select
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            onChange={(event) => updateFarm(event.target.value)}
+            <SelectTrigger className="h-9 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {periodItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select
+            items={[
+              { label: "Todas fazendas", value: "all" },
+              ...farms.map((f) => ({ label: f.name, value: f.id })),
+            ]}
+            onValueChange={(value) => { if (value !== null) updateFarm(value) }}
             value={selectedFarmId}
           >
-            <option value="all">Todas fazendas</option>
-            {farms.map((farm) => (
-              <option key={farm.id} value={farm.id}>
-                {farm.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            onChange={(event) => setSelectedLotId(event.target.value)}
+            <SelectTrigger className="h-9 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">Todas fazendas</SelectItem>
+                {farms.map((farm) => (
+                  <SelectItem key={farm.id} value={farm.id}>
+                    {farm.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select
+            items={[
+              { label: "Todos lotes", value: "all" },
+              ...availableLots.map((l) => ({ label: l.name, value: l.id })),
+            ]}
+            onValueChange={(value) => { if (value !== null) setSelectedLotId(value) }}
             value={selectedLotId}
           >
-            <option value="all">Todos lotes</option>
-            {availableLots.map((lot) => (
-              <option key={lot.id} value={lot.id}>
-                {lot.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className="h-9 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">Todos lotes</SelectItem>
+                {availableLots.map((lot) => (
+                  <SelectItem key={lot.id} value={lot.id}>
+                    {lot.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
       <div className="grid gap-3 md:grid-cols-4">
-        <Card>
+        <Card className="border-l-[3px] border-l-primary">
           <CardHeader>
             <CardDescription>Receita</CardDescription>
             <CardTitle className="text-xl tabular-nums">
@@ -236,7 +282,7 @@ export function FinancialHistoryPanel({
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card>
+        <Card className="border-l-[3px] border-l-accent">
           <CardHeader>
             <CardDescription>Custos</CardDescription>
             <CardTitle className="text-xl tabular-nums">
@@ -244,7 +290,7 @@ export function FinancialHistoryPanel({
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card>
+        <Card className="border-l-[3px] border-l-destructive">
           <CardHeader>
             <CardDescription>Perdas</CardDescription>
             <CardTitle className="text-xl tabular-nums">
@@ -252,10 +298,10 @@ export function FinancialHistoryPanel({
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card>
+        <Card className={`border-l-[3px] ${totals.result >= 0 ? "border-l-primary" : "border-l-destructive"}`}>
           <CardHeader>
             <CardDescription>Resultado</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
+            <CardTitle className={`text-xl tabular-nums ${totals.result >= 0 ? "text-primary" : "text-destructive"}`}>
               {formatCurrency(totals.result)}
             </CardTitle>
           </CardHeader>

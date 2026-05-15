@@ -9,6 +9,12 @@ import { ProjectedCashFlowPanel } from "@/components/analytics/projected-cash-fl
 import { SaleSimulatorPanel } from "@/components/analytics/sale-simulator-panel"
 import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
 import { buildLotMarginSummaries } from "@/lib/domain/finance"
 import {
   getAnimalLots,
@@ -174,33 +180,60 @@ export default async function AnalyticsPage() {
         title="Inteligencia de Lotes"
       />
       {errors.length > 0 && <SetupNotice message={errors.join(" ")} />}
-      <LotMarginPanel summaries={lotMargins} />
-      <LotGmdPanel lots={lotGmdLots} sales={lotGmdSales} />
-      <LotCostPerArrobaPanel
-        expenseAllocations={lotCostExpenseAllocations}
-        lots={lotCostLots}
-        sales={lotCostSales}
-      />
-      <LotRiskAlertsPanel
-        costExpenseAllocations={lotCostExpenseAllocations}
-        costLots={lotCostLots}
-        costSales={lotCostSales}
-        gmdLots={lotGmdLots}
-        gmdSales={lotGmdSales}
-        losses={lossInputs}
-        margins={lotMargins}
-      />
-      <LotBenchmarkPanel
-        benchmarkLots={lotBenchmarkLots}
-        costExpenseAllocations={lotCostExpenseAllocations}
-        costLots={lotCostLots}
-        costSales={lotCostSales}
-        gmdLots={lotGmdLots}
-        gmdSales={lotGmdSales}
-        margins={lotMargins}
-      />
-      <ProjectedCashFlowPanel lots={lotCashFlowLots} />
-      <SaleSimulatorPanel />
+      <Tabs defaultValue="margem">
+        <div className="overflow-x-auto">
+          <TabsList className="w-max bg-primary/[0.06] p-1">
+            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="margem">Margem</TabsTrigger>
+            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="gmd">GMD</TabsTrigger>
+            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="custo">Custo/@</TabsTrigger>
+            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="riscos">Riscos</TabsTrigger>
+            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="benchmark">Benchmark</TabsTrigger>
+            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="fluxo">Fluxo</TabsTrigger>
+            <TabsTrigger className="data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm" value="simulador">Simulador</TabsTrigger>
+          </TabsList>
+        </div>
+        <TabsContent value="margem" className="mt-6">
+          <LotMarginPanel summaries={lotMargins} />
+        </TabsContent>
+        <TabsContent value="gmd" className="mt-6">
+          <LotGmdPanel lots={lotGmdLots} sales={lotGmdSales} />
+        </TabsContent>
+        <TabsContent value="custo" className="mt-6">
+          <LotCostPerArrobaPanel
+            expenseAllocations={lotCostExpenseAllocations}
+            lots={lotCostLots}
+            sales={lotCostSales}
+          />
+        </TabsContent>
+        <TabsContent value="riscos" className="mt-6">
+          <LotRiskAlertsPanel
+            costExpenseAllocations={lotCostExpenseAllocations}
+            costLots={lotCostLots}
+            costSales={lotCostSales}
+            gmdLots={lotGmdLots}
+            gmdSales={lotGmdSales}
+            losses={lossInputs}
+            margins={lotMargins}
+          />
+        </TabsContent>
+        <TabsContent value="benchmark" className="mt-6">
+          <LotBenchmarkPanel
+            benchmarkLots={lotBenchmarkLots}
+            costExpenseAllocations={lotCostExpenseAllocations}
+            costLots={lotCostLots}
+            costSales={lotCostSales}
+            gmdLots={lotGmdLots}
+            gmdSales={lotGmdSales}
+            margins={lotMargins}
+          />
+        </TabsContent>
+        <TabsContent value="fluxo" className="mt-6">
+          <ProjectedCashFlowPanel lots={lotCashFlowLots} />
+        </TabsContent>
+        <TabsContent value="simulador" className="mt-6">
+          <SaleSimulatorPanel />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

@@ -13,6 +13,7 @@ import { toast } from "sonner"
 
 import { ConfirmAction } from "@/components/confirm-action"
 import { SelectField } from "@/components/shared/select-field"
+import { EmptyState } from "@/components/ui/empty-state"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -421,7 +422,7 @@ export function LossesManager({
   return (
     <>
       <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
-      <Card>
+      <Card className="order-2 xl:order-1">
         <CardHeader>
           <CardTitle>Registrar baixa</CardTitle>
           <CardDescription>Lance perdas ou mortes por animal.</CardDescription>
@@ -493,7 +494,7 @@ export function LossesManager({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="order-1 xl:order-2">
         <CardHeader>
           <CardTitle>Histórico de baixas</CardTitle>
           <CardDescription>
@@ -586,13 +587,12 @@ export function LossesManager({
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell
-                      className="h-24 text-center text-muted-foreground"
-                      colSpan={5}
-                    >
-                      {search
-                        ? `Nenhuma baixa encontrada para "${search}".`
-                        : "Nenhuma baixa registrada."}
+                    <TableCell className="text-center" colSpan={5}>
+                      <EmptyState
+                        description={search ? "Tente uma busca mais ampla ou limpe o filtro." : "Registre a primeira baixa no formulario ao lado."}
+                        icon={SkullIcon}
+                        title={search ? `Nenhum resultado para "${search}"` : "Nenhuma baixa registrada"}
+                      />
                     </TableCell>
                   </TableRow>
                 )}

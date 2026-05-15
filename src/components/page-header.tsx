@@ -10,7 +10,6 @@ type PageHeaderProps = {
   icon: LucideIcon
   stats?: PageHeaderStat[]
   title: string
-  variant?: "danger" | "default" | "financial"
 }
 
 export function PageHeader({
@@ -22,7 +21,7 @@ export function PageHeader({
   return (
     <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex items-center gap-4">
-        <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border bg-card text-primary shadow-sm">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm ring-1 ring-primary/20">
           <Icon aria-hidden="true" className="size-6" />
         </div>
         <div>

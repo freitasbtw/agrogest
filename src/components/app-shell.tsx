@@ -3,12 +3,13 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
+  BarChart3Icon,
   BeefIcon,
-  ChartNoAxesCombinedIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClipboardListIcon,
   HandshakeIcon,
+  LayoutDashboardIcon,
   MapPinnedIcon,
   ReceiptTextIcon,
   SkullIcon,
@@ -27,17 +28,35 @@ type AppShellProps = {
   userEmail: string
 }
 
-const navigation = [
-  { href: "/dashboard", icon: ChartNoAxesCombinedIcon, label: "Dashboard" },
-  { href: "/analytics", icon: ChartNoAxesCombinedIcon, label: "Analises" },
-  { href: "/farms", icon: MapPinnedIcon, label: "Fazendas" },
-  { href: "/animals", icon: BeefIcon, label: "Animais" },
-  { href: "/losses", icon: SkullIcon, label: "Baixas" },
-  { href: "/expenses", icon: ReceiptTextIcon, label: "Despesas" },
-  { href: "/sales", icon: HandshakeIcon, label: "Vendas" },
-  { href: "/settings", icon: SlidersHorizontalIcon, label: "Parâmetros" },
-  { href: "/audit", icon: ClipboardListIcon, label: "Logs" },
-  { href: "/account", icon: UserIcon, label: "Conta" },
+type NavItem = {
+  href: string
+  icon: React.ElementType
+  label: string
+}
+
+type NavGroup = {
+  items: NavItem[]
+}
+
+const navigationGroups: NavGroup[] = [
+  {
+    items: [
+      { href: "/dashboard", icon: LayoutDashboardIcon, label: "Dashboard" },
+      { href: "/analytics", icon: BarChart3Icon, label: "Analises" },
+      { href: "/farms", icon: MapPinnedIcon, label: "Fazendas" },
+      { href: "/animals", icon: BeefIcon, label: "Animais" },
+      { href: "/losses", icon: SkullIcon, label: "Baixas" },
+      { href: "/expenses", icon: ReceiptTextIcon, label: "Despesas" },
+      { href: "/sales", icon: HandshakeIcon, label: "Vendas" },
+    ],
+  },
+  {
+    items: [
+      { href: "/settings", icon: SlidersHorizontalIcon, label: "Parâmetros" },
+      { href: "/audit", icon: ClipboardListIcon, label: "Logs" },
+      { href: "/account", icon: UserIcon, label: "Conta" },
+    ],
+  },
 ]
 
 export function AppShell({ children, userEmail }: AppShellProps) {
@@ -66,13 +85,13 @@ export function AppShell({ children, userEmail }: AppShellProps) {
         >
           {!collapsed && (
             <Link href="/dashboard" className="transition-opacity hover:opacity-80">
-              <BrandMark className="h-12 w-auto mix-blend-multiply" />
+              <BrandMark onDark className="h-10 w-auto" />
             </Link>
           )}
           <button
             aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
             onClick={() => setCollapsed((v) => !v)}
-            className="flex size-8 items-center justify-center rounded-md text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="flex size-8 items-center justify-center rounded-md text-sidebar-foreground/60 transition-colors hover:bg-white/10 hover:text-white"
           >
             {collapsed ? (
               <ChevronRightIcon className="size-4" />
@@ -85,30 +104,37 @@ export function AppShell({ children, userEmail }: AppShellProps) {
         <div className="mx-4 border-t border-sidebar-border" />
 
         <nav className="flex flex-1 flex-col gap-1 p-3">
-          {navigation.map((item) => {
-            const active = isActive(item.href)
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={collapsed ? item.label : undefined}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-all duration-200",
-                  collapsed ? "w-10 justify-center" : "px-3.5",
-                  active
-                    ? "bg-primary/[0.08] text-primary"
-                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                )}
-              >
-                <item.icon
-                  aria-hidden="true"
-                  className={cn("size-4.5 shrink-0 transition-colors", active ? "text-primary" : "text-sidebar-foreground/70")}
-                />
-                {!collapsed && item.label}
-              </Link>
-            )
-          })}
+          {navigationGroups.map((group, groupIndex) => (
+            <div key={groupIndex} className="flex flex-col gap-1">
+              {groupIndex > 0 && (
+                <div className="mx-1 my-1.5 border-t border-sidebar-border" />
+              )}
+              {group.items.map((item) => {
+                const active = isActive(item.href)
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={collapsed ? item.label : undefined}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-all duration-200",
+                      collapsed ? "w-10 justify-center" : "px-3.5",
+                      active
+                        ? "bg-white/10 text-white before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-accent"
+                        : "text-sidebar-foreground/85 hover:bg-white/[0.06] hover:text-white"
+                    )}
+                  >
+                    <item.icon
+                      aria-hidden="true"
+                      className={cn("size-4.5 shrink-0 transition-colors", active ? "text-white" : "text-sidebar-foreground/70")}
+                    />
+                    {!collapsed && item.label}
+                  </Link>
+                )
+              })}
+            </div>
+          ))}
         </nav>
 
         {/* Footer */}
@@ -119,12 +145,12 @@ export function AppShell({ children, userEmail }: AppShellProps) {
           )}
         >
           {!collapsed && (
-            <p className="truncate px-2 text-xs font-medium text-sidebar-foreground/50">{userEmail}</p>
+            <p className="truncate px-2 text-xs font-medium text-sidebar-foreground/60">{userEmail}</p>
           )}
           <LogoutButton
             iconOnly={collapsed}
             className={cn(
-              "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              "text-sidebar-foreground/80 hover:bg-white/10 hover:text-white",
               collapsed ? "size-10" : "w-full justify-start px-2"
             )}
             variant="ghost"
@@ -134,30 +160,44 @@ export function AppShell({ children, userEmail }: AppShellProps) {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header mobile */}
-        <header className="flex h-14 items-center justify-between border-b bg-background px-4 lg:hidden">
+        <header className="flex h-14 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 text-sidebar-foreground lg:hidden">
           <Link href="/dashboard">
-            <BrandMark className="h-10 w-auto" />
+            <BrandMark onDark className="h-9 w-auto" />
           </Link>
-          <LogoutButton iconOnly variant="outline" />
+          <LogoutButton
+            iconOnly
+            variant="ghost"
+            className="text-sidebar-foreground/80 hover:bg-white/10 hover:text-white"
+          />
         </header>
 
         {/* Nav mobile */}
-        <nav className="flex max-w-full gap-1.5 overflow-x-auto border-b bg-background px-4 py-2.5 lg:hidden">
-          {navigation.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive(item.href) ? "page" : undefined}
-              className={cn(
-                "flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors",
-                isActive(item.href)
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-muted"
+        <nav className="flex max-w-full items-center gap-1.5 overflow-x-auto border-b bg-card px-4 py-2.5 lg:hidden">
+          {navigationGroups.map((group, groupIndex) => (
+            <div key={groupIndex} className="flex shrink-0 items-center gap-1.5">
+              {groupIndex > 0 && (
+                <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />
               )}
-            >
-              <item.icon aria-hidden="true" className="size-4 shrink-0" />
-              {item.label}
-            </Link>
+              {group.items.map((item) => {
+                const active = isActive(item.href)
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    )}
+                  >
+                    <item.icon aria-hidden="true" className="size-4 shrink-0" />
+                    {item.label}
+                  </Link>
+                )
+              })}
+            </div>
           ))}
         </nav>
 
