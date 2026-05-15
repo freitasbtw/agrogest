@@ -7,10 +7,11 @@ import {
   HistoryIcon,
   LayoutListIcon,
   LoaderCircleIcon,
+  PencilIcon,
   PlusIcon,
-  RotateCcwIcon,
   SearchIcon,
   Share2Icon,
+  Trash2Icon,
   UsersIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -38,6 +39,15 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   Field,
   FieldContent,
@@ -93,6 +103,7 @@ type SalesManagerProps = {
 }
 
 type SaleDraft = {
+  average_live_weight_kg: string
   average_weight_kg: string
   buyer_name: string
   disclassification_discount: string
@@ -150,6 +161,7 @@ const priceReferenceContributionSuppressedKey =
   "agrogest:price-reference-contribution-suppressed"
 
 const emptyDraft: SaleDraft = {
+  average_live_weight_kg: "",
   average_weight_kg: "",
   buyer_name: "",
   disclassification_discount: "0",
@@ -193,6 +205,12 @@ function formatAnimalIdentifier(animal: Animal): string {
 
 function numberFromDraft(value: string): number {
   return Number(value || 0)
+}
+
+function optionalNumberFromDraft(value: string): number | undefined {
+  const trimmed = value.trim()
+
+  return trimmed ? Number(trimmed) : undefined
 }
 
 function integerFromDraft(value: string): number {
@@ -355,6 +373,30 @@ function calculateSaleNetRevenue(sale: LotSale, quantitySold: number): number {
   )
 }
 
+function saleLiveWeightKg(sale: LotSale): number | null {
+  return (sale as { average_live_weight_kg?: number | null })
+    .average_live_weight_kg ?? null
+}
+
+function draftFromSale(
+  sale: LotSale,
+  quantitySold = getSaleQuantity(sale, null)
+): SaleDraft {
+  const liveWeightKg = saleLiveWeightKg(sale)
+
+  return {
+    average_live_weight_kg:
+      liveWeightKg === null ? "" : String(liveWeightKg),
+    average_weight_kg: String(sale.average_weight_kg),
+    buyer_name: sale.buyer_name,
+    disclassification_discount: String(sale.disclassification_discount),
+    lot_id: sale.lot_id,
+    price_per_arroba: String(sale.price_per_arroba),
+    quantity_sold: String(quantitySold),
+    sale_date: sale.sale_date,
+  }
+}
+
 function referenceScopeLabel(reference: BreakEvenReference): string {
   return reference.scope === "perfil" ? "perfil do lote" : "media geral"
 }
@@ -369,6 +411,7 @@ export function SalesManager({
   const [draft, setDraft] = useState<SaleDraft>(emptyDraft)
   const [error, setError] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
+  const [isUpdatingSale, setIsUpdatingSale] = useState(false)
   const [isUndoingSale, setIsUndoingSale] = useState(false)
   const [isContributingPriceReference, setIsContributingPriceReference] =
     useState(false)
@@ -386,6 +429,13 @@ export function SalesManager({
     sale: LotSale
     values: SaleValues
   } | null>(null)
+  const [saleToEdit, setSaleToEdit] = useState<{
+    lot: AnimalLot | null
+    quantitySold: number
+    sale: LotSale
+  } | null>(null)
+  const [editDraft, setEditDraft] = useState<SaleDraft>(emptyDraft)
+  const [editError, setEditError] = useState<string | null>(null)
   const [
     shouldSkipPriceReferenceContribution,
     setShouldSkipPriceReferenceContribution,
@@ -841,6 +891,7 @@ export function SalesManager({
     setIsPending(true)
 
     const payload = {
+      average_live_weight_kg: optionalNumberFromDraft(draft.average_live_weight_kg),
       average_weight_kg: Number(draft.average_weight_kg),
       buyer_name: draft.buyer_name,
       disclassification_discount: Number(draft.disclassification_discount || 0),
@@ -897,6 +948,120 @@ export function SalesManager({
     }
   }
 
+  function startEditSale(input: {
+    lot: AnimalLot | null
+    quantitySold: number
+    sale: LotSale
+  }) {
+    setSaleToEdit(input)
+    setEditDraft(draftFromSale(input.sale, input.quantitySold))
+    setEditError(null)
+  }
+
+  function handleEditDialogOpenChange(open: boolean) {
+    if (open || isUpdatingSale) {
+      return
+    }
+
+    setSaleToEdit(null)
+    setEditDraft(emptyDraft)
+    setEditError(null)
+  }
+
+  async function handleUpdateSale(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (saleToEdit === null) {
+      return
+    }
+
+    setEditError(null)
+
+    const quantitySold = integerFromDraft(editDraft.quantity_sold)
+    const availableQuantity =
+      (saleToEdit.lot?.quantity ?? 0) + saleToEdit.quantitySold
+
+    if (!Number.isInteger(quantitySold) || quantitySold <= 0) {
+      setEditError("Informe uma quantidade vendida maior que zero.")
+      return
+    }
+
+    if (quantitySold > availableQuantity) {
+      setEditError(
+        `O lote possui apenas ${formatNumber(
+          availableQuantity
+        )} cabecas disponiveis para este ajuste.`
+      )
+      return
+    }
+
+    setIsUpdatingSale(true)
+
+    const liveWeight = optionalNumberFromDraft(editDraft.average_live_weight_kg)
+    const payload = {
+      average_live_weight_kg: liveWeight ?? null,
+      average_weight_kg: Number(editDraft.average_weight_kg),
+      buyer_name: editDraft.buyer_name,
+      disclassification_discount: Number(
+        editDraft.disclassification_discount || 0
+      ),
+      price_per_arroba: Number(editDraft.price_per_arroba),
+      quantity_sold: quantitySold,
+      sale_date: editDraft.sale_date,
+      sale_id: saleToEdit.sale.id,
+    }
+
+    try {
+      const response = await fetch("/api/lot-sales", {
+        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        const message = apiErrorMessage(body, "Nao foi possivel atualizar a venda.")
+        setEditError(message)
+        toast.error(message)
+        return
+      }
+
+      const parsed = lotSaleMutationResponseSchema.safeParse(body)
+
+      if (!parsed.success) {
+        setEditError("A API retornou uma venda em formato inesperado.")
+        toast.error("A API retornou uma venda em formato inesperado.")
+        return
+      }
+
+      setLotSnapshots((current) =>
+        current.map((lot) =>
+          lot.id === parsed.data.lot.id ? parsed.data.lot : lot
+        )
+      )
+      setSales((current) =>
+        current.map((sale) =>
+          sale.id === parsed.data.sale.id ? parsed.data.sale : sale
+        )
+      )
+
+      if (priceReferenceContext?.sale.id === parsed.data.sale.id) {
+        setPriceReferenceContext((current) =>
+          current === null ? null : { ...current, sale: parsed.data.sale }
+        )
+      }
+
+      setSaleToEdit(null)
+      setEditDraft(emptyDraft)
+      toast.success("Venda atualizada com sucesso.")
+    } catch {
+      setEditError("Nao foi possivel conectar a API de vendas.")
+      toast.error("Nao foi possivel conectar a API de vendas.")
+    } finally {
+      setIsUpdatingSale(false)
+    }
+  }
+
   function handleUndoDialogOpenChange(open: boolean) {
     if (open || isUndoingSale) {
       return
@@ -948,7 +1113,7 @@ export function SalesManager({
       }
 
       setSaleToUndo(null)
-      toast.success("Venda desfeita com sucesso.")
+      toast.success("Venda excluida com sucesso.")
     } catch {
       toast.error("Não foi possível conectar a API de vendas.")
     } finally {
@@ -1150,7 +1315,8 @@ export function SalesManager({
             <CardHeader>
               <CardTitle>Registrar venda do lote</CardTitle>
               <CardDescription>
-                Informe quantidade, peso medio, arroba, comprador e desconto manual.
+                Informe quantidade, peso morto para a arroba, peso vivo para GMD,
+                comprador e desconto manual.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1238,7 +1404,7 @@ export function SalesManager({
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field>
                       <FieldLabel htmlFor="sale-average-weight">
-                        Peso medio
+                        Peso morto medio
                       </FieldLabel>
                       <Input
                         id="sale-average-weight"
@@ -1254,7 +1420,33 @@ export function SalesManager({
                         type="number"
                         value={draft.average_weight_kg}
                       />
+                      <FieldDescription>
+                        Usado no calculo de arrobas e receita da venda.
+                      </FieldDescription>
                     </Field>
+                    <Field>
+                      <FieldLabel htmlFor="sale-live-weight">
+                        Peso vivo medio
+                      </FieldLabel>
+                      <Input
+                        id="sale-live-weight"
+                        min="0.01"
+                        onChange={(event) =>
+                          setDraft((current) => ({
+                            ...current,
+                            average_live_weight_kg: event.target.value,
+                          }))
+                        }
+                        step="0.01"
+                        type="number"
+                        value={draft.average_live_weight_kg}
+                      />
+                      <FieldDescription>
+                        Opcional. Usado para GMD real vs meta.
+                      </FieldDescription>
+                    </Field>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <Field>
                       <FieldLabel htmlFor="sale-arroba-price">
                         Preco da arroba
@@ -1272,23 +1464,23 @@ export function SalesManager({
                         value={draft.price_per_arroba}
                       />
                     </Field>
+                    <Field>
+                      <FieldLabel htmlFor="sale-discount">
+                        Desconto por desclassificacao
+                      </FieldLabel>
+                      <CurrencyInput
+                        id="sale-discount"
+                        onChange={(value) =>
+                          setDraft((current) => ({
+                            ...current,
+                            disclassification_discount: value,
+                          }))
+                        }
+                        placeholder="R$ 0,00"
+                        value={draft.disclassification_discount}
+                      />
+                    </Field>
                   </div>
-                  <Field>
-                    <FieldLabel htmlFor="sale-discount">
-                      Desconto por desclassificacao
-                    </FieldLabel>
-                    <CurrencyInput
-                      id="sale-discount"
-                      onChange={(value) =>
-                        setDraft((current) => ({
-                          ...current,
-                          disclassification_discount: value,
-                        }))
-                      }
-                      placeholder="R$ 0,00"
-                      value={draft.disclassification_discount}
-                    />
-                  </Field>
                 </FieldGroup>
 
                 <div className="grid gap-2 rounded-lg bg-muted/40 p-3 text-sm">
@@ -1465,7 +1657,7 @@ export function SalesManager({
                         </div>
                         <div className="text-right">
                           <div>
-                            {formatNumber(reference.average_weight_kg)} kg
+                            {formatNumber(reference.average_weight_kg)} kg morto
                           </div>
                           <div className="text-xs text-muted-foreground">
                             {formatMonth(reference.sale_month)}
@@ -1623,7 +1815,7 @@ export function SalesManager({
                         <TableHead>Comprador</TableHead>
                         <TableHead>Data</TableHead>
                         <TableHead className="text-right">
-                          Peso medio / arrobas
+                          Peso morto / vivo
                         </TableHead>
                         <TableHead className="text-right">Receita</TableHead>
                         <TableHead className="text-right">Liquido</TableHead>
@@ -1653,7 +1845,13 @@ export function SalesManager({
                             <TableCell className="text-right">
                               <div className="flex flex-col gap-1">
                                 <span>
-                                  {formatNumber(row.sale.average_weight_kg)} kg
+                                  Morto {formatNumber(row.sale.average_weight_kg)} kg
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  Vivo{" "}
+                                  {saleLiveWeightKg(row.sale) === null
+                                    ? "-"
+                                    : `${formatNumber(saleLiveWeightKg(row.sale) ?? 0)} kg`}
                                 </span>
                                 <span className="text-xs text-muted-foreground">
                                   {formatNumber(row.values.totalArrobas)} @
@@ -1696,7 +1894,7 @@ export function SalesManager({
                         <TableHead>Lote</TableHead>
                         <TableHead>Comprador</TableHead>
                         <TableHead className="text-right">
-                          Peso / arrobas
+                          Peso morto / vivo
                         </TableHead>
                         <TableHead className="text-right">Receita</TableHead>
                         <TableHead className="text-right">Encargos</TableHead>
@@ -1727,7 +1925,13 @@ export function SalesManager({
                               <TableCell className="text-right">
                                 <div className="flex flex-col gap-1">
                                   <span>
-                                    {formatNumber(sale.average_weight_kg)} kg
+                                    Morto {formatNumber(sale.average_weight_kg)} kg
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    Vivo{" "}
+                                    {saleLiveWeightKg(sale) === null
+                                      ? "-"
+                                      : `${formatNumber(saleLiveWeightKg(sale) ?? 0)} kg`}
                                   </span>
                                   <span className="text-xs text-muted-foreground">
                                     {formatNumber(values.totalArrobas)} @
@@ -1756,23 +1960,42 @@ export function SalesManager({
                               <TableCell className="text-right">
                                 {formatCurrency(values.result)}
                               </TableCell>
-                              <TableCell className="text-right">
-                                <Button
-                                  aria-label={`Desfazer venda ${
-                                    lot?.name ?? sale.buyer_name
-                                  }`}
-                                  disabled={isUndoingSale}
-                                  onClick={() =>
-                                    setSaleToUndo({ lot, sale, values })
-                                  }
-                                  size="sm"
-                                  title="Desfazer venda"
-                                  type="button"
-                                  variant="destructive"
-                                >
-                                  <RotateCcwIcon data-icon="inline-start" />
-                                  Desfazer
-                                </Button>
+                              <TableCell>
+                                <div className="flex items-center justify-end gap-1">
+                                  <Button
+                                    aria-label={`Editar venda ${
+                                      lot?.name ?? sale.buyer_name
+                                    }`}
+                                    disabled={isUpdatingSale || isUndoingSale}
+                                    onClick={() =>
+                                      startEditSale({ lot, quantitySold, sale })
+                                    }
+                                    size="icon"
+                                    title="Editar"
+                                    type="button"
+                                    variant="ghost"
+                                  >
+                                    <PencilIcon aria-hidden="true" className="size-4" />
+                                  </Button>
+                                  <Button
+                                    aria-label={`Excluir venda ${
+                                      lot?.name ?? sale.buyer_name
+                                    }`}
+                                    disabled={isUpdatingSale || isUndoingSale}
+                                    onClick={() =>
+                                      setSaleToUndo({ lot, sale, values })
+                                    }
+                                    size="icon"
+                                    title="Excluir"
+                                    type="button"
+                                    variant="ghost"
+                                  >
+                                    <Trash2Icon
+                                      aria-hidden="true"
+                                      className="size-4 text-destructive"
+                                    />
+                                  </Button>
+                                </div>
                               </TableCell>
                             </TableRow>
                           )
@@ -1798,6 +2021,198 @@ export function SalesManager({
         </Card>
       </div>
 
+      <Dialog
+        onOpenChange={handleEditDialogOpenChange}
+        open={saleToEdit !== null}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Editar venda registrada</DialogTitle>
+            <DialogDescription>
+              Ajuste os dados da venda. Se alterar a quantidade, o saldo do lote
+              sera recalculado automaticamente.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form className="flex flex-col gap-5" onSubmit={handleUpdateSale}>
+            {editError && (
+              <Alert variant="destructive">
+                <AlertTitle>Erro na venda</AlertTitle>
+                <AlertDescription>{editError}</AlertDescription>
+              </Alert>
+            )}
+
+            {saleToEdit && (
+              <div className="rounded-lg bg-muted/40 p-3 text-sm">
+                <span className="text-muted-foreground">Lote</span>
+                <p className="font-medium">
+                  {saleToEdit.lot?.name ?? "Lote removido"}
+                </p>
+              </div>
+            )}
+
+            <FieldGroup>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="edit-sale-quantity">
+                    Quantidade vendida
+                  </FieldLabel>
+                  <Input
+                    disabled={!saleToEdit?.lot}
+                    id="edit-sale-quantity"
+                    max={
+                      saleToEdit?.lot
+                        ? saleToEdit.lot.quantity + saleToEdit.quantitySold
+                        : saleToEdit?.quantitySold
+                    }
+                    min="1"
+                    onChange={(event) =>
+                      setEditDraft((current) => ({
+                        ...current,
+                        quantity_sold: event.target.value,
+                      }))
+                    }
+                    required
+                    step="1"
+                    type="number"
+                    value={editDraft.quantity_sold}
+                  />
+                  <FieldDescription>
+                    Disponivel para ajuste:{" "}
+                    {formatNumber(
+                      saleToEdit?.lot
+                        ? saleToEdit.lot.quantity + saleToEdit.quantitySold
+                        : saleToEdit?.quantitySold ?? 0
+                    )}{" "}
+                    cabecas.
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="edit-sale-date">Data da venda</FieldLabel>
+                  <Input
+                    id="edit-sale-date"
+                    onChange={(event) =>
+                      setEditDraft((current) => ({
+                        ...current,
+                        sale_date: event.target.value,
+                      }))
+                    }
+                    required
+                    type="date"
+                    value={editDraft.sale_date}
+                  />
+                </Field>
+              </div>
+
+              <Field>
+                <FieldLabel htmlFor="edit-sale-buyer">Comprador</FieldLabel>
+                <Input
+                  id="edit-sale-buyer"
+                  maxLength={160}
+                  onChange={(event) =>
+                    setEditDraft((current) => ({
+                      ...current,
+                      buyer_name: event.target.value,
+                    }))
+                  }
+                  required
+                  value={editDraft.buyer_name}
+                />
+              </Field>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="edit-sale-average-weight">
+                    Peso morto medio
+                  </FieldLabel>
+                  <Input
+                    id="edit-sale-average-weight"
+                    min="0.01"
+                    onChange={(event) =>
+                      setEditDraft((current) => ({
+                        ...current,
+                        average_weight_kg: event.target.value,
+                      }))
+                    }
+                    required
+                    step="0.01"
+                    type="number"
+                    value={editDraft.average_weight_kg}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="edit-sale-live-weight">
+                    Peso vivo medio
+                  </FieldLabel>
+                  <Input
+                    id="edit-sale-live-weight"
+                    min="0.01"
+                    onChange={(event) =>
+                      setEditDraft((current) => ({
+                        ...current,
+                        average_live_weight_kg: event.target.value,
+                      }))
+                    }
+                    step="0.01"
+                    type="number"
+                    value={editDraft.average_live_weight_kg}
+                  />
+                  <FieldDescription>
+                    Usado para calcular GMD real. Deixe vazio se nao souber.
+                  </FieldDescription>
+                </Field>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="edit-sale-arroba-price">
+                    Preco da arroba
+                  </FieldLabel>
+                  <CurrencyInput
+                    id="edit-sale-arroba-price"
+                    onChange={(value) =>
+                      setEditDraft((current) => ({
+                        ...current,
+                        price_per_arroba: value,
+                      }))
+                    }
+                    placeholder="R$ 0,00"
+                    required
+                    value={editDraft.price_per_arroba}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="edit-sale-discount">
+                    Desconto por desclassificacao
+                  </FieldLabel>
+                  <CurrencyInput
+                    id="edit-sale-discount"
+                    onChange={(value) =>
+                      setEditDraft((current) => ({
+                        ...current,
+                        disclassification_discount: value,
+                      }))
+                    }
+                    placeholder="R$ 0,00"
+                    value={editDraft.disclassification_discount}
+                  />
+                </Field>
+              </div>
+            </FieldGroup>
+
+            <DialogFooter>
+              <DialogClose disabled={isUpdatingSale} type="button" variant="ghost">
+                Cancelar
+              </DialogClose>
+              <Button disabled={isUpdatingSale} type="submit">
+                {isUpdatingSale && <LoaderCircleIcon data-icon="inline-start" />}
+                Salvar venda
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <AlertDialog
         onOpenChange={handleUndoDialogOpenChange}
         open={saleToUndo !== null}
@@ -1805,9 +2220,9 @@ export function SalesManager({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogMedia className="bg-destructive/10 text-destructive">
-              <RotateCcwIcon aria-hidden="true" />
+              <Trash2Icon aria-hidden="true" />
             </AlertDialogMedia>
-            <AlertDialogTitle>Desfazer venda?</AlertDialogTitle>
+            <AlertDialogTitle>Excluir venda?</AlertDialogTitle>
             <AlertDialogDescription>
               A venda sera removida e a quantidade vendida voltara para o saldo
               do lote. Os totais financeiros serao recalculados.
@@ -1859,7 +2274,7 @@ export function SalesManager({
               variant="destructive"
             >
               {isUndoingSale && <LoaderCircleIcon data-icon="inline-start" />}
-              Desfazer venda
+              Excluir venda
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1896,7 +2311,7 @@ export function SalesManager({
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Peso medio</span>
+                  <span className="text-muted-foreground">Peso morto medio</span>
                   <span className="font-medium">
                     {formatNumber(
                       priceReferenceContext.sale.average_weight_kg

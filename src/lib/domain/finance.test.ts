@@ -172,7 +172,7 @@ describe("finance domain rules", () => {
     expect(summary.status).toBe("sem_preco")
   })
 
-  it("calcula GMD real contra meta usando ultima venda do lote", () => {
+  it("calcula GMD real contra meta usando peso vivo da ultima venda do lote", () => {
     const [summary] = buildLotGmdSummaries({
       lots: [
         {
@@ -185,6 +185,7 @@ describe("finance domain rules", () => {
       sales: [
         {
           averageWeightKg: 426,
+          liveWeightKg: 426,
           lotId: "lot-a",
           saleDate: "2026-04-01",
         },
@@ -197,6 +198,32 @@ describe("finance domain rules", () => {
     expect(summary.targetWeightKg).toBe(408)
     expect(summary.deviationKg).toBe(18)
     expect(summary.status).toBe("acima_meta")
+  })
+
+  it("nao calcula GMD real com peso morto de venda sem peso vivo", () => {
+    const [summary] = buildLotGmdSummaries({
+      lots: [
+        {
+          entryDate: "2026-01-01",
+          entryWeightKg: 300,
+          id: "lot-a",
+          name: "Lote A",
+        },
+      ],
+      sales: [
+        {
+          averageWeightKg: 210,
+          lotId: "lot-a",
+          saleDate: "2026-04-01",
+        },
+      ],
+      targetDailyGainKg: 1.2,
+    })
+
+    expect(summary.daysObserved).toBe(90)
+    expect(summary.actualDailyGainKg).toBeNull()
+    expect(summary.observedWeightKg).toBe(300)
+    expect(summary.status).toBe("historico_parcial")
   })
 
   it("marca GMD sem venda como historico parcial", () => {

@@ -72,6 +72,10 @@ export function lotSaleOperationsMigrationMessage(): string {
   return "As funções transacionais de venda de lotes ainda não estão atualizadas no Supabase remoto. Aplique as migrations de vendas, incluindo supabase/migrations/20260505120000_allow_partial_lot_sales.sql."
 }
 
+export function lotSaleLiveWeightMigrationMessage(): string {
+  return "A coluna average_live_weight_kg ainda nao existe no Supabase remoto. Aplique a migration supabase/migrations/20260515130000_add_lot_sale_live_weight.sql no projeto configurado."
+}
+
 export function lotQuantityZeroMigrationMessage(): string {
   return "O Supabase remoto ainda bloqueia saldo zero em lotes. Aplique a migration supabase/migrations/20260506130000_allow_full_lot_sale_zero_quantity.sql para permitir vender o lote inteiro."
 }

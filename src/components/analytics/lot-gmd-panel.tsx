@@ -49,7 +49,7 @@ type LotGmdPanelProps = {
 }
 
 const chartConfig = {
-  observedWeightKg: { color: "#0c502f", label: "Peso real" },
+  observedWeightKg: { color: "#0c502f", label: "Peso vivo real" },
   targetWeightKg: { color: "#ff6f1e", label: "Peso meta" },
 } satisfies ChartConfig
 
@@ -117,7 +117,7 @@ export function LotGmdPanel({ lots, sales }: LotGmdPanelProps) {
             GMD real vs meta
           </h2>
           <p className="text-sm text-muted-foreground">
-            Compara o peso observado com a curva-meta de ganho medio diario.
+            Compara peso vivo observado na venda com a curva-meta de ganho medio diario.
           </p>
         </div>
         <GmdTargetField
@@ -194,7 +194,7 @@ export function LotGmdPanel({ lots, sales }: LotGmdPanelProps) {
                 <Legend />
                 <Line
                   dataKey="observedWeightKg"
-                  name="Peso real"
+                  name="Peso vivo real"
                   stroke="var(--color-observedWeightKg)"
                   strokeWidth={2}
                   type="monotone"
@@ -221,7 +221,8 @@ export function LotGmdPanel({ lots, sales }: LotGmdPanelProps) {
         <CardHeader>
           <CardTitle>Desvios por lote</CardTitle>
           <CardDescription>
-            O desvio usa a ultima venda como pesagem real quando houver.
+            O desvio usa o peso vivo informado na ultima venda. Vendas antigas
+            sem peso vivo ficam como historico parcial.
           </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">

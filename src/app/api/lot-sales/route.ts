@@ -22,17 +22,24 @@ import { writeLog } from "@/lib/supabase/logger"
 import {
   lotSaleInputSchema,
   lotSaleMutationResponseSchema,
+  lotSaleUpdateInputSchema,
   lotSaleUndoInputSchema,
 } from "@/lib/schemas/agro"
 import {
   calculateRestoredLotQuantity,
   isDiscountAboveSaleRevenue,
 } from "@/lib/domain/finance"
-import type { LotSaleInput } from "@/lib/schemas/agro"
-import type { LotSale, LotSaleInsert } from "@/lib/supabase/database.types"
+import type { LotSaleInput, LotSaleUpdateInput } from "@/lib/schemas/agro"
+import type {
+  LotSale,
+  LotSaleInsert,
+  LotSaleUpdate,
+} from "@/lib/supabase/database.types"
 import {
+  isMissingSupabaseColumn,
   isMissingSupabaseFunction,
   isMissingSupabaseTable,
+  lotSaleLiveWeightMigrationMessage,
   lotQuantityZeroMigrationMessage,
   lotSaleOperationsMigrationMessage,
   lotSalesMigrationMessage,
@@ -60,6 +67,21 @@ function isZeroLotQuantityConstraintError(error: {
     (message.includes("animal_lots_quantity_check") ||
       message.includes("quantity > 0"))
   )
+}
+
+function lotSaleMutationErrorMessage(error: {
+  code?: string
+  message?: string
+}): string {
+  if (isMissingSupabaseTable(error, "lot_sales")) {
+    return lotSalesMigrationMessage()
+  }
+
+  if (isMissingSupabaseColumn(error, "average_live_weight_kg")) {
+    return lotSaleLiveWeightMigrationMessage()
+  }
+
+  return "Nao foi possivel salvar a venda do lote."
 }
 
 async function selectLotAnimalIdsForSale(
@@ -160,6 +182,19 @@ async function reactivateSoldLotAnimals(
     .eq("user_id", context.user.id)
 }
 
+async function updateSoldLotAnimalsSaleDate(
+  context: AuthenticatedApiContext,
+  saleId: string,
+  saleDate: string
+): Promise<void> {
+  await context.supabase
+    .from("animals")
+    .update({ exit_date: saleDate })
+    .eq("is_active", false)
+    .eq("exit_reason", saleExitReason(saleId))
+    .eq("user_id", context.user.id)
+}
+
 async function recordLotSaleWithoutRpc(
   context: AuthenticatedApiContext,
   input: LotSaleInput
@@ -216,6 +251,10 @@ async function recordLotSaleWithoutRpc(
     user_id: context.user.id,
   }
 
+  if (input.average_live_weight_kg !== undefined) {
+    payload.average_live_weight_kg = input.average_live_weight_kg
+  }
+
   const { data: sale, error } = await context.supabase
     .from("lot_sales")
     .insert(payload)
@@ -224,9 +263,7 @@ async function recordLotSaleWithoutRpc(
 
   if (error) {
     return jsonError(
-      isMissingSupabaseTable(error, "lot_sales")
-        ? lotSalesMigrationMessage()
-        : "Nao foi possivel registrar a venda do lote.",
+      lotSaleMutationErrorMessage(error),
       500
     )
   }
@@ -363,6 +400,155 @@ async function undoLotSaleWithoutRpc(
   })
 }
 
+async function updateLotSaleWithoutRpc(
+  context: AuthenticatedApiContext,
+  input: LotSaleUpdateInput
+): Promise<NextResponse> {
+  const { data: sale, error: findError } = await context.supabase
+    .from("lot_sales")
+    .select("*")
+    .eq("id", input.sale_id)
+    .eq("user_id", context.user.id)
+    .maybeSingle()
+
+  if (findError) {
+    return jsonError(lotSaleMutationErrorMessage(findError), 500)
+  }
+
+  if (sale === null) {
+    return jsonError("Venda nao encontrada para a conta atual.", 404)
+  }
+
+  const { data: lot, error: lotError } = await context.supabase
+    .from("animal_lots")
+    .select("*")
+    .eq("id", sale.lot_id)
+    .eq("user_id", context.user.id)
+    .single()
+
+  if (lotError) {
+    return jsonError(
+      isMissingSupabaseTable(lotError, "animal_lots")
+        ? lotSaleOperationsMigrationMessage()
+        : "Lote da venda nao encontrado para a conta atual.",
+      isMissingSupabaseTable(lotError, "animal_lots") ? 500 : 404
+    )
+  }
+
+  const previousQuantitySold =
+    typeof (sale as Partial<LotSale>).quantity_sold === "number"
+      ? (sale as LotSale).quantity_sold
+      : Math.max(lot.initial_quantity - lot.quantity, lot.initial_quantity)
+  const availableQuantity = lot.quantity + previousQuantitySold
+
+  if (input.quantity_sold > availableQuantity) {
+    return jsonError(
+      `O lote possui apenas ${availableQuantity} cabecas disponiveis para este ajuste.`,
+      422
+    )
+  }
+
+  if (
+    isDiscountAboveSaleRevenue({
+      averageWeightKg: input.average_weight_kg,
+      disclassificationDiscount: input.disclassification_discount,
+      pricePerArroba: input.price_per_arroba,
+      quantitySold: input.quantity_sold,
+    })
+  ) {
+    return jsonError(
+      "O desconto por desclassificacao nao pode superar o valor apos Funrural.",
+      422
+    )
+  }
+
+  const updatePayload: LotSaleUpdate = {
+    average_weight_kg: input.average_weight_kg,
+    buyer_name: input.buyer_name,
+    disclassification_discount: input.disclassification_discount,
+    price_per_arroba: input.price_per_arroba,
+    quantity_sold: input.quantity_sold,
+    sale_date: input.sale_date,
+  }
+
+  if (input.average_live_weight_kg !== undefined) {
+    updatePayload.average_live_weight_kg = input.average_live_weight_kg
+  }
+
+  const { data: updatedSale, error: updateError } = await context.supabase
+    .from("lot_sales")
+    .update(updatePayload)
+    .eq("id", sale.id)
+    .eq("user_id", context.user.id)
+    .select("*")
+    .single()
+
+  if (updateError) {
+    return jsonError(lotSaleMutationErrorMessage(updateError), 500)
+  }
+
+  const nextLotQuantity =
+    lot.quantity + previousQuantitySold - input.quantity_sold
+  const { data: updatedLot, error: lotUpdateError } = await context.supabase
+    .from("animal_lots")
+    .update({ quantity: nextLotQuantity })
+    .eq("id", lot.id)
+    .eq("user_id", context.user.id)
+    .select("*")
+    .single()
+
+  if (lotUpdateError) {
+    const rollbackPayload: LotSaleUpdate = {
+      average_weight_kg: sale.average_weight_kg,
+      buyer_name: sale.buyer_name,
+      disclassification_discount: sale.disclassification_discount,
+      price_per_arroba: sale.price_per_arroba,
+      quantity_sold: previousQuantitySold,
+      sale_date: sale.sale_date,
+    }
+
+    if (sale.average_live_weight_kg !== undefined) {
+      rollbackPayload.average_live_weight_kg = sale.average_live_weight_kg
+    }
+
+    await context.supabase
+      .from("lot_sales")
+      .update(rollbackPayload)
+      .eq("id", sale.id)
+      .eq("user_id", context.user.id)
+
+    return jsonError(
+      isZeroLotQuantityConstraintError(lotUpdateError)
+        ? lotQuantityZeroMigrationMessage()
+        : isMissingSupabaseTable(lotUpdateError, "animal_lots")
+        ? lotSaleOperationsMigrationMessage()
+        : "Nao foi possivel ajustar o saldo do lote vendido.",
+      isZeroLotQuantityConstraintError(lotUpdateError) ? 422 : 500
+    )
+  }
+
+  const quantityDelta = input.quantity_sold - previousQuantitySold
+
+  if (quantityDelta > 0) {
+    await deactivateSoldLotAnimals(
+      context,
+      lot.id,
+      sale.id,
+      input.sale_date,
+      quantityDelta
+    )
+  } else if (quantityDelta < 0) {
+    await reactivateSoldLotAnimals(context, lot.id, sale.id, Math.abs(quantityDelta))
+  }
+
+  await updateSoldLotAnimalsSaleDate(context, sale.id, input.sale_date)
+
+  return NextResponse.json({
+    lot: updatedLot,
+    sale: saleWithQuantity(updatedSale, input.quantity_sold),
+  })
+}
+
 export async function GET(request: Request): Promise<NextResponse> {
   const context = await getAuthenticatedApiContext()
 
@@ -431,6 +617,26 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonError("Dados da venda invalidos.", 422, zodIssues(parsed.error))
   }
 
+  if (parsed.data.average_live_weight_kg != null) {
+    const response = await recordLotSaleWithoutRpc(context, parsed.data)
+
+    revalidatePath("/sales")
+    revalidatePath("/expenses")
+    revalidatePath("/dashboard")
+    revalidatePath("/animals")
+
+    if (response.ok) {
+      writeLog({
+        action: "create",
+        resourceName: parsed.data.buyer_name,
+        resourceType: "lot_sale",
+        userId: context.user.id,
+      })
+    }
+
+    return response
+  }
+
   const { data, error } = await context.supabase.rpc("record_lot_sale", {
     p_average_weight_kg: parsed.data.average_weight_kg,
     p_buyer_name: parsed.data.buyer_name,
@@ -483,6 +689,39 @@ export async function POST(request: Request): Promise<NextResponse> {
   writeLog({ action: "create", resourceType: "lot_sale", resourceName: parsed.data.buyer_name, userId: context.user.id })
 
   return NextResponse.json(response.data, { status: 201 })
+}
+
+export async function PATCH(request: Request): Promise<NextResponse> {
+  const context = await getAuthenticatedApiContext()
+
+  if (isApiErrorResponse(context)) {
+    return context.response
+  }
+
+  const body = await readJson(request)
+  const parsed = lotSaleUpdateInputSchema.safeParse(body)
+
+  if (!parsed.success) {
+    return jsonError("Dados da venda invalidos.", 422, zodIssues(parsed.error))
+  }
+
+  const response = await updateLotSaleWithoutRpc(context, parsed.data)
+
+  revalidatePath("/sales")
+  revalidatePath("/expenses")
+  revalidatePath("/dashboard")
+  revalidatePath("/animals")
+
+  if (response.ok) {
+    writeLog({
+      action: "update",
+      resourceName: parsed.data.buyer_name,
+      resourceType: "lot_sale",
+      userId: context.user.id,
+    })
+  }
+
+  return response
 }
 
 export async function DELETE(request: Request): Promise<NextResponse> {

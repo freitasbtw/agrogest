@@ -112,6 +112,7 @@ export default async function AnalyticsPage() {
   }))
   const lotGmdSales = salesResult.data.map((sale) => ({
     averageWeightKg: sale.average_weight_kg,
+    liveWeightKg: sale.average_live_weight_kg,
     lotId: sale.lot_id,
     saleDate: sale.sale_date,
   }))

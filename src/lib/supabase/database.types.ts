@@ -391,6 +391,7 @@ export type Database = {
       }
       lot_sales: {
         Row: {
+          average_live_weight_kg: number | null
           average_weight_kg: number
           buyer_name: string
           created_at: string
@@ -404,6 +405,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          average_live_weight_kg?: number | null
           average_weight_kg: number
           buyer_name: string
           created_at?: string
@@ -417,6 +419,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          average_live_weight_kg?: number | null
           average_weight_kg?: number
           buyer_name?: string
           created_at?: string

@@ -107,6 +107,7 @@ export type LotGmdLotInput = {
 
 export type LotGmdSaleInput = {
   averageWeightKg: number
+  liveWeightKg?: number | null
   lotId: string
   saleDate: string
 }
@@ -669,10 +670,10 @@ export function buildLotGmdSummaries({
       const observedDate = latestSaleForLot?.saleDate ?? todayKey
       const daysObserved = daysBetweenDates(lot.entryDate, observedDate)
       const observedWeightKg =
-        latestSaleForLot?.averageWeightKg ?? lot.entryWeightKg
+        latestSaleForLot?.liveWeightKg ?? lot.entryWeightKg
       const targetWeightKg =
         lot.entryWeightKg + targetDailyGainKg * daysObserved
-      const actualDailyGainKg = latestSaleForLot
+      const actualDailyGainKg = latestSaleForLot?.liveWeightKg
         ? (observedWeightKg - lot.entryWeightKg) / daysObserved
         : null
       const deviationKg =

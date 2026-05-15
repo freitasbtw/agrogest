@@ -14,7 +14,7 @@ export function BrandMark({ className, onDark = false }: BrandMarkProps) {
       className={cn(
         "h-9 w-auto shrink-0 object-contain",
         onDark
-          ? "[filter:brightness(0)_invert(1)]"
+          ? "rounded-md bg-white p-1 mix-blend-normal"
           : "mix-blend-multiply dark:mix-blend-normal",
         className
       )}
