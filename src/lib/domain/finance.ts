@@ -102,13 +102,16 @@ export type LotGmdLotInput = {
   entryDate: string
   entryWeightKg: number
   id: string
+  initialQuantity?: number
   name: string
+  quantity?: number
 }
 
 export type LotGmdSaleInput = {
   averageWeightKg: number
   liveWeightKg?: number | null
   lotId: string
+  quantitySold?: number
   saleDate: string
 }
 
@@ -313,7 +316,11 @@ function dateOnly(value: string): Date {
 }
 
 function dateKey(value: Date): string {
-  return value.toISOString().substring(0, 10)
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, "0")
+  const day = String(value.getDate()).padStart(2, "0")
+
+  return `${year}-${month}-${day}`
 }
 
 function addDays(value: Date, days: number): Date {
@@ -327,6 +334,12 @@ function daysBetweenDates(start: string, end: string): number {
   const diff = dateOnly(end).getTime() - dateOnly(start).getTime()
 
   return Math.max(1, Math.floor(diff / (1000 * 60 * 60 * 24)))
+}
+
+function elapsedDaysBetweenDates(start: string, end: string): number {
+  const diff = dateOnly(end).getTime() - dateOnly(start).getTime()
+
+  return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)))
 }
 
 function average(values: number[]): number | null {
@@ -656,7 +669,7 @@ export function buildLotGmdSummaries({
   today?: Date
 }): LotGmdSummary[] {
   const salesByLotId = new Map<string, LotGmdSaleInput[]>()
-  const todayKey = today.toISOString().substring(0, 10)
+  const todayKey = dateKey(today)
 
   for (const sale of sales) {
     const current = salesByLotId.get(sale.lotId) ?? []
@@ -666,16 +679,31 @@ export function buildLotGmdSummaries({
 
   return lots
     .map((lot) => {
-      const latestSaleForLot = latestGmdSale(salesByLotId.get(lot.id) ?? [])
-      const observedDate = latestSaleForLot?.saleDate ?? todayKey
-      const daysObserved = daysBetweenDates(lot.entryDate, observedDate)
-      const observedWeightKg =
-        latestSaleForLot?.liveWeightKg ?? lot.entryWeightKg
+      const lotSales = salesByLotId.get(lot.id) ?? []
+      const latestSaleForLot = latestGmdSale(lotSales)
+      const soldQuantity = lotSales.reduce(
+        (total, sale) => total + (sale.quantitySold ?? 0),
+        0
+      )
+      const closedCycle =
+        (typeof lot.quantity === "number" && lot.quantity <= 0) ||
+        (typeof lot.initialQuantity === "number" &&
+          soldQuantity >= lot.initialQuantity)
+      const observedDate =
+        closedCycle && latestSaleForLot ? latestSaleForLot.saleDate : todayKey
+      const daysObserved = elapsedDaysBetweenDates(lot.entryDate, observedDate)
+      const closedCycleLiveWeightKg =
+        closedCycle && typeof latestSaleForLot?.liveWeightKg === "number"
+          ? latestSaleForLot.liveWeightKg
+          : null
+      const observedWeightKg = closedCycleLiveWeightKg ?? lot.entryWeightKg
+      const hasClosedCycleLiveWeight = closedCycleLiveWeightKg !== null
+      const actualDailyGainKg =
+        hasClosedCycleLiveWeight && daysObserved > 0
+          ? (observedWeightKg - lot.entryWeightKg) / daysObserved
+          : null
       const targetWeightKg =
         lot.entryWeightKg + targetDailyGainKg * daysObserved
-      const actualDailyGainKg = latestSaleForLot?.liveWeightKg
-        ? (observedWeightKg - lot.entryWeightKg) / daysObserved
-        : null
       const deviationKg =
         actualDailyGainKg === null ? null : observedWeightKg - targetWeightKg
       const status: LotGmdStatus =

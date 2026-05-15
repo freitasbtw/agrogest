@@ -179,7 +179,9 @@ describe("finance domain rules", () => {
           entryDate: "2026-01-01",
           entryWeightKg: 300,
           id: "lot-a",
+          initialQuantity: 10,
           name: "Lote A",
+          quantity: 0,
         },
       ],
       sales: [
@@ -187,6 +189,7 @@ describe("finance domain rules", () => {
           averageWeightKg: 426,
           liveWeightKg: 426,
           lotId: "lot-a",
+          quantitySold: 10,
           saleDate: "2026-04-01",
         },
       ],
@@ -207,13 +210,16 @@ describe("finance domain rules", () => {
           entryDate: "2026-01-01",
           entryWeightKg: 300,
           id: "lot-a",
+          initialQuantity: 10,
           name: "Lote A",
+          quantity: 0,
         },
       ],
       sales: [
         {
           averageWeightKg: 210,
           lotId: "lot-a",
+          quantitySold: 10,
           saleDate: "2026-04-01",
         },
       ],
@@ -226,6 +232,37 @@ describe("finance domain rules", () => {
     expect(summary.status).toBe("historico_parcial")
   })
 
+  it("mantem lote ativo contando ate hoje quando houve apenas venda parcial", () => {
+    const [summary] = buildLotGmdSummaries({
+      lots: [
+        {
+          entryDate: "2026-01-01",
+          entryWeightKg: 300,
+          id: "lot-a",
+          initialQuantity: 10,
+          name: "Lote A",
+          quantity: 9,
+        },
+      ],
+      sales: [
+        {
+          averageWeightKg: 330,
+          liveWeightKg: 330,
+          lotId: "lot-a",
+          quantitySold: 1,
+          saleDate: "2026-01-02",
+        },
+      ],
+      targetDailyGainKg: 1.2,
+      today: new Date("2026-02-01T00:00:00"),
+    })
+
+    expect(summary.daysObserved).toBe(31)
+    expect(summary.actualDailyGainKg).toBeNull()
+    expect(summary.observedWeightKg).toBe(300)
+    expect(summary.status).toBe("historico_parcial")
+  })
+
   it("marca GMD sem venda como historico parcial", () => {
     const [summary] = buildLotGmdSummaries({
       lots: [
@@ -233,7 +270,9 @@ describe("finance domain rules", () => {
           entryDate: "2026-01-01",
           entryWeightKg: 300,
           id: "lot-b",
+          initialQuantity: 10,
           name: "Lote B",
+          quantity: 10,
         },
       ],
       sales: [],

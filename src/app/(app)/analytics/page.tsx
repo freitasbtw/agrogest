@@ -75,7 +75,9 @@ export default async function AnalyticsPage() {
     entryDate: lot.entry_date,
     entryWeightKg: lot.entry_weight_kg,
     id: lot.id,
+    initialQuantity: lot.initial_quantity,
     name: lot.name,
+    quantity: lot.quantity,
   }))
   const lotCostLots = lotsResult.data.map((lot) => ({
     entryDate: lot.entry_date,
@@ -114,6 +116,7 @@ export default async function AnalyticsPage() {
     averageWeightKg: sale.average_weight_kg,
     liveWeightKg: sale.average_live_weight_kg,
     lotId: sale.lot_id,
+    quantitySold: sale.quantity_sold,
     saleDate: sale.sale_date,
   }))
   const lotCostSales = salesResult.data.map((sale) => ({
