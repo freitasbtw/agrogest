@@ -126,7 +126,7 @@ export function AuthForm({ isSupabaseConfigured }: AuthFormProps) {
               aria-invalid={!!fieldErrors.email}
             />
           </div>
-          {fieldErrors.email && <FieldError children={fieldErrors.email} />}
+          {fieldErrors.email && <FieldError>{fieldErrors.email}</FieldError>}
         </Field>
         <Field data-invalid={!!fieldErrors.password}>
           <FieldLabel htmlFor="password">Senha</FieldLabel>
@@ -155,7 +155,9 @@ export function AuthForm({ isSupabaseConfigured }: AuthFormProps) {
               )}
             </button>
           </div>
-          {fieldErrors.password && <FieldError children={fieldErrors.password} />}
+          {fieldErrors.password && (
+            <FieldError>{fieldErrors.password}</FieldError>
+          )}
         </Field>
       </FieldGroup>
       <Button
