@@ -6,5 +6,9 @@
       "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\gabri\\\\OneDrive\\\\Documentos\\\\agrogest\" -Directory -Force)",
       "Bash(Select-Object Name)"
     ]
+  },
+  "skillOverrides": {
+    "design-taste-frontend": "off",
+    "find-skills": "off"
   }
 }

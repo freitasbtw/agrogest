@@ -161,7 +161,7 @@ export function AuthForm({ isSupabaseConfigured }: AuthFormProps) {
         </Field>
       </FieldGroup>
       <Button
-        className="h-11 font-semibold"
+        className="h-12 text-sm font-semibold"
         disabled={!isSupabaseConfigured || isPending}
         type="submit"
       >

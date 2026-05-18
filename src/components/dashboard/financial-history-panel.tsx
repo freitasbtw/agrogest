@@ -352,12 +352,6 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
                   y={0}
                 />
                 <Bar
-                  dataKey="revenue"
-                  fill="var(--color-revenue)"
-                  name="Receita"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
                   dataKey="cost"
                   fill="var(--color-cost)"
                   name="Custos"
@@ -368,6 +362,12 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
                   fill="var(--color-loss)"
                   name="Perdas"
                   radius={[0, 0, 4, 4]}
+                />
+                <Bar
+                  dataKey="revenue"
+                  fill="var(--color-revenue)"
+                  name="Receita"
+                  radius={[4, 4, 0, 0]}
                 />
                 <Line
                   dataKey="result"
