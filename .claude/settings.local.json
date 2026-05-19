@@ -4,7 +4,8 @@
       "Bash(npm run *)",
       "Bash(npx tsc *)",
       "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\gabri\\\\OneDrive\\\\Documentos\\\\agrogest\" -Directory -Force)",
-      "Bash(Select-Object Name)"
+      "Bash(Select-Object Name)",
+      "Bash(npx eslint *)"
     ]
   },
   "skillOverrides": {

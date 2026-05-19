@@ -6,11 +6,11 @@ type LogAction = "create" | "update" | "delete"
 
 type WriteLogOptions = {
   action: LogAction
-  actorUserId?: string
+  actorUserId?: string | null
   details?: Record<string, unknown>
-  farmId?: string
-  resourceId?: string
-  resourceName?: string
+  farmId?: string | null
+  resourceId?: string | null
+  resourceName?: string | null
   resourceType: AuditResourceType
   userId: string
 }
