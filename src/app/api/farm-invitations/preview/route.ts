@@ -1,17 +1,14 @@
 import { NextResponse } from "next/server"
 
-import {
-  getAuthenticatedApiContext,
-  isApiErrorResponse,
-} from "@/lib/api/auth"
 import { hashInvitationToken } from "@/lib/api/farm-invitations"
 import { jsonError } from "@/lib/api"
+import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 export async function GET(request: Request): Promise<NextResponse> {
-  const context = await getAuthenticatedApiContext()
+  const supabase = await createSupabaseServerClient()
 
-  if (isApiErrorResponse(context)) {
-    return context.response
+  if (supabase === null) {
+    return jsonError("Supabase nao configurado.", 500)
   }
 
   const token = new URL(request.url).searchParams.get("token")
@@ -20,10 +17,9 @@ export async function GET(request: Request): Promise<NextResponse> {
     return jsonError("Token do convite ausente.", 400)
   }
 
-  const { data, error } = await context.supabase.rpc(
-    "get_farm_invitation_preview",
-    { p_token_hash: hashInvitationToken(token) }
-  )
+  const { data, error } = await supabase.rpc("get_farm_invitation_preview", {
+    p_token_hash: hashInvitationToken(token),
+  })
 
   if (error) {
     return jsonError("Nao foi possivel carregar o convite.", 500)

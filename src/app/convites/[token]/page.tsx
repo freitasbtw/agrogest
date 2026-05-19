@@ -1,5 +1,3 @@
-import { redirect } from "next/navigation"
-
 import { BrandMark } from "@/components/brand-mark"
 import { InvitationAcceptCard } from "@/components/invitations/invitation-accept-card"
 import { SetupNotice } from "@/components/setup-notice"
@@ -21,19 +19,14 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
     )
   }
 
-  const { data, error } = await supabase.auth.getClaims()
-
-  if (error || data?.claims === undefined) {
-    redirect(`/login?next=/convites/${encodeURIComponent(token)}`)
-  }
+  const { data } = await supabase.auth.getClaims()
+  const userEmail =
+    typeof data?.claims?.email === "string" ? data.claims.email : null
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-8 bg-background px-4 py-10">
       <BrandMark className="h-12 w-auto" />
-      <InvitationAcceptCard
-        token={token}
-        userEmail={data.claims.email ?? "Conta AgroGest"}
-      />
+      <InvitationAcceptCard token={token} userEmail={userEmail} />
     </main>
   )
 }

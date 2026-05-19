@@ -16,15 +16,15 @@ export default function RegisterPage() {
       <CardHeader className="pb-4">
         <CardTitle className="text-xl">Criar conta</CardTitle>
         <CardDescription>
-          O cadastro de novas contas esta restrito no momento.
+          Novas contas sao criadas a partir de um convite.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <Alert>
           <AlertTitle>Acesso por convite</AlertTitle>
           <AlertDescription>
-            Entre em contato com o administrador para solicitar acesso ao
-            AgroGest.
+            Voce precisa ter recebido um link de convite. Abra o link e a opcao
+            de cadastro aparecera junto da pre-visualizacao da fazenda.
           </AlertDescription>
         </Alert>
       </CardContent>

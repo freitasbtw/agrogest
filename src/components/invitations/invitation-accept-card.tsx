@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   AlertCircleIcon,
@@ -12,6 +13,7 @@ import {
   MapPinIcon,
   SproutIcon,
   TractorIcon,
+  UserPlusIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -24,6 +26,8 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { apiErrorMessage, readResponseJson } from "@/lib/client/api"
 import {
@@ -36,7 +40,7 @@ import type { CultureType } from "@/lib/supabase/database.types"
 
 type InvitationAcceptCardProps = {
   token: string
-  userEmail: string
+  userEmail: string | null
 }
 
 type PreviewInvitation = {
@@ -117,6 +121,19 @@ export function InvitationAcceptCard({
   const [isAccepting, setIsAccepting] = useState(false)
   const [isExpired, setIsExpired] = useState(false)
 
+  // Signup state (only used when userEmail is null)
+  const [signupName, setSignupName] = useState("")
+  const [signupPassword, setSignupPassword] = useState("")
+  const [signupConfirm, setSignupConfirm] = useState("")
+  const [signupError, setSignupError] = useState<string | null>(null)
+  const [signupFieldErrors, setSignupFieldErrors] = useState<{
+    name?: string
+    password?: string
+    confirm?: string
+  }>({})
+  const [isSigningUp, setIsSigningUp] = useState(false)
+  const [awaitingVerification, setAwaitingVerification] = useState(false)
+
   useEffect(() => {
     let cancelled = false
 
@@ -188,7 +205,9 @@ export function InvitationAcceptCard({
   const isAccepted = invitation?.status === "accepted"
   const emailMismatch =
     invitation !== undefined &&
+    userEmail !== null &&
     invitation.invited_email.toLowerCase() !== userEmail.toLowerCase()
+  const isAuthenticated = userEmail !== null
   const blockingReason = isAccepted
     ? "Este convite ja foi aceito."
     : isRevoked
@@ -241,6 +260,78 @@ export function InvitationAcceptCard({
     }
   }
 
+  async function handleSignup(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!invitation) return
+
+    const trimmedName = signupName.trim()
+    const fieldErrors: typeof signupFieldErrors = {}
+
+    if (!trimmedName) {
+      fieldErrors.name = "Informe seu nome."
+    }
+    if (!signupPassword) {
+      fieldErrors.password = "Crie uma senha."
+    } else if (signupPassword.length < 8) {
+      fieldErrors.password = "A senha precisa ter ao menos 8 caracteres."
+    }
+    if (signupPassword !== signupConfirm) {
+      fieldErrors.confirm = "As senhas nao conferem."
+    }
+
+    setSignupFieldErrors(fieldErrors)
+    if (Object.keys(fieldErrors).length > 0) {
+      return
+    }
+
+    setSignupError(null)
+    setIsSigningUp(true)
+
+    try {
+      const supabase = createSupabaseBrowserClient()
+      if (!supabase) {
+        setSignupError("Supabase nao configurado.")
+        return
+      }
+
+      const redirectTo =
+        typeof window !== "undefined"
+          ? `${window.location.origin}/convites/${encodeURIComponent(token)}`
+          : undefined
+
+      const { data, error } = await supabase.auth.signUp({
+        email: invitation.invited_email,
+        password: signupPassword,
+        options: {
+          data: { full_name: trimmedName },
+          emailRedirectTo: redirectTo,
+        },
+      })
+
+      if (error) {
+        setSignupError(
+          error.message === "User already registered"
+            ? "Ja existe uma conta com este e-mail. Use o botao Entrar acima."
+            : "Nao foi possivel criar a conta. Tente novamente."
+        )
+        return
+      }
+
+      if (data.session) {
+        toast.success("Conta criada. Aceitando o convite...")
+        await acceptInvitation()
+        return
+      }
+
+      setAwaitingVerification(true)
+      toast.success("Conta criada. Verifique seu e-mail para continuar.")
+    } catch {
+      setSignupError("Nao foi possivel conectar ao servidor.")
+    } finally {
+      setIsSigningUp(false)
+    }
+  }
+
   if (isLoadingPreview) {
     return (
       <Card className="w-full max-w-lg shadow-sm">
@@ -282,6 +373,7 @@ export function InvitationAcceptCard({
 
   const farm = preview.farm
   const inviter = preview.inviter
+  const loginHref = `/login?next=/convites/${encodeURIComponent(token)}`
 
   return (
     <Card className="w-full max-w-lg shadow-sm">
@@ -390,12 +482,131 @@ export function InvitationAcceptCard({
           )}
         </div>
 
-        {blockingReason ? (
+        {blockingReason && (
           <Alert variant="destructive">
             <AlertTitle>Convite nao pode ser aceito</AlertTitle>
             <AlertDescription>{blockingReason}</AlertDescription>
           </Alert>
-        ) : (
+        )}
+
+        {!isAuthenticated && !isRevoked && !isAccepted && !isExpired && (
+          awaitingVerification ? (
+            <Alert>
+              <AlertTitle>Verifique seu e-mail</AlertTitle>
+              <AlertDescription>
+                Enviamos um link de confirmacao para{" "}
+                <span className="font-medium">{invitation?.invited_email}</span>.
+                Clique no link para finalizar o cadastro e aceitar o convite.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <form
+              className="flex flex-col gap-3 rounded-md border bg-muted/30 p-4"
+              onSubmit={handleSignup}
+            >
+              <div>
+                <p className="text-sm font-semibold">Criar sua conta AgroGest</p>
+                <p className="text-xs text-muted-foreground">
+                  O e-mail vem do convite e nao pode ser alterado.
+                </p>
+              </div>
+
+              <FieldGroup className="gap-3">
+                <Field>
+                  <FieldLabel htmlFor="invite-signup-email">E-mail</FieldLabel>
+                  <Input
+                    autoComplete="email"
+                    disabled
+                    id="invite-signup-email"
+                    readOnly
+                    type="email"
+                    value={invitation?.invited_email ?? ""}
+                  />
+                </Field>
+                <Field data-invalid={!!signupFieldErrors.name}>
+                  <FieldLabel htmlFor="invite-signup-name">
+                    Seu nome
+                  </FieldLabel>
+                  <Input
+                    autoComplete="name"
+                    id="invite-signup-name"
+                    onChange={(event) => setSignupName(event.target.value)}
+                    placeholder="Como devemos te chamar?"
+                    value={signupName}
+                  />
+                  {signupFieldErrors.name && (
+                    <p className="text-xs text-destructive">
+                      {signupFieldErrors.name}
+                    </p>
+                  )}
+                </Field>
+                <Field data-invalid={!!signupFieldErrors.password}>
+                  <FieldLabel htmlFor="invite-signup-password">
+                    Senha
+                  </FieldLabel>
+                  <Input
+                    autoComplete="new-password"
+                    id="invite-signup-password"
+                    onChange={(event) => setSignupPassword(event.target.value)}
+                    placeholder="Minimo de 8 caracteres"
+                    type="password"
+                    value={signupPassword}
+                  />
+                  {signupFieldErrors.password && (
+                    <p className="text-xs text-destructive">
+                      {signupFieldErrors.password}
+                    </p>
+                  )}
+                </Field>
+                <Field data-invalid={!!signupFieldErrors.confirm}>
+                  <FieldLabel htmlFor="invite-signup-confirm">
+                    Confirmar senha
+                  </FieldLabel>
+                  <Input
+                    autoComplete="new-password"
+                    id="invite-signup-confirm"
+                    onChange={(event) => setSignupConfirm(event.target.value)}
+                    placeholder="Repita a senha"
+                    type="password"
+                    value={signupConfirm}
+                  />
+                  {signupFieldErrors.confirm && (
+                    <p className="text-xs text-destructive">
+                      {signupFieldErrors.confirm}
+                    </p>
+                  )}
+                </Field>
+              </FieldGroup>
+
+              {signupError && (
+                <Alert variant="destructive">
+                  <AlertTitle>Nao foi possivel criar a conta</AlertTitle>
+                  <AlertDescription>{signupError}</AlertDescription>
+                </Alert>
+              )}
+
+              <Button disabled={isSigningUp} type="submit">
+                {isSigningUp ? (
+                  <LoaderCircleIcon data-icon="inline-start" />
+                ) : (
+                  <UserPlusIcon data-icon="inline-start" />
+                )}
+                Criar conta e aceitar
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                Ja tem conta?{" "}
+                <Link
+                  className="font-medium text-foreground underline-offset-4 hover:underline"
+                  href={loginHref}
+                >
+                  Entrar
+                </Link>
+              </p>
+            </form>
+          )
+        )}
+
+        {isAuthenticated && !blockingReason && (
           <div className="rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
             Voce esta conectado como{" "}
             <span className="font-medium text-foreground">{userEmail}</span>.
@@ -411,35 +622,37 @@ export function InvitationAcceptCard({
         )}
       </CardContent>
 
-      <CardFooter className="flex flex-col gap-3 sm:flex-row sm:justify-between">
-        {emailMismatch ? (
-          <Button
-            className="gap-1.5 text-sm"
-            onClick={signOutAndRetry}
-            type="button"
-            variant="ghost"
-          >
-            <LogOutIcon aria-hidden="true" className="size-4" />
-            Sair e entrar com outra conta
-          </Button>
-        ) : (
-          <span className="text-xs text-muted-foreground">
-            Convite criado em {formatDate(preview.invitation.created_at)}
-          </span>
-        )}
-        <Button
-          disabled={isAccepting || blockingReason !== null}
-          onClick={acceptInvitation}
-          type="button"
-        >
-          {isAccepting ? (
-            <LoaderCircleIcon data-icon="inline-start" />
+      {isAuthenticated && (
+        <CardFooter className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+          {emailMismatch ? (
+            <Button
+              className="gap-1.5 text-sm"
+              onClick={signOutAndRetry}
+              type="button"
+              variant="ghost"
+            >
+              <LogOutIcon aria-hidden="true" className="size-4" />
+              Sair e entrar com outra conta
+            </Button>
           ) : (
-            <CheckIcon data-icon="inline-start" />
+            <span className="text-xs text-muted-foreground">
+              Convite criado em {formatDate(preview.invitation.created_at)}
+            </span>
           )}
-          Aceitar convite
-        </Button>
-      </CardFooter>
+          <Button
+            disabled={isAccepting || blockingReason !== null}
+            onClick={acceptInvitation}
+            type="button"
+          >
+            {isAccepting ? (
+              <LoaderCircleIcon data-icon="inline-start" />
+            ) : (
+              <CheckIcon data-icon="inline-start" />
+            )}
+            Aceitar convite
+          </Button>
+        </CardFooter>
+      )}
     </Card>
   )
 }
