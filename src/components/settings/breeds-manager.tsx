@@ -273,7 +273,7 @@ export function BreedsManager({
         </div>
       </div>
       {canWrite && (
-      <Card>
+        <Card>
         <CardHeader>
           <CardTitle>Nova raça</CardTitle>
           <CardDescription>
@@ -341,7 +341,8 @@ export function BreedsManager({
             </Button>
           </form>
         </CardContent>
-      </Card>
+        </Card>
+      )}
 
       <Card className="min-w-0">
         <CardHeader>
@@ -454,7 +455,6 @@ export function BreedsManager({
           </div>
         </CardContent>
       </Card>
-      )}
 
       {/* Edit dialog */}
       <Dialog
