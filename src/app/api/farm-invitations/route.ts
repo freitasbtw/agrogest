@@ -100,10 +100,20 @@ export async function POST(request: Request): Promise<NextResponse> {
   const token = createInvitationToken()
   const tokenHash = hashInvitationToken(token)
   const invitedEmail = parsed.data.email.toLowerCase()
+  const inviterMetadata = context.user.user_metadata ?? {}
+  const inviterName =
+    typeof inviterMetadata.full_name === "string"
+      ? inviterMetadata.full_name.trim()
+      : typeof inviterMetadata.name === "string"
+        ? inviterMetadata.name.trim()
+        : ""
+  const inviterEmail = context.user.email?.toLowerCase() ?? null
 
   const insertPayload: FarmInvitationInsert = {
     farm_id: farm.id,
     invited_by: context.user.id,
+    invited_by_email: inviterEmail,
+    invited_by_name: inviterName || null,
     invited_email: invitedEmail,
     owner_user_id: context.user.id,
     read_permissions: permissions.readPermissions,

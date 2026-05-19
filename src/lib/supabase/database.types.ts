@@ -547,6 +547,8 @@ export type Database = {
           farm_id: string
           id: string
           invited_by: string
+          invited_by_email: string | null
+          invited_by_name: string | null
           invited_email: string
           owner_user_id: string
           read_permissions: string[]
@@ -564,6 +566,8 @@ export type Database = {
           farm_id: string
           id?: string
           invited_by: string
+          invited_by_email?: string | null
+          invited_by_name?: string | null
           invited_email: string
           owner_user_id: string
           read_permissions: string[]
@@ -581,6 +585,8 @@ export type Database = {
           farm_id?: string
           id?: string
           invited_by?: string
+          invited_by_email?: string | null
+          invited_by_name?: string | null
           invited_email?: string
           owner_user_id?: string
           read_permissions?: string[]
@@ -603,6 +609,7 @@ export type Database = {
       farm_members: {
         Row: {
           created_at: string
+          display_name: string | null
           email: string | null
           farm_id: string
           id: string
@@ -615,6 +622,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          display_name?: string | null
           email?: string | null
           farm_id: string
           id?: string
@@ -627,6 +635,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          display_name?: string | null
           email?: string | null
           farm_id?: string
           id?: string
@@ -690,6 +699,12 @@ export type Database = {
     Views: Record<string, never>
     Functions: {
       accept_farm_invitation: {
+        Args: {
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      get_farm_invitation_preview: {
         Args: {
           p_token_hash: string
         }

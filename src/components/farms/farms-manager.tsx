@@ -6,11 +6,15 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   CopyIcon,
+  EyeIcon,
   LoaderCircleIcon,
   MailPlusIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
+  Share2Icon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
   Trash2Icon,
   UsersIcon,
 } from "lucide-react"
@@ -116,6 +120,35 @@ const cultureItems = cultureTypes.map((type) => ({
 const viewerScopes = editorPermissionScopes()
 const writerScopes = editorWritablePermissionScopes()
 
+type InvitePreset = "viewer" | "editor" | "custom"
+
+const invitationStatusLabels: Record<string, string> = {
+  accepted: "Aceito",
+  expired: "Expirado",
+  pending: "Pendente",
+  revoked: "Revogado",
+}
+
+function detectInvitePreset(
+  reads: FarmPermissionScope[],
+  writes: FarmPermissionScope[]
+): InvitePreset {
+  const readSet = new Set(reads)
+  const isFullRead =
+    viewerScopes.length === readSet.size &&
+    viewerScopes.every((scope) => readSet.has(scope))
+
+  if (!isFullRead) return "custom"
+  if (writes.length === 0) return "viewer"
+
+  const writeSet = new Set(writes)
+  const isFullWrite =
+    writerScopes.length === writeSet.size &&
+    writerScopes.every((scope) => writeSet.has(scope))
+
+  return isFullWrite ? "editor" : "custom"
+}
+
 function farmToDraft(farm: Farm): FarmDraft {
   return {
     area_hectares: String(farm.area_hectares),
@@ -162,6 +195,11 @@ export function FarmsManager({
   const totalArea = useMemo(
     () => farms.reduce((total, farm) => total + farm.area_hectares, 0),
     [farms]
+  )
+
+  const activeInvitePreset = useMemo(
+    () => detectInvitePreset(inviteReadScopes, inviteWriteScopes),
+    [inviteReadScopes, inviteWriteScopes]
   )
 
   const filteredFarms = useMemo(() => {
@@ -665,9 +703,25 @@ export function FarmsManager({
             </TableHeader>
             <TableBody>
               {filteredFarms.length ? (
-                filteredFarms.map((farm) => (
+                filteredFarms.map((farm) => {
+                  const isOwner = farm.user_id === currentUserId
+
+                  return (
                   <TableRow key={farm.id}>
-                    <TableCell className="font-medium">{farm.name}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{farm.name}</span>
+                        {!isOwner && (
+                          <Badge
+                            className="gap-1 text-[10px] font-medium uppercase tracking-wide"
+                            variant="outline"
+                          >
+                            <Share2Icon aria-hidden="true" className="size-3" />
+                            Compartilhada
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>{farm.location}</TableCell>
                     <TableCell>
                       <Badge variant="secondary">
@@ -678,49 +732,54 @@ export function FarmsManager({
                       {formatArea(farm.area_hectares)} ha
                     </TableCell>
                     <TableCell>
-                      {(canManageFarms || farm.user_id === currentUserId) && (
+                      {isOwner ? (
                         <div className="flex items-center justify-end gap-1">
-                          {farm.user_id === currentUserId && (
-                            <Button
-                              onClick={() => loadCollaboration(farm)}
-                              size="icon"
-                              title="Convidados"
-                              variant="ghost"
-                            >
-                              <UsersIcon aria-hidden="true" className="size-4" />
-                            </Button>
-                          )}
-                          {canManageFarms && (
-                          <>
                           <Button
-                            onClick={() => startEdit(farm)}
+                            onClick={() => loadCollaboration(farm)}
                             size="icon"
-                            title="Editar"
+                            title="Convidados"
                             variant="ghost"
                           >
-                            <PencilIcon aria-hidden="true" className="size-4" />
+                            <UsersIcon aria-hidden="true" className="size-4" />
                           </Button>
-                          <ConfirmAction
-                            confirmLabel="Remover"
-                            description={`A fazenda "${farm.name}" sera removida do cadastro.`}
-                            onConfirm={() => deleteFarm(farm)}
-                            title="Remover fazenda?"
-                          >
-                            <Button
-                              size="icon"
-                              title="Remover"
-                              variant="ghost"
-                            >
-                              <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
-                            </Button>
-                          </ConfirmAction>
-                          </>
+                          {canManageFarms && (
+                            <>
+                              <Button
+                                onClick={() => startEdit(farm)}
+                                size="icon"
+                                title="Editar"
+                                variant="ghost"
+                              >
+                                <PencilIcon aria-hidden="true" className="size-4" />
+                              </Button>
+                              <ConfirmAction
+                                confirmLabel="Remover"
+                                description={`A fazenda "${farm.name}" sera removida do cadastro.`}
+                                onConfirm={() => deleteFarm(farm)}
+                                title="Remover fazenda?"
+                              >
+                                <Button
+                                  size="icon"
+                                  title="Remover"
+                                  variant="ghost"
+                                >
+                                  <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
+                                </Button>
+                              </ConfirmAction>
+                            </>
                           )}
+                        </div>
+                      ) : (
+                        <div className="flex justify-end">
+                          <span className="text-xs text-muted-foreground">
+                            Acesso convidado
+                          </span>
                         </div>
                       )}
                     </TableCell>
                   </TableRow>
-                ))
+                  )
+                })
               ) : (
                 <TableRow>
                   <TableCell className="h-28 text-center text-muted-foreground" colSpan={5}>
@@ -826,10 +885,26 @@ export function FarmsManager({
       >
         <DialogContent className="max-w-4xl">
           <DialogHeader>
-            <DialogTitle>Convidados da fazenda</DialogTitle>
+            <DialogTitle>
+              Convidados {collaborationFarm ? `· ${collaborationFarm.name}` : ""}
+            </DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              Compartilhe o acesso desta fazenda com outras pessoas escolhendo
+              quais telas elas podem ver ou editar.
+            </p>
           </DialogHeader>
-          <div className="grid gap-5 lg:grid-cols-[minmax(280px,360px)_1fr]">
-            <form className="flex flex-col gap-4" onSubmit={createInvitation}>
+          <div className="grid gap-5 lg:grid-cols-[minmax(300px,380px)_1fr]">
+            <form
+              className="flex flex-col gap-4 rounded-lg border bg-muted/30 p-4"
+              onSubmit={createInvitation}
+            >
+              <div>
+                <h3 className="text-sm font-semibold">Novo convite</h3>
+                <p className="text-xs text-muted-foreground">
+                  A pessoa recebe um link e entra com a conta dela.
+                </p>
+              </div>
+
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="invite-email">E-mail</FieldLabel>
@@ -844,81 +919,117 @@ export function FarmsManager({
                 </Field>
               </FieldGroup>
 
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  onClick={() => setInvitePreset("viewer")}
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                >
-                  Visualizador
-                </Button>
-                <Button
-                  onClick={() => setInvitePreset("editor")}
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                >
-                  Editor
-                </Button>
+              <div className="flex flex-col gap-2">
+                <FieldLabel className="text-xs uppercase tracking-wide text-muted-foreground">
+                  Perfil de acesso
+                </FieldLabel>
+                <div className="grid grid-cols-3 gap-2">
+                  <Button
+                    aria-pressed={activeInvitePreset === "viewer"}
+                    className="flex h-auto flex-col items-start gap-0.5 px-3 py-2 text-left"
+                    onClick={() => setInvitePreset("viewer")}
+                    size="sm"
+                    type="button"
+                    variant={activeInvitePreset === "viewer" ? "default" : "outline"}
+                  >
+                    <span className="flex items-center gap-1.5 text-xs font-semibold">
+                      <EyeIcon aria-hidden="true" className="size-3.5" />
+                      Visualizador
+                    </span>
+                    <span className="text-[10px] opacity-80">Apenas leitura</span>
+                  </Button>
+                  <Button
+                    aria-pressed={activeInvitePreset === "editor"}
+                    className="flex h-auto flex-col items-start gap-0.5 px-3 py-2 text-left"
+                    onClick={() => setInvitePreset("editor")}
+                    size="sm"
+                    type="button"
+                    variant={activeInvitePreset === "editor" ? "default" : "outline"}
+                  >
+                    <span className="flex items-center gap-1.5 text-xs font-semibold">
+                      <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
+                      Editor
+                    </span>
+                    <span className="text-[10px] opacity-80">Pode mexer</span>
+                  </Button>
+                  <Button
+                    aria-pressed={activeInvitePreset === "custom"}
+                    className="flex h-auto flex-col items-start gap-0.5 px-3 py-2 text-left"
+                    disabled
+                    size="sm"
+                    type="button"
+                    variant={activeInvitePreset === "custom" ? "default" : "outline"}
+                  >
+                    <span className="flex items-center gap-1.5 text-xs font-semibold">
+                      <SlidersHorizontalIcon aria-hidden="true" className="size-3.5" />
+                      Personalizado
+                    </span>
+                    <span className="text-[10px] opacity-80">Marque abaixo</span>
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {inviteReadScopes.length} tela(s) liberadas
+                  {inviteWriteScopes.length > 0
+                    ? ` · ${inviteWriteScopes.length} com edição`
+                    : ""}
+                </p>
               </div>
 
-              <div className="rounded-lg border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Tela</TableHead>
-                      <TableHead className="w-24 text-center">Ver</TableHead>
-                      <TableHead className="w-24 text-center">Editar</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {farmPermissionScopes.map((scope) => {
-                      const canEditScope = isWritableFarmPermissionScope(scope)
+              <div className="rounded-lg border bg-background">
+                <div className="grid grid-cols-[1fr_3rem_3rem] items-center border-b px-3 py-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <span>Tela</span>
+                  <span className="text-center">Ver</span>
+                  <span className="text-center">Editar</span>
+                </div>
+                <ul className="divide-y">
+                  {farmPermissionScopes.map((scope) => {
+                    const canEditScope = isWritableFarmPermissionScope(scope)
 
-                      return (
-                        <TableRow key={scope}>
-                          <TableCell>
-                            <div className="font-medium">
-                              {farmPermissionLabels[scope]}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {farmPermissionDescriptions[scope]}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex justify-center">
-                              <Checkbox
-                                checked={inviteReadScopes.includes(scope)}
-                                onCheckedChange={(checked) =>
-                                  toggleReadScope(scope, checked === true)
-                                }
-                              />
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex justify-center">
-                              <Checkbox
-                                checked={inviteWriteScopes.includes(scope)}
-                                disabled={!canEditScope}
-                                onCheckedChange={(checked) =>
-                                  toggleWriteScope(scope, checked === true)
-                                }
-                              />
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
+                    return (
+                      <li
+                        key={scope}
+                        className="grid grid-cols-[1fr_3rem_3rem] items-center px-3 py-1.5 text-sm"
+                        title={farmPermissionDescriptions[scope]}
+                      >
+                        <span className="font-medium">
+                          {farmPermissionLabels[scope]}
+                        </span>
+                        <div className="flex justify-center">
+                          <Checkbox
+                            aria-label={`Pode ver ${farmPermissionLabels[scope]}`}
+                            checked={inviteReadScopes.includes(scope)}
+                            onCheckedChange={(checked) =>
+                              toggleReadScope(scope, checked === true)
+                            }
+                          />
+                        </div>
+                        <div className="flex justify-center">
+                          <Checkbox
+                            aria-label={`Pode editar ${farmPermissionLabels[scope]}`}
+                            checked={inviteWriteScopes.includes(scope)}
+                            disabled={!canEditScope}
+                            onCheckedChange={(checked) =>
+                              toggleWriteScope(scope, checked === true)
+                            }
+                          />
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
               </div>
 
               {lastInviteUrl && (
-                <div className="rounded-md border bg-muted/40 p-3 text-sm">
-                  <p className="font-medium">Link do convite</p>
+                <div className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm">
+                  <p className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
+                    <CheckIcon aria-hidden="true" className="size-4" />
+                    Convite criado e link copiado
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Compartilhe o link abaixo com a pessoa convidada.
+                  </p>
                   <div className="mt-2 flex gap-2">
-                    <Input readOnly value={lastInviteUrl} />
+                    <Input className="bg-background" readOnly value={lastInviteUrl} />
                     <Button
                       onClick={() => {
                         navigator.clipboard?.writeText(lastInviteUrl)
@@ -943,63 +1054,88 @@ export function FarmsManager({
                 ) : (
                   <MailPlusIcon data-icon="inline-start" />
                 )}
-                Criar convite
+                Enviar convite
               </Button>
             </form>
 
             <div className="flex flex-col gap-4">
               <div>
-                <h3 className="text-sm font-medium">Membros</h3>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold">Membros</h3>
+                  <span className="text-xs text-muted-foreground">
+                    {collaborationData.members.length}{" "}
+                    {collaborationData.members.length === 1 ? "pessoa" : "pessoas"}
+                  </span>
+                </div>
                 <div className="mt-2 rounded-lg border">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>E-mail</TableHead>
-                        <TableHead>Perfil</TableHead>
+                        <TableHead className="w-28">Perfil</TableHead>
                         <TableHead className="w-48" />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {collaborationData.members.map((member) => {
+                      {collaborationData.members.length ? (
+                        collaborationData.members.map((member) => {
                         const writeCount = normalizeWritablePermissionScopes(
                           member.read_permissions,
                           member.write_permissions
                         ).length
+                        const isOwnerMember = member.role === "owner"
+                        const memberIsEditor = !isOwnerMember && writeCount > 0
+                        const memberIsViewer = !isOwnerMember && writeCount === 0
 
                         return (
                           <TableRow key={member.id}>
-                            <TableCell>{member.email ?? member.user_id}</TableCell>
+                            <TableCell className="text-sm">
+                              <div className="flex flex-col">
+                                <span className="font-medium">
+                                  {member.display_name?.trim() ||
+                                    member.email ||
+                                    member.user_id}
+                                </span>
+                                {member.display_name && member.email && (
+                                  <span className="text-xs text-muted-foreground">
+                                    {member.email}
+                                  </span>
+                                )}
+                              </div>
+                            </TableCell>
                             <TableCell>
-                              <Badge variant={member.role === "owner" ? "default" : "secondary"}>
-                                {member.role === "owner"
+                              <Badge variant={isOwnerMember ? "default" : "secondary"}>
+                                {isOwnerMember
                                   ? "Dono"
-                                  : writeCount
+                                  : memberIsEditor
                                     ? "Editor"
                                     : "Visualizador"}
                               </Badge>
                             </TableCell>
                             <TableCell>
-                              {member.role !== "owner" && (
+                              {!isOwnerMember && (
                                 <div className="flex justify-end gap-1">
                                   <Button
+                                    aria-pressed={memberIsViewer}
                                     onClick={() => updateMember(member, "viewer")}
                                     size="sm"
                                     type="button"
-                                    variant="outline"
+                                    variant={memberIsViewer ? "default" : "outline"}
                                   >
                                     Ver
                                   </Button>
                                   <Button
+                                    aria-pressed={memberIsEditor}
                                     onClick={() => updateMember(member, "editor")}
                                     size="sm"
                                     type="button"
-                                    variant="outline"
+                                    variant={memberIsEditor ? "default" : "outline"}
                                   >
                                     Editar
                                   </Button>
                                   <ConfirmAction
                                     confirmLabel="Remover"
-                                    description={`Remover ${member.email ?? "este membro"} da fazenda?`}
+                                    description={`Remover ${member.display_name?.trim() || member.email || "este membro"} da fazenda?`}
                                     onConfirm={() => removeMember(member)}
                                     title="Remover membro?"
                                   >
@@ -1015,20 +1151,42 @@ export function FarmsManager({
                             </TableCell>
                           </TableRow>
                         )
-                      })}
+                        })
+                      ) : (
+                        <TableRow>
+                          <TableCell
+                            className="h-20 text-center text-sm text-muted-foreground"
+                            colSpan={3}
+                          >
+                            {isCollaborationLoading
+                              ? "Carregando..."
+                              : "Apenas você tem acesso a esta fazenda."}
+                          </TableCell>
+                        </TableRow>
+                      )}
                     </TableBody>
                   </Table>
                 </div>
               </div>
 
               <div>
-                <h3 className="text-sm font-medium">Convites pendentes</h3>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold">Convites pendentes</h3>
+                  <span className="text-xs text-muted-foreground">
+                    {
+                      collaborationData.invitations.filter(
+                        (item) => item.status === "pending"
+                      ).length
+                    }{" "}
+                    aguardando
+                  </span>
+                </div>
                 <div className="mt-2 rounded-lg border">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>E-mail</TableHead>
-                        <TableHead>Status</TableHead>
+                        <TableHead className="w-28">Status</TableHead>
                         <TableHead className="w-20" />
                       </TableRow>
                     </TableHeader>
@@ -1036,10 +1194,21 @@ export function FarmsManager({
                       {collaborationData.invitations.length ? (
                         collaborationData.invitations.map((invitation) => (
                           <TableRow key={invitation.id}>
-                            <TableCell>{invitation.invited_email}</TableCell>
+                            <TableCell className="text-sm">
+                              {invitation.invited_email}
+                            </TableCell>
                             <TableCell>
-                              <Badge variant={invitation.status === "pending" ? "secondary" : "outline"}>
-                                {invitation.status}
+                              <Badge
+                                variant={
+                                  invitation.status === "pending"
+                                    ? "secondary"
+                                    : invitation.status === "accepted"
+                                      ? "default"
+                                      : "outline"
+                                }
+                              >
+                                {invitationStatusLabels[invitation.status] ??
+                                  invitation.status}
                               </Badge>
                             </TableCell>
                             <TableCell>
@@ -1064,10 +1233,10 @@ export function FarmsManager({
                       ) : (
                         <TableRow>
                           <TableCell
-                            className="h-20 text-center text-muted-foreground"
+                            className="h-20 text-center text-sm text-muted-foreground"
                             colSpan={3}
                           >
-                            Nenhum convite criado.
+                            Nenhum convite enviado ainda.
                           </TableCell>
                         </TableRow>
                       )}

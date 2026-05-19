@@ -95,7 +95,7 @@ export const getFarmAccessProfile = cache(
       supabase
         .from("farm_members")
         .select(
-          "created_at,email,farm_id,id,owner_user_id,read_permissions,role,updated_at,user_id,write_permissions"
+          "created_at,display_name,email,farm_id,id,owner_user_id,read_permissions,role,updated_at,user_id,write_permissions"
         )
         .eq("user_id", userId),
     ])
