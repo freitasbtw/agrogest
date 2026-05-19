@@ -30,7 +30,7 @@ export default async function ProtectedLayout({ children }: ProtectedLayoutProps
 
   return (
     <AppShell
-      accessProfile={accessProfile}
+      accessProfile={{ readableScopes: accessProfile.readableScopes }}
       userEmail={data.claims.email ?? "Conta AgroGest"}
     >
       {children}
