@@ -101,6 +101,7 @@ import type {
 
 type AnimalsManagerProps = {
   breeds: AnimalBreed[]
+  canWrite?: boolean
   farms: Farm[]
   initialAnimals: Animal[]
   initialLots: AnimalLot[]
@@ -458,6 +459,7 @@ function PaginationControls({
 
 export function AnimalsManager({
   breeds,
+  canWrite = true,
   farms,
   initialAnimals,
   initialLots,
@@ -1368,7 +1370,7 @@ export function AnimalsManager({
                     <div className="text-sm text-muted-foreground">
                       Custo inicial: {formatCurrency(animalInitialCost)}
                     </div>
-                    <Button disabled={isAnimalPending} type="submit">
+                    <Button disabled={!canWrite || isAnimalPending} type="submit">
                       {isAnimalPending ? (
                         <LoaderCircleIcon data-icon="inline-start" />
                       ) : (
@@ -1749,7 +1751,7 @@ export function AnimalsManager({
                       <div className="text-sm text-muted-foreground">
                         Custo inicial: {formatCurrency(lotInitialCost)}
                       </div>
-                      <Button disabled={isLotPending} type="submit">
+                      <Button disabled={!canWrite || isLotPending} type="submit">
                         {isLotPending ? (
                           <LoaderCircleIcon data-icon="inline-start" />
                         ) : (
@@ -2011,7 +2013,7 @@ export function AnimalsManager({
             </FieldGroup>
             <DialogFooter>
               <DialogClose disabled={isFarmPending}>Cancelar</DialogClose>
-              <Button disabled={isFarmPending} type="submit">
+              <Button disabled={!canWrite || isFarmPending} type="submit">
                 {isFarmPending ? (
                   <LoaderCircleIcon data-icon="inline-start" />
                 ) : (
@@ -2075,7 +2077,7 @@ export function AnimalsManager({
             </FieldGroup>
             <DialogFooter>
               <DialogClose disabled={isBreedPending}>Cancelar</DialogClose>
-              <Button disabled={isBreedPending} type="submit">
+              <Button disabled={!canWrite || isBreedPending} type="submit">
                 {isBreedPending ? (
                   <LoaderCircleIcon data-icon="inline-start" />
                 ) : (
@@ -2254,7 +2256,7 @@ export function AnimalsManager({
           </FieldGroup>
           <DialogFooter>
             <DialogClose disabled={isSavingAnimal}>Cancelar</DialogClose>
-            <Button disabled={isSavingAnimal} onClick={handleSaveAnimal}>
+            <Button disabled={!canWrite || isSavingAnimal} onClick={handleSaveAnimal}>
               {isSavingAnimal ? (
                 <LoaderCircleIcon data-icon="inline-start" />
               ) : (
@@ -2402,7 +2404,7 @@ export function AnimalsManager({
           </FieldGroup>
           <DialogFooter>
             <DialogClose disabled={isSavingLot}>Cancelar</DialogClose>
-            <Button disabled={isSavingLot} onClick={handleSaveLot}>
+            <Button disabled={!canWrite || isSavingLot} onClick={handleSaveLot}>
               {isSavingLot ? (
                 <LoaderCircleIcon data-icon="inline-start" />
               ) : (

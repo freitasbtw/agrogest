@@ -5,8 +5,9 @@ import { z } from "zod"
 import {
   getAuthenticatedApiContext,
   isApiErrorResponse,
+  resolveFarmAccess,
+  resolveLotAccess,
   userOwnsBreedForSpecies,
-  userOwnsFarm,
 } from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import { animalLotUpdateSchema } from "@/lib/schemas/agro"
@@ -44,7 +45,6 @@ export async function GET(
     .from("animal_lots")
     .select("*")
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
     .single()
 
   if (error) {
@@ -89,9 +89,8 @@ export async function PATCH(
 
   const { data: currentLot, error: currentError } = await auth.supabase
     .from("animal_lots")
-    .select("breed_id,species")
+    .select("breed_id,farm_id,species,user_id")
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
     .single()
 
   if (currentError) {
@@ -103,14 +102,45 @@ export async function PATCH(
     )
   }
 
+  const currentAccess = await resolveLotAccess(
+    auth.supabase,
+    auth.user.id,
+    id.data,
+    "animals",
+    "write"
+  )
+
+  if (!currentAccess) {
+    return jsonError("Sem permissao para editar este lote.", 403)
+  }
+
+  const targetFarmAccess =
+    parsed.data.farm_id !== undefined
+      ? await resolveFarmAccess(
+          auth.supabase,
+          auth.user.id,
+          parsed.data.farm_id,
+          "animals",
+          "write"
+        )
+      : currentLot.farm_id
+        ? await resolveFarmAccess(
+            auth.supabase,
+            auth.user.id,
+            currentLot.farm_id,
+            "animals",
+            "write"
+          )
+        : currentAccess
+  const ownerUserId = targetFarmAccess?.ownerUserId ?? currentAccess.ownerUserId
   const effectiveBreedId = parsed.data.breed_id ?? currentLot.breed_id
   const effectiveSpecies = parsed.data.species ?? currentLot.species
 
   const [ownsFarm, ownsBreed] = await Promise.all([
-    userOwnsFarm(auth.supabase, auth.user.id, parsed.data.farm_id),
+    Promise.resolve(Boolean(targetFarmAccess)),
     userOwnsBreedForSpecies(
       auth.supabase,
-      auth.user.id,
+      ownerUserId,
       effectiveBreedId,
       effectiveSpecies
     ),
@@ -124,13 +154,12 @@ export async function PATCH(
     return jsonError("Raca nao pertence a conta atual ou nao combina com a especie.", 403)
   }
 
-  const updatePayload: AnimalLotUpdate = parsed.data
+  const updatePayload: AnimalLotUpdate = { ...parsed.data, user_id: ownerUserId }
 
   const { data, error } = await auth.supabase
     .from("animal_lots")
     .update(updatePayload)
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
     .select("*")
     .single()
 
@@ -147,7 +176,7 @@ export async function PATCH(
   revalidatePath("/animals")
   revalidatePath("/losses")
 
-  writeLog({ action: "update", resourceType: "animal_lot", resourceId: data.id, resourceName: data.name, userId: auth.user.id })
+  writeLog({ action: "update", actorUserId: auth.user.id, farmId: data.farm_id, resourceType: "animal_lot", resourceId: data.id, resourceName: data.name, userId: data.user_id })
 
   return NextResponse.json({ lot: data })
 }
@@ -169,11 +198,22 @@ export async function DELETE(
     return auth.response
   }
 
+  const access = await resolveLotAccess(
+    auth.supabase,
+    auth.user.id,
+    id.data,
+    "animals",
+    "write"
+  )
+
+  if (!access) {
+    return jsonError("Sem permissao para remover este lote.", 403)
+  }
+
   const { count: linkedAnimalsCount, error: linkedAnimalsError } = await auth.supabase
     .from("animals")
     .select("id", { count: "exact", head: true })
     .eq("lot_id", id.data)
-    .eq("user_id", auth.user.id)
 
   if (linkedAnimalsError) {
     return jsonError("Nao foi possivel validar os animais vinculados ao lote.", 500)
@@ -190,7 +230,6 @@ export async function DELETE(
     .from("animal_lots")
     .delete()
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
 
   if (error) {
     return jsonError(
@@ -205,7 +244,7 @@ export async function DELETE(
   revalidatePath("/animals")
   revalidatePath("/losses")
 
-  writeLog({ action: "delete", resourceType: "animal_lot", resourceId: id.data, userId: auth.user.id })
+  writeLog({ action: "delete", actorUserId: auth.user.id, farmId: access.farmId, resourceType: "animal_lot", resourceId: id.data, userId: access.ownerUserId })
 
   return NextResponse.json({ ok: true })
 }

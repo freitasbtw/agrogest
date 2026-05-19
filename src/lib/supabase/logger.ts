@@ -6,7 +6,9 @@ type LogAction = "create" | "update" | "delete"
 
 type WriteLogOptions = {
   action: LogAction
+  actorUserId?: string
   details?: Record<string, unknown>
+  farmId?: string
   resourceId?: string
   resourceName?: string
   resourceType: AuditResourceType
@@ -29,7 +31,9 @@ export function writeLog(options: WriteLogOptions): void {
 
       const { error } = await supabase.from("activity_logs").insert({
         action: options.action,
+        actor_user_id: options.actorUserId ?? options.userId,
         details: (options.details as unknown as import("@/lib/supabase/database.types").Json) ?? null,
+        farm_id: options.farmId ?? null,
         resource_id: options.resourceId ?? null,
         resource_name: options.resourceName ?? null,
         resource_type: options.resourceType,

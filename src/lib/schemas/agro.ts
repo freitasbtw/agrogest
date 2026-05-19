@@ -10,6 +10,7 @@ import type {
   CultureType,
   ExpenseAllocationMethod,
 } from "@/lib/supabase/database.types"
+import { farmPermissionScopes } from "@/lib/domain/farm-permissions"
 
 export const cultureTypes = [
   "soja",
@@ -142,6 +143,24 @@ export const farmInputSchema = z.object({
 })
 
 export const farmUpdateSchema = farmInputSchema.partial()
+
+export const farmPermissionScopeSchema = z.enum(farmPermissionScopes)
+
+export const farmInvitationInputSchema = z.object({
+  email: z.string().trim().email().max(254),
+  farm_id: z.string().uuid(),
+  read_permissions: z.array(farmPermissionScopeSchema).min(1),
+  write_permissions: z.array(farmPermissionScopeSchema).default([]),
+})
+
+export const farmMemberUpdateSchema = z.object({
+  read_permissions: z.array(farmPermissionScopeSchema).min(1),
+  write_permissions: z.array(farmPermissionScopeSchema).default([]),
+})
+
+export const farmInvitationAcceptInputSchema = z.object({
+  token: z.string().trim().min(32).max(256),
+})
 
 export const animalBreedInputSchema = z.object({
   name: z.string().trim().min(2).max(80),

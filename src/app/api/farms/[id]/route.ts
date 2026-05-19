@@ -5,6 +5,7 @@ import { z } from "zod"
 import {
   getAuthenticatedApiContext,
   isApiErrorResponse,
+  resolveFarmAccess,
 } from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import { farmUpdateSchema } from "@/lib/schemas/agro"
@@ -38,7 +39,6 @@ export async function GET(
     .from("farms")
     .select("*")
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
     .single()
 
   if (error) {
@@ -76,13 +76,24 @@ export async function PATCH(
     return jsonError("Nenhum campo informado.", 400)
   }
 
+  const access = await resolveFarmAccess(
+    auth.supabase,
+    auth.user.id,
+    id.data,
+    "farms",
+    "write"
+  )
+
+  if (!access) {
+    return jsonError("Sem permissao para editar esta fazenda.", 403)
+  }
+
   const updatePayload: FarmUpdate = parsed.data
 
   const { data, error } = await auth.supabase
     .from("farms")
     .update(updatePayload)
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
     .select("*")
     .single()
 
@@ -94,7 +105,7 @@ export async function PATCH(
   revalidatePath("/farms")
   revalidatePath("/animals")
 
-  writeLog({ action: "update", resourceType: "farm", resourceId: data.id, resourceName: data.name, userId: auth.user.id })
+  writeLog({ action: "update", actorUserId: auth.user.id, farmId: data.id, resourceType: "farm", resourceId: data.id, resourceName: data.name, userId: data.user_id })
 
   return NextResponse.json({ farm: data })
 }
@@ -116,11 +127,22 @@ export async function DELETE(
     return auth.response
   }
 
+  const access = await resolveFarmAccess(
+    auth.supabase,
+    auth.user.id,
+    id.data,
+    "farms",
+    "write"
+  )
+
+  if (!access) {
+    return jsonError("Sem permissao para remover esta fazenda.", 403)
+  }
+
   const { error } = await auth.supabase
     .from("farms")
     .delete()
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
 
   if (error) {
     return jsonError("Nao foi possivel remover a fazenda.", 500)
@@ -130,7 +152,7 @@ export async function DELETE(
   revalidatePath("/farms")
   revalidatePath("/animals")
 
-  writeLog({ action: "delete", resourceType: "farm", resourceId: id.data, userId: auth.user.id })
+  writeLog({ action: "delete", actorUserId: auth.user.id, farmId: id.data, resourceType: "farm", resourceId: id.data, userId: access.ownerUserId })
 
   return NextResponse.json({ ok: true })
 }

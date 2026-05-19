@@ -4,6 +4,8 @@ import { NextResponse } from "next/server"
 import {
   getAuthenticatedApiContext,
   isApiErrorResponse,
+  resolveLotAccess,
+  resolveSaleAccess,
   type AuthenticatedApiContext,
 } from "@/lib/api/auth"
 import {
@@ -87,6 +89,7 @@ function lotSaleMutationErrorMessage(error: {
 async function selectLotAnimalIdsForSale(
   context: AuthenticatedApiContext,
   lotId: string,
+  ownerUserId: string,
   quantity: number
 ): Promise<string[]> {
   if (quantity <= 0) {
@@ -98,7 +101,7 @@ async function selectLotAnimalIdsForSale(
     .select("id")
     .eq("is_active", true)
     .eq("lot_id", lotId)
-    .eq("user_id", context.user.id)
+    .eq("user_id", ownerUserId)
     .order("created_at", { ascending: true })
     .limit(quantity)
 
@@ -108,11 +111,12 @@ async function selectLotAnimalIdsForSale(
 async function deactivateSoldLotAnimals(
   context: AuthenticatedApiContext,
   lotId: string,
+  ownerUserId: string,
   saleId: string,
   saleDate: string,
   quantitySold: number
 ): Promise<void> {
-  const animalIds = await selectLotAnimalIdsForSale(context, lotId, quantitySold)
+  const animalIds = await selectLotAnimalIdsForSale(context, lotId, ownerUserId, quantitySold)
 
   if (animalIds.length === 0) {
     return
@@ -126,12 +130,13 @@ async function deactivateSoldLotAnimals(
       is_active: false,
     })
     .in("id", animalIds)
-    .eq("user_id", context.user.id)
+    .eq("user_id", ownerUserId)
 }
 
 async function reactivateSoldLotAnimals(
   context: AuthenticatedApiContext,
   lotId: string,
+  ownerUserId: string,
   saleId: string,
   quantitySold: number
 ): Promise<void> {
@@ -144,7 +149,7 @@ async function reactivateSoldLotAnimals(
     .select("id")
     .eq("is_active", false)
     .eq("lot_id", lotId)
-    .eq("user_id", context.user.id)
+    .eq("user_id", ownerUserId)
     .eq("exit_reason", saleExitReason(saleId))
     .order("updated_at", { ascending: false })
     .limit(quantitySold)
@@ -158,7 +163,7 @@ async function reactivateSoldLotAnimals(
       .select("id")
       .eq("is_active", false)
       .eq("lot_id", lotId)
-      .eq("user_id", context.user.id)
+      .eq("user_id", ownerUserId)
       .eq("exit_reason", "Venda do lote")
       .order("updated_at", { ascending: false })
       .limit(remaining)
@@ -179,20 +184,21 @@ async function reactivateSoldLotAnimals(
       is_active: true,
     })
     .in("id", animalIds)
-    .eq("user_id", context.user.id)
+    .eq("user_id", ownerUserId)
 }
 
 async function updateSoldLotAnimalsSaleDate(
   context: AuthenticatedApiContext,
   saleId: string,
-  saleDate: string
+  saleDate: string,
+  ownerUserId: string
 ): Promise<void> {
   await context.supabase
     .from("animals")
     .update({ exit_date: saleDate })
     .eq("is_active", false)
     .eq("exit_reason", saleExitReason(saleId))
-    .eq("user_id", context.user.id)
+    .eq("user_id", ownerUserId)
 }
 
 async function recordLotSaleWithoutRpc(
@@ -203,7 +209,6 @@ async function recordLotSaleWithoutRpc(
     .from("animal_lots")
     .select("*")
     .eq("id", input.lot_id)
-    .eq("user_id", context.user.id)
     .single()
 
   if (lotError) {
@@ -213,6 +218,18 @@ async function recordLotSaleWithoutRpc(
         : "Lote nao encontrado para a conta atual.",
       isMissingSupabaseTable(lotError, "animal_lots") ? 500 : 404
     )
+  }
+
+  const access = await resolveLotAccess(
+    context.supabase,
+    context.user.id,
+    input.lot_id,
+    "sales",
+    "write"
+  )
+
+  if (!access) {
+    return jsonError("Sem permissao para registrar venda neste lote.", 403)
   }
 
   if (lot.quantity <= 0) {
@@ -248,7 +265,7 @@ async function recordLotSaleWithoutRpc(
     price_per_arroba: input.price_per_arroba,
     quantity_sold: input.quantity_sold,
     sale_date: input.sale_date,
-    user_id: context.user.id,
+    user_id: access.ownerUserId,
   }
 
   if (input.average_live_weight_kg !== undefined) {
@@ -272,7 +289,7 @@ async function recordLotSaleWithoutRpc(
     .from("animal_lots")
     .update({ quantity: lot.quantity - input.quantity_sold })
     .eq("id", lot.id)
-    .eq("user_id", context.user.id)
+    .eq("user_id", access.ownerUserId)
     .select("*")
     .single()
 
@@ -281,7 +298,7 @@ async function recordLotSaleWithoutRpc(
       .from("lot_sales")
       .delete()
       .eq("id", sale.id)
-      .eq("user_id", context.user.id)
+      .eq("user_id", access.ownerUserId)
 
     return jsonError(
       isZeroLotQuantityConstraintError(lotUpdateError)
@@ -296,6 +313,7 @@ async function recordLotSaleWithoutRpc(
   await deactivateSoldLotAnimals(
     context,
     lot.id,
+    access.ownerUserId,
     sale.id,
     input.sale_date,
     input.quantity_sold
@@ -318,7 +336,6 @@ async function undoLotSaleWithoutRpc(
     .from("lot_sales")
     .select("*")
     .eq("id", saleId)
-    .eq("user_id", context.user.id)
     .maybeSingle()
 
   if (findError) {
@@ -334,11 +351,21 @@ async function undoLotSaleWithoutRpc(
     return jsonError("Venda nao encontrada para a conta atual.", 404)
   }
 
+  const access = await resolveSaleAccess(
+    context.supabase,
+    context.user.id,
+    saleId,
+    "write"
+  )
+
+  if (!access) {
+    return jsonError("Sem permissao para desfazer esta venda.", 403)
+  }
+
   const { data: lot, error: lotError } = await context.supabase
     .from("animal_lots")
     .select("*")
     .eq("id", sale.lot_id)
-    .eq("user_id", context.user.id)
     .single()
 
   if (lotError) {
@@ -364,7 +391,7 @@ async function undoLotSaleWithoutRpc(
     .from("lot_sales")
     .delete()
     .eq("id", sale.id)
-    .eq("user_id", context.user.id)
+    .eq("user_id", access.ownerUserId)
 
   if (error) {
     return jsonError(
@@ -379,7 +406,7 @@ async function undoLotSaleWithoutRpc(
     .from("animal_lots")
     .update({ quantity: restoredQuantity })
     .eq("id", lot.id)
-    .eq("user_id", context.user.id)
+    .eq("user_id", access.ownerUserId)
     .select("*")
     .single()
 
@@ -392,7 +419,7 @@ async function undoLotSaleWithoutRpc(
     )
   }
 
-  await reactivateSoldLotAnimals(context, lot.id, sale.id, quantitySold)
+  await reactivateSoldLotAnimals(context, lot.id, access.ownerUserId, sale.id, quantitySold)
 
   return NextResponse.json({
     lot: updatedLot,
@@ -408,7 +435,6 @@ async function updateLotSaleWithoutRpc(
     .from("lot_sales")
     .select("*")
     .eq("id", input.sale_id)
-    .eq("user_id", context.user.id)
     .maybeSingle()
 
   if (findError) {
@@ -419,11 +445,21 @@ async function updateLotSaleWithoutRpc(
     return jsonError("Venda nao encontrada para a conta atual.", 404)
   }
 
+  const access = await resolveSaleAccess(
+    context.supabase,
+    context.user.id,
+    input.sale_id,
+    "write"
+  )
+
+  if (!access) {
+    return jsonError("Sem permissao para editar esta venda.", 403)
+  }
+
   const { data: lot, error: lotError } = await context.supabase
     .from("animal_lots")
     .select("*")
     .eq("id", sale.lot_id)
-    .eq("user_id", context.user.id)
     .single()
 
   if (lotError) {
@@ -479,7 +515,7 @@ async function updateLotSaleWithoutRpc(
     .from("lot_sales")
     .update(updatePayload)
     .eq("id", sale.id)
-    .eq("user_id", context.user.id)
+    .eq("user_id", access.ownerUserId)
     .select("*")
     .single()
 
@@ -493,7 +529,7 @@ async function updateLotSaleWithoutRpc(
     .from("animal_lots")
     .update({ quantity: nextLotQuantity })
     .eq("id", lot.id)
-    .eq("user_id", context.user.id)
+    .eq("user_id", access.ownerUserId)
     .select("*")
     .single()
 
@@ -515,7 +551,7 @@ async function updateLotSaleWithoutRpc(
       .from("lot_sales")
       .update(rollbackPayload)
       .eq("id", sale.id)
-      .eq("user_id", context.user.id)
+      .eq("user_id", access.ownerUserId)
 
     return jsonError(
       isZeroLotQuantityConstraintError(lotUpdateError)
@@ -533,15 +569,27 @@ async function updateLotSaleWithoutRpc(
     await deactivateSoldLotAnimals(
       context,
       lot.id,
+      access.ownerUserId,
       sale.id,
       input.sale_date,
       quantityDelta
     )
   } else if (quantityDelta < 0) {
-    await reactivateSoldLotAnimals(context, lot.id, sale.id, Math.abs(quantityDelta))
+    await reactivateSoldLotAnimals(
+      context,
+      lot.id,
+      access.ownerUserId,
+      sale.id,
+      Math.abs(quantityDelta)
+    )
   }
 
-  await updateSoldLotAnimalsSaleDate(context, sale.id, input.sale_date)
+  await updateSoldLotAnimalsSaleDate(
+    context,
+    sale.id,
+    input.sale_date,
+    access.ownerUserId
+  )
 
   return NextResponse.json({
     lot: updatedLot,
@@ -565,7 +613,6 @@ export async function GET(request: Request): Promise<NextResponse> {
   let query = context.supabase
     .from("lot_sales")
     .select("*", { count: "exact" })
-    .eq("user_id", context.user.id)
 
   if (search) {
     query = query.ilike("buyer_name", `%${search}%`)
@@ -676,6 +723,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   await deactivateSoldLotAnimals(
     context,
     response.data.lot.id,
+    response.data.lot.user_id,
     response.data.sale.id,
     response.data.sale.sale_date,
     response.data.sale.quantity_sold
@@ -773,6 +821,7 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   await reactivateSoldLotAnimals(
     context,
     response.data.lot.id,
+    response.data.lot.user_id,
     response.data.sale.id,
     response.data.sale.quantity_sold
   )

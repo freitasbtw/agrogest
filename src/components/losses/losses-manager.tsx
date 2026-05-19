@@ -61,6 +61,7 @@ import type {
 } from "@/lib/supabase/database.types"
 
 type LossesManagerProps = {
+  canWrite?: boolean
   initialAnimalLosses: AnimalLoss[]
   initialAnimals: Animal[]
   initialLotLosses: AnimalLotLoss[]
@@ -147,6 +148,7 @@ function upsertActiveAnimal(items: Animal[], animal: Animal): Animal[] {
 }
 
 export function LossesManager({
+  canWrite = true,
   initialAnimalLosses,
   initialAnimals,
   initialLotLosses,
@@ -482,7 +484,7 @@ export function LossesManager({
                 />
               </Field>
             </FieldGroup>
-            <Button disabled={isPending || !animals.length} type="submit">
+            <Button disabled={!canWrite || isPending || !animals.length} type="submit">
               {isPending ? (
                 <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
               ) : (
@@ -675,7 +677,7 @@ export function LossesManager({
           </FieldGroup>
           <DialogFooter>
             <DialogClose disabled={isPending}>Cancelar</DialogClose>
-            <Button disabled={isPending} onClick={handleSaveEdit}>
+            <Button disabled={!canWrite || isPending} onClick={handleSaveEdit}>
               {isPending ? (
                 <LoaderCircleIcon
                   className="animate-spin"

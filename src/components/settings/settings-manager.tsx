@@ -55,6 +55,8 @@ const resourceTypeLabels: Record<string, string> = {
   breed: "Raca",
   expense: "Despesa",
   farm: "Fazenda",
+  farm_invitation: "Convite",
+  farm_member: "Membro",
   lot: "Lote",
   lot_loss: "Baixa (lote)",
   sale: "Venda",

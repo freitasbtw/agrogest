@@ -74,6 +74,7 @@ import type {
 type ExpensesManagerProps = {
   animals: Animal[]
   breeds: AnimalBreed[]
+  canWrite?: boolean
   initialAllocations: ExpenseAllocation[]
   initialExpenses: Expense[]
   lots: AnimalLot[]
@@ -402,6 +403,7 @@ function CostTable({
 export function ExpensesManager({
   animals,
   breeds,
+  canWrite = true,
   initialAllocations,
   initialExpenses,
   lots,
@@ -877,7 +879,7 @@ export function ExpensesManager({
                 <div className="text-sm text-muted-foreground">
                   Base: {formatNumber(selectedBasis)}
                 </div>
-                <Button disabled={isPending || !activeLots.length} type="submit">
+                <Button disabled={!canWrite || isPending || !activeLots.length} type="submit">
                   {isPending ? (
                     <LoaderCircleIcon data-icon="inline-start" />
                   ) : (
@@ -1060,7 +1062,7 @@ export function ExpensesManager({
           </FieldGroup>
           <DialogFooter>
             <DialogClose disabled={isPending}>Cancelar</DialogClose>
-            <Button disabled={isPending} onClick={handleSaveEdit}>
+            <Button disabled={!canWrite || isPending} onClick={handleSaveEdit}>
               {isPending ? (
                 <LoaderCircleIcon data-icon="inline-start" />
               ) : (

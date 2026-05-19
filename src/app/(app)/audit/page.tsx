@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
 import type { AuditResourceType } from "@/lib/audit/resource-types"
 import { getActivityLogs } from "@/lib/data/agro"
+import { requireFarmPageAccess } from "@/lib/data/farm-access"
 
 type AuditPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -26,6 +27,7 @@ function positiveInt(value: string | undefined, fallback: number): number {
 }
 
 export default async function AuditPage({ searchParams }: AuditPageProps) {
+  await requireFarmPageAccess("audit")
   const params = await searchParams
   const filters = {
     action: getSingleParam(params, "action"),

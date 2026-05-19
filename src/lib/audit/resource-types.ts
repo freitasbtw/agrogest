@@ -5,6 +5,8 @@ export const auditResourceTypeLabels = {
   animal_lot: "Lote",
   expense: "Despesa",
   farm: "Fazenda",
+  farm_invitation: "Convite de fazenda",
+  farm_member: "Membro da fazenda",
   lot_loss: "Baixa de lote",
   lot_sale: "Venda de lote",
 } as const

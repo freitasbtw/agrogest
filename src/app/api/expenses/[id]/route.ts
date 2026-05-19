@@ -5,6 +5,7 @@ import { z } from "zod"
 import {
   getAuthenticatedApiContext,
   isApiErrorResponse,
+  resolveExpenseAccess,
 } from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import {
@@ -52,20 +53,29 @@ export async function PATCH(
     .from("expenses")
     .select("*")
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
     .single()
 
   if (fetchError || !currentExpense) {
     return jsonError("Despesa nao encontrada.", 404)
   }
 
-  const updatePayload: ExpenseUpdate = parsed.data
+  const access = await resolveExpenseAccess(
+    auth.supabase,
+    auth.user.id,
+    id.data,
+    "write"
+  )
+
+  if (!access) {
+    return jsonError("Sem permissao para editar esta despesa.", 403)
+  }
+
+  const updatePayload: ExpenseUpdate = { ...parsed.data, user_id: access.ownerUserId }
 
   const { data: updatedExpense, error: updateError } = await auth.supabase
     .from("expenses")
     .update(updatePayload)
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
     .select("*")
     .single()
 
@@ -84,7 +94,6 @@ export async function PATCH(
       .from("expense_allocations")
       .select("id, allocated_amount")
       .eq("expense_id", id.data)
-      .eq("user_id", auth.user.id)
 
     if (allocations && allocations.length > 0) {
       await Promise.all(
@@ -93,7 +102,6 @@ export async function PATCH(
             .from("expense_allocations")
             .update({ allocated_amount: Math.round(alloc.allocated_amount * ratio * 100) / 100 })
             .eq("id", alloc.id)
-            .eq("user_id", auth.user.id)
         )
       )
     }
@@ -103,7 +111,6 @@ export async function PATCH(
     .from("expense_allocations")
     .select("*")
     .eq("expense_id", id.data)
-    .eq("user_id", auth.user.id)
 
   const responseData = { expense: updatedExpense, allocations: finalAllocations ?? [] }
   const response = expenseResponseSchema.safeParse(responseData)
@@ -115,7 +122,7 @@ export async function PATCH(
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
 
-  writeLog({ action: "update", resourceType: "expense", resourceId: id.data, resourceName: updatedExpense.description, userId: auth.user.id })
+  writeLog({ action: "update", actorUserId: auth.user.id, farmId: access.farmId, resourceType: "expense", resourceId: id.data, resourceName: updatedExpense.description, userId: access.ownerUserId })
 
   return NextResponse.json(response.data)
 }
@@ -141,18 +148,27 @@ export async function DELETE(
     .from("expenses")
     .select("description")
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
     .single()
 
   if (fetchError || !expense) {
     return jsonError("Despesa nao encontrada.", 404)
   }
 
+  const access = await resolveExpenseAccess(
+    auth.supabase,
+    auth.user.id,
+    id.data,
+    "write"
+  )
+
+  if (!access) {
+    return jsonError("Sem permissao para remover esta despesa.", 403)
+  }
+
   const { error } = await auth.supabase
     .from("expenses")
     .delete()
     .eq("id", id.data)
-    .eq("user_id", auth.user.id)
 
   if (error) {
     return jsonError("Nao foi possivel remover a despesa.", 500)
@@ -161,7 +177,7 @@ export async function DELETE(
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
 
-  writeLog({ action: "delete", resourceType: "expense", resourceId: id.data, resourceName: expense.description, userId: auth.user.id })
+  writeLog({ action: "delete", actorUserId: auth.user.id, farmId: access.farmId, resourceType: "expense", resourceId: id.data, resourceName: expense.description, userId: access.ownerUserId })
 
   return NextResponse.json({ ok: true })
 }

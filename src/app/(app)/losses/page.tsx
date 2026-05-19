@@ -8,8 +8,10 @@ import {
   getAnimals,
   getLossesData,
 } from "@/lib/data/agro"
+import { requireFarmPageAccess } from "@/lib/data/farm-access"
 
 export default async function LossesPage() {
+  const accessProfile = await requireFarmPageAccess("losses")
   const [animalsResult, lotsResult, lossesResult] = await Promise.all([
     getAnimals(),
     getAnimalLots(),
@@ -37,6 +39,7 @@ export default async function LossesPage() {
       />
       {error && <SetupNotice message={error} />}
       <LossesManager
+        canWrite={accessProfile.canWrite("losses")}
         initialAnimalLosses={lossesResult.data.animalLosses}
         initialAnimals={animalsResult.data}
         initialLotLosses={lossesResult.data.lotLosses}

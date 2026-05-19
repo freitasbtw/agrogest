@@ -24,6 +24,7 @@ import {
   getLotSales,
   getSalePriceReferences,
 } from "@/lib/data/agro"
+import { requireFarmPageAccess } from "@/lib/data/farm-access"
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat("pt-BR", {
@@ -34,6 +35,7 @@ function formatCurrency(value: number): string {
 }
 
 export default async function AnalyticsPage() {
+  await requireFarmPageAccess("analytics")
   const [
     lotsResult,
     expensesResult,

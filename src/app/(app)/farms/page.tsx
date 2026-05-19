@@ -3,9 +3,11 @@ import { MapPinnedIcon } from "lucide-react"
 import { FarmsManager } from "@/components/farms/farms-manager"
 import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
+import { requireFarmPageAccess } from "@/lib/data/farm-access"
 import { getFarms } from "@/lib/data/agro"
 
 export default async function FarmsPage() {
+  const accessProfile = await requireFarmPageAccess("farms")
   const result = await getFarms()
 
   return (
@@ -17,7 +19,12 @@ export default async function FarmsPage() {
         title="Fazendas"
       />
       {result.error && <SetupNotice message={result.error} />}
-      <FarmsManager initialFarms={result.data} />
+      <FarmsManager
+        canCreateFarms={!accessProfile.isRestricted}
+        canManageFarms={accessProfile.canWrite("farms")}
+        currentUserId={accessProfile.userId}
+        initialFarms={result.data}
+      />
     </div>
   )
 }

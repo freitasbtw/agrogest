@@ -22,6 +22,7 @@ import {
   getDashboardData,
   type DashboardLotCycleStage,
 } from "@/lib/data/agro"
+import { requireFarmPageAccess } from "@/lib/data/farm-access"
 import { getOnboardingState } from "@/lib/data/onboarding"
 import { cn } from "@/lib/utils"
 
@@ -198,6 +199,7 @@ function cycleProgressClass(stage: DashboardLotCycleStage): string {
 }
 
 export default async function DashboardPage() {
+  await requireFarmPageAccess("dashboard")
   const [result, onboardingResult] = await Promise.all([
     getDashboardData(),
     getOnboardingState(),

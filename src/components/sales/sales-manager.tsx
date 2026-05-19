@@ -96,6 +96,7 @@ import { cn } from "@/lib/utils"
 
 type SalesManagerProps = {
   allocations: ExpenseAllocation[]
+  canWrite?: boolean
   initialPriceReferences: SalePriceReference[]
   initialSales: LotSale[]
   initialSoldAnimals: Animal[]
@@ -403,6 +404,7 @@ function referenceScopeLabel(reference: BreakEvenReference): string {
 
 export function SalesManager({
   allocations,
+  canWrite = true,
   initialPriceReferences,
   initialSales,
   initialSoldAnimals,
@@ -1590,6 +1592,7 @@ export function SalesManager({
 
                 <Button
                   disabled={
+                    !canWrite ||
                     isPending ||
                     !availableLots.length ||
                     !selectedLot ||
@@ -2204,7 +2207,7 @@ export function SalesManager({
               <DialogClose disabled={isUpdatingSale} type="button" variant="ghost">
                 Cancelar
               </DialogClose>
-              <Button disabled={isUpdatingSale} type="submit">
+              <Button disabled={!canWrite || isUpdatingSale} type="submit">
                 {isUpdatingSale && <LoaderCircleIcon data-icon="inline-start" />}
                 Salvar venda
               </Button>

@@ -538,11 +538,122 @@ export type Database = {
         }
         Relationships: []
       }
+      farm_invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          expires_at: string
+          farm_id: string
+          id: string
+          invited_by: string
+          invited_email: string
+          owner_user_id: string
+          read_permissions: string[]
+          revoked_at: string | null
+          status: string
+          token_hash: string
+          updated_at: string
+          write_permissions: string[]
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          expires_at?: string
+          farm_id: string
+          id?: string
+          invited_by: string
+          invited_email: string
+          owner_user_id: string
+          read_permissions: string[]
+          revoked_at?: string | null
+          status?: string
+          token_hash: string
+          updated_at?: string
+          write_permissions?: string[]
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          expires_at?: string
+          farm_id?: string
+          id?: string
+          invited_by?: string
+          invited_email?: string
+          owner_user_id?: string
+          read_permissions?: string[]
+          revoked_at?: string | null
+          status?: string
+          token_hash?: string
+          updated_at?: string
+          write_permissions?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "farm_invitations_farm_id_fkey"
+            columns: ["farm_id"]
+            isOneToOne: false
+            referencedRelation: "farms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      farm_members: {
+        Row: {
+          created_at: string
+          email: string | null
+          farm_id: string
+          id: string
+          owner_user_id: string
+          read_permissions: string[]
+          role: string
+          updated_at: string
+          user_id: string
+          write_permissions: string[]
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          farm_id: string
+          id?: string
+          owner_user_id: string
+          read_permissions?: string[]
+          role?: string
+          updated_at?: string
+          user_id: string
+          write_permissions?: string[]
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          farm_id?: string
+          id?: string
+          owner_user_id?: string
+          read_permissions?: string[]
+          role?: string
+          updated_at?: string
+          user_id?: string
+          write_permissions?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "farm_members_farm_id_fkey"
+            columns: ["farm_id"]
+            isOneToOne: false
+            referencedRelation: "farms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       activity_logs: {
         Row: {
           action: string
+          actor_user_id: string | null
           created_at: string
           details: Json | null
+          farm_id: string | null
           id: string
           resource_id: string | null
           resource_name: string | null
@@ -551,8 +662,10 @@ export type Database = {
         }
         Insert: {
           action: string
+          actor_user_id?: string | null
           created_at?: string
           details?: Json | null
+          farm_id?: string | null
           id?: string
           resource_id?: string | null
           resource_name?: string | null
@@ -561,8 +674,10 @@ export type Database = {
         }
         Update: {
           action?: string
+          actor_user_id?: string | null
           created_at?: string
           details?: Json | null
+          farm_id?: string | null
           id?: string
           resource_id?: string | null
           resource_name?: string | null
@@ -574,6 +689,12 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      accept_farm_invitation: {
+        Args: {
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       clear_user_data: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -719,6 +840,17 @@ export type Database = {
 export type Farm = Database["public"]["Tables"]["farms"]["Row"]
 export type FarmInsert = Database["public"]["Tables"]["farms"]["Insert"]
 export type FarmUpdate = Database["public"]["Tables"]["farms"]["Update"]
+export type FarmInvitation =
+  Database["public"]["Tables"]["farm_invitations"]["Row"]
+export type FarmInvitationInsert =
+  Database["public"]["Tables"]["farm_invitations"]["Insert"]
+export type FarmInvitationUpdate =
+  Database["public"]["Tables"]["farm_invitations"]["Update"]
+export type FarmMember = Database["public"]["Tables"]["farm_members"]["Row"]
+export type FarmMemberInsert =
+  Database["public"]["Tables"]["farm_members"]["Insert"]
+export type FarmMemberUpdate =
+  Database["public"]["Tables"]["farm_members"]["Update"]
 export type AnimalBreed = Database["public"]["Tables"]["animal_breeds"]["Row"]
 export type AnimalBreedInsert =
   Database["public"]["Tables"]["animal_breeds"]["Insert"]

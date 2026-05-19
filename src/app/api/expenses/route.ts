@@ -33,7 +33,6 @@ export async function GET(request: Request): Promise<NextResponse> {
   let expensesQuery = context.supabase
     .from("expenses")
     .select("*", { count: "exact" })
-    .eq("user_id", context.user.id)
 
   if (search) {
     expensesQuery = expensesQuery.ilike("description", `%${search}%`)
@@ -57,7 +56,6 @@ export async function GET(request: Request): Promise<NextResponse> {
     ? await context.supabase
     .from("expense_allocations")
     .select("*")
-    .eq("user_id", context.user.id)
         .in("expense_id", expenseIds)
     .order("created_at", { ascending: false })
     : { data: [], error: null }

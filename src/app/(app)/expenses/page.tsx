@@ -9,8 +9,10 @@ import {
   getAnimalLots,
   getExpenseData,
 } from "@/lib/data/agro"
+import { requireFarmPageAccess } from "@/lib/data/farm-access"
 
 export default async function ExpensesPage() {
+  const accessProfile = await requireFarmPageAccess("expenses")
   const [expensesResult, lotsResult, breedsResult, animalsResult] = await Promise.all([
     getExpenseData(),
     getAnimalLots(),
@@ -37,6 +39,7 @@ export default async function ExpensesPage() {
       <ExpensesManager
         animals={animalsResult.data}
         breeds={breedsResult.data}
+        canWrite={accessProfile.canWrite("expenses")}
         initialAllocations={expensesResult.data.allocations}
         initialExpenses={expensesResult.data.expenses}
         lots={lotsResult.data}

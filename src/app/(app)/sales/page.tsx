@@ -10,8 +10,10 @@ import {
   getSalePriceReferences,
   getSoldAnimals,
 } from "@/lib/data/agro"
+import { requireFarmPageAccess } from "@/lib/data/farm-access"
 
 export default async function SalesPage() {
+  const accessProfile = await requireFarmPageAccess("sales")
   const [
     salesResult,
     lotsResult,
@@ -45,6 +47,7 @@ export default async function SalesPage() {
       {error && <SetupNotice message={error} />}
       <SalesManager
         allocations={expensesResult.data.allocations}
+        canWrite={accessProfile.canWrite("sales")}
         initialPriceReferences={referencesResult.data}
         initialSales={salesResult.data}
         initialSoldAnimals={soldAnimalsResult.data}

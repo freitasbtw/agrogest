@@ -4,9 +4,9 @@ import { NextResponse } from "next/server"
 import {
   getAuthenticatedApiContext,
   isApiErrorResponse,
-  userOwnsAnimalLot,
+  resolveFarmAccess,
+  resolveLotAccess,
   userOwnsBreedForSpecies,
-  userOwnsFarm,
 } from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import {
@@ -33,7 +33,6 @@ export async function GET(request: Request): Promise<NextResponse> {
   let query = context.supabase
     .from("animals")
     .select("*", { count: "exact" })
-    .eq("user_id", context.user.id)
     .eq("is_active", true)
 
   if (search) {
@@ -79,15 +78,39 @@ export async function POST(
     return jsonError("Dados do animal invalidos.", 422, zodIssues(parsed.error))
   }
 
+  const farmAccess = await resolveFarmAccess(
+    context.supabase,
+    context.user.id,
+    parsed.data.farm_id,
+    "animals",
+    "write"
+  )
+  const lotAccess = await resolveLotAccess(
+    context.supabase,
+    context.user.id,
+    parsed.data.lot_id,
+    "animals",
+    "write"
+  )
+  const ownerUserId = parsed.data.farm_id
+    ? farmAccess?.ownerUserId
+    : lotAccess?.ownerUserId ?? context.user.id
+
+  if (!ownerUserId) {
+    return jsonError("Sem permissao para cadastrar animal nesta fazenda.", 403)
+  }
+
   const [ownsFarm, ownsBreed, ownsLot] = await Promise.all([
-    userOwnsFarm(context.supabase, context.user.id, parsed.data.farm_id),
-    userOwnsBreedForSpecies(
-      context.supabase,
-      context.user.id,
-      parsed.data.breed_id,
-      parsed.data.species
-    ),
-    userOwnsAnimalLot(context.supabase, context.user.id, parsed.data.lot_id),
+    Promise.resolve(Boolean(farmAccess)),
+    ownerUserId
+      ? userOwnsBreedForSpecies(
+          context.supabase,
+          ownerUserId,
+          parsed.data.breed_id,
+          parsed.data.species
+        )
+      : Promise.resolve(false),
+    Promise.resolve(Boolean(lotAccess)),
   ])
 
   if (!ownsFarm) {
@@ -104,7 +127,7 @@ export async function POST(
 
   const insertPayload: AnimalInsert = {
     ...parsed.data,
-    user_id: context.user.id,
+    user_id: ownerUserId,
   }
 
   const { data, error } = await context.supabase
@@ -126,7 +149,7 @@ export async function POST(
   revalidatePath("/animals")
   revalidatePath("/losses")
 
-  writeLog({ action: "create", resourceType: "animal", resourceId: data.id, resourceName: data.tag, userId: context.user.id })
+  writeLog({ action: "create", actorUserId: context.user.id, farmId: data.farm_id, resourceType: "animal", resourceId: data.id, resourceName: data.tag, userId: data.user_id })
 
   return NextResponse.json({ animal: data }, { status: 201 })
 }

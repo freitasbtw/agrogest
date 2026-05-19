@@ -4,8 +4,10 @@ import { BreedsManager } from "@/components/settings/breeds-manager"
 import { PageHeader } from "@/components/page-header"
 import { SetupNotice } from "@/components/setup-notice"
 import { getAnimalBreeds } from "@/lib/data/agro"
+import { requireFarmPageAccess } from "@/lib/data/farm-access"
 
 export default async function SettingsPage() {
+  const accessProfile = await requireFarmPageAccess("settings")
   const breedsResult = await getAnimalBreeds()
 
   return (
@@ -17,7 +19,10 @@ export default async function SettingsPage() {
         title="Parâmetros"
       />
       {breedsResult.error && <SetupNotice message={breedsResult.error} />}
-      <BreedsManager initialBreeds={breedsResult.data} />
+      <BreedsManager
+        canWrite={accessProfile.canWrite("settings")}
+        initialBreeds={breedsResult.data}
+      />
     </div>
   )
 }

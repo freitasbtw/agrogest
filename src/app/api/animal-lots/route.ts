@@ -40,7 +40,6 @@ export async function GET(request: Request): Promise<NextResponse> {
   let query = context.supabase
     .from("animal_lots")
     .select("*", { count: "exact" })
-    .eq("user_id", context.user.id)
 
   if (search) {
     query = query.ilike("name", `%${search}%`)

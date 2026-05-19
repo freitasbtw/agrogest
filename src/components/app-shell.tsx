@@ -21,9 +21,13 @@ import { useState } from "react"
 import { AiChatWidget } from "@/components/ai-chat-widget"
 import { LogoutButton } from "@/components/auth/logout-button"
 import { BrandMark } from "@/components/brand-mark"
+import type { FarmPermissionScope } from "@/lib/domain/farm-permissions"
 import { cn } from "@/lib/utils"
 
 type AppShellProps = {
+  accessProfile: {
+    readableScopes: FarmPermissionScope[]
+  }
   children: React.ReactNode
   userEmail: string
 }
@@ -32,6 +36,7 @@ type NavItem = {
   href: string
   icon: React.ElementType
   label: string
+  scope?: FarmPermissionScope
 }
 
 type NavGroup = {
@@ -41,27 +46,41 @@ type NavGroup = {
 const navigationGroups: NavGroup[] = [
   {
     items: [
-      { href: "/dashboard", icon: LayoutDashboardIcon, label: "Dashboard" },
-      { href: "/analytics", icon: BarChart3Icon, label: "Analises" },
-      { href: "/farms", icon: MapPinnedIcon, label: "Fazendas" },
-      { href: "/animals", icon: BeefIcon, label: "Animais" },
-      { href: "/losses", icon: SkullIcon, label: "Baixas" },
-      { href: "/expenses", icon: ReceiptTextIcon, label: "Despesas" },
-      { href: "/sales", icon: HandshakeIcon, label: "Vendas" },
+      { href: "/dashboard", icon: LayoutDashboardIcon, label: "Dashboard", scope: "dashboard" },
+      { href: "/analytics", icon: BarChart3Icon, label: "Analises", scope: "analytics" },
+      { href: "/farms", icon: MapPinnedIcon, label: "Fazendas", scope: "farms" },
+      { href: "/animals", icon: BeefIcon, label: "Animais", scope: "animals" },
+      { href: "/losses", icon: SkullIcon, label: "Baixas", scope: "losses" },
+      { href: "/expenses", icon: ReceiptTextIcon, label: "Despesas", scope: "expenses" },
+      { href: "/sales", icon: HandshakeIcon, label: "Vendas", scope: "sales" },
     ],
   },
   {
     items: [
       { href: "/settings", icon: SlidersHorizontalIcon, label: "Parâmetros" },
-      { href: "/audit", icon: ClipboardListIcon, label: "Logs" },
+      { href: "/audit", icon: ClipboardListIcon, label: "Logs", scope: "audit" },
       { href: "/account", icon: UserIcon, label: "Conta" },
     ],
   },
 ]
 
-export function AppShell({ children, userEmail }: AppShellProps) {
+const scopeByHref: Partial<Record<string, FarmPermissionScope>> = {
+  "/settings": "settings",
+}
+
+export function AppShell({ accessProfile, children, userEmail }: AppShellProps) {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
+  const readableScopes = new Set(accessProfile.readableScopes)
+  const visibleNavigationGroups = navigationGroups
+    .map((group) => ({
+      items: group.items.filter((item) => {
+        const scope = item.scope ?? scopeByHref[item.href]
+
+        return !scope || readableScopes.has(scope)
+      }),
+    }))
+    .filter((group) => group.items.length > 0)
 
   function isActive(href: string) {
     return pathname === href || pathname.startsWith(href + "/")
@@ -104,7 +123,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
         <div className="mx-4 border-t border-sidebar-border" />
 
         <nav className="flex flex-1 flex-col gap-1 p-3">
-          {navigationGroups.map((group, groupIndex) => (
+          {visibleNavigationGroups.map((group, groupIndex) => (
             <div key={groupIndex} className="flex flex-col gap-1">
               {groupIndex > 0 && (
                 <div className="mx-1 my-1.5 border-t border-sidebar-border" />
@@ -173,7 +192,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
 
         {/* Nav mobile */}
         <nav className="flex max-w-full items-center gap-1.5 overflow-x-auto border-b bg-card px-4 py-2.5 lg:hidden">
-          {navigationGroups.map((group, groupIndex) => (
+          {visibleNavigationGroups.map((group, groupIndex) => (
             <div key={groupIndex} className="flex shrink-0 items-center gap-1.5">
               {groupIndex > 0 && (
                 <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />

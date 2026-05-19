@@ -760,7 +760,6 @@ export async function getFarms(): Promise<AgroDataResult<Farm[]>> {
   const { data, error } = await context.supabase
     .from("farms")
     .select("*")
-    .eq("user_id", context.userId)
     .order("created_at", { ascending: false })
 
   if (error) {
@@ -788,7 +787,6 @@ export async function getAnimalLots(): Promise<AgroDataResult<AnimalLot[]>> {
   const { data, error } = await context.supabase
     .from("animal_lots")
     .select("*")
-    .eq("user_id", context.userId)
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
 
@@ -821,7 +819,6 @@ export async function getAnimalBreeds(): Promise<AgroDataResult<AnimalBreed[]>> 
   const { data, error } = await context.supabase
     .from("animal_breeds")
     .select("*")
-    .eq("user_id", context.userId)
     .order("species", { ascending: true })
     .order("name", { ascending: true })
 
@@ -850,7 +847,6 @@ export async function getAnimals(): Promise<AgroDataResult<Animal[]>> {
   const { data, error } = await context.supabase
     .from("animals")
     .select("*")
-    .eq("user_id", context.userId)
     .eq("is_active", true)
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
@@ -880,7 +876,6 @@ export async function getAllAnimals(): Promise<AgroDataResult<Animal[]>> {
   const { data, error } = await context.supabase
     .from("animals")
     .select("*")
-    .eq("user_id", context.userId)
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
 
@@ -909,7 +904,6 @@ export async function getSoldAnimals(): Promise<AgroDataResult<Animal[]>> {
   const { data, error } = await context.supabase
     .from("animals")
     .select("*")
-    .eq("user_id", context.userId)
     .eq("is_active", false)
     .not("exit_reason", "is", null)
     .order("exit_date", { ascending: false })
@@ -946,7 +940,6 @@ export async function getAnimalLotLosses(): Promise<AgroDataResult<AnimalLotLoss
   const { data, error } = await context.supabase
     .from("animal_lot_losses")
     .select("*")
-    .eq("user_id", context.userId)
     .order("occurred_on", { ascending: false })
     .order("created_at", { ascending: false })
 
@@ -977,7 +970,6 @@ export async function getAnimalLosses(): Promise<AgroDataResult<AnimalLoss[]>> {
   const { data, error } = await context.supabase
     .from("animal_losses")
     .select("*")
-    .eq("user_id", context.userId)
     .order("occurred_on", { ascending: false })
     .order("created_at", { ascending: false })
 
@@ -1034,13 +1026,11 @@ export async function getExpenseData(): Promise<AgroDataResult<ExpenseData>> {
   const expensesPromise = context.supabase
     .from("expenses")
     .select("*")
-    .eq("user_id", context.userId)
     .order("expense_date", { ascending: false })
     .order("created_at", { ascending: false })
   const allocationsPromise = context.supabase
     .from("expense_allocations")
     .select("*")
-    .eq("user_id", context.userId)
     .order("created_at", { ascending: false })
 
   const [expensesResult, allocationsResult] = await Promise.all([
@@ -1082,7 +1072,6 @@ export async function getLotSales(): Promise<AgroDataResult<LotSale[]>> {
   const { data, error } = await context.supabase
     .from("lot_sales")
     .select("*")
-    .eq("user_id", context.userId)
     .order("sale_date", { ascending: false })
     .order("created_at", { ascending: false })
 
@@ -1146,48 +1135,39 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
   const farmsPromise = context.supabase
     .from("farms")
     .select("*")
-    .eq("user_id", context.userId)
     .order("created_at", { ascending: false })
 
   const lotsPromise = context.supabase
     .from("animal_lots")
     .select("*")
-    .eq("user_id", context.userId)
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
   const animalsPromise = context.supabase
     .from("animals")
     .select("*")
-    .eq("user_id", context.userId)
     .eq("is_active", true)
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
   const breedsPromise = context.supabase
     .from("animal_breeds")
     .select("*")
-    .eq("user_id", context.userId)
     .order("species", { ascending: true })
     .order("name", { ascending: true })
   const expensesPromise = context.supabase
     .from("expenses")
     .select("id, amount, expense_date")
-    .eq("user_id", context.userId)
   const expenseAllocationsPromise = context.supabase
     .from("expense_allocations")
     .select("expense_id, lot_id, allocated_amount")
-    .eq("user_id", context.userId)
   const salesPromise = context.supabase
     .from("lot_sales")
     .select("id, lot_id, sale_date, price_per_arroba, average_weight_kg, disclassification_discount, quantity_sold")
-    .eq("user_id", context.userId)
   const lotLossesPromise = context.supabase
     .from("animal_lot_losses")
     .select("lot_id, occurred_on, quantity")
-    .eq("user_id", context.userId)
   const animalLossesPromise = context.supabase
     .from("animal_losses")
     .select("lot_id, occurred_on")
-    .eq("user_id", context.userId)
 
   const [
     farmsResult,
@@ -1350,7 +1330,6 @@ export const getActivityLogs = cache(
     let query = context.supabase
       .from("activity_logs")
       .select("*", { count: "exact" })
-      .eq("user_id", context.userId)
 
     const search = filters.search?.trim()
 

@@ -5,11 +5,14 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  CopyIcon,
   LoaderCircleIcon,
+  MailPlusIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
   Trash2Icon,
+  UsersIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -17,6 +20,7 @@ import { ConfirmAction } from "@/components/confirm-action"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Card,
   CardContent,
@@ -52,16 +56,36 @@ import {
 } from "@/components/ui/table"
 import { apiErrorMessage, readResponseJson } from "@/lib/client/api"
 import {
+  editorPermissionScopes,
+  editorWritablePermissionScopes,
+  farmPermissionDescriptions,
+  farmPermissionLabels,
+  farmPermissionScopes,
+  isWritableFarmPermissionScope,
+  normalizePermissionScopes,
+  normalizeWritablePermissionScopes,
+  type FarmPermissionScope,
+} from "@/lib/domain/farm-permissions"
+import {
   cultureTypeLabels,
   cultureTypes,
   farmResponseSchema,
 } from "@/lib/schemas/agro"
-import type { CultureType, Farm } from "@/lib/supabase/database.types"
+import type {
+  CultureType,
+  Farm,
+  FarmInvitation,
+  FarmMember,
+} from "@/lib/supabase/database.types"
+import { cn } from "@/lib/utils"
 
 type SortField = "name" | "area_hectares" | "culture_type"
 type SortDir = "asc" | "desc"
 
 type FarmsManagerProps = {
+  canCreateFarms?: boolean
+  canManageFarms?: boolean
+  currentUserId: string | null
   initialFarms: Farm[]
 }
 
@@ -70,6 +94,11 @@ type FarmDraft = {
   culture_type: CultureType
   location: string
   name: string
+}
+
+type CollaborationData = {
+  invitations: FarmInvitation[]
+  members: FarmMember[]
 }
 
 const emptyDraft: FarmDraft = {
@@ -83,6 +112,9 @@ const cultureItems = cultureTypes.map((type) => ({
   label: cultureTypeLabels[type],
   value: type,
 }))
+
+const viewerScopes = editorPermissionScopes()
+const writerScopes = editorWritablePermissionScopes()
 
 function farmToDraft(farm: Farm): FarmDraft {
   return {
@@ -99,13 +131,30 @@ function formatArea(value: number): string {
   }).format(value)
 }
 
-export function FarmsManager({ initialFarms }: FarmsManagerProps) {
+export function FarmsManager({
+  canCreateFarms = true,
+  canManageFarms = true,
+  currentUserId,
+  initialFarms,
+}: FarmsManagerProps) {
   const [farms, setFarms] = useState(initialFarms)
   const [draft, setDraft] = useState<FarmDraft>(emptyDraft)
   const [editingFarm, setEditingFarm] = useState<Farm | null>(null)
   const [editDraft, setEditDraft] = useState<FarmDraft>(emptyDraft)
   const [error, setError] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
+  const [collaborationData, setCollaborationData] = useState<CollaborationData>({
+    invitations: [],
+    members: [],
+  })
+  const [collaborationFarm, setCollaborationFarm] = useState<Farm | null>(null)
+  const [inviteEmail, setInviteEmail] = useState("")
+  const [inviteReadScopes, setInviteReadScopes] =
+    useState<FarmPermissionScope[]>(viewerScopes)
+  const [inviteWriteScopes, setInviteWriteScopes] =
+    useState<FarmPermissionScope[]>([])
+  const [isCollaborationLoading, setIsCollaborationLoading] = useState(false)
+  const [lastInviteUrl, setLastInviteUrl] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [sortField, setSortField] = useState<SortField>("name")
   const [sortDir, setSortDir] = useState<SortDir>("asc")
@@ -281,8 +330,199 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
     }
   }
 
+  async function loadCollaboration(farm: Farm) {
+    setCollaborationFarm(farm)
+    setLastInviteUrl(null)
+    setIsCollaborationLoading(true)
+
+    try {
+      const response = await fetch(`/api/farm-invitations?farmId=${farm.id}`)
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        const message = apiErrorMessage(body, "Nao foi possivel carregar os convidados.")
+        toast.error(message)
+        return
+      }
+
+      const data = body as Partial<CollaborationData>
+      setCollaborationData({
+        invitations: data.invitations ?? [],
+        members: data.members ?? [],
+      })
+    } catch {
+      toast.error("Nao foi possivel conectar a API de convites.")
+    } finally {
+      setIsCollaborationLoading(false)
+    }
+  }
+
+  function setInvitePreset(preset: "editor" | "viewer") {
+    setInviteReadScopes(viewerScopes)
+    setInviteWriteScopes(preset === "editor" ? writerScopes : [])
+  }
+
+  function toggleReadScope(scope: FarmPermissionScope, checked: boolean) {
+    setInviteReadScopes((current) => {
+      const next = checked
+        ? normalizePermissionScopes([...current, scope])
+        : normalizePermissionScopes(current.filter((item) => item !== scope))
+
+      setInviteWriteScopes((writes) =>
+        normalizeWritablePermissionScopes(next, writes)
+      )
+
+      return next
+    })
+  }
+
+  function toggleWriteScope(scope: FarmPermissionScope, checked: boolean) {
+    if (!isWritableFarmPermissionScope(scope)) return
+
+    setInviteReadScopes((current) =>
+      normalizePermissionScopes([...current, scope])
+    )
+    setInviteWriteScopes((current) =>
+      normalizeWritablePermissionScopes(
+        [...inviteReadScopes, scope],
+        checked
+          ? [...current, scope]
+          : current.filter((item) => item !== scope)
+      )
+    )
+  }
+
+  async function createInvitation(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!collaborationFarm) return
+    setIsCollaborationLoading(true)
+    setLastInviteUrl(null)
+
+    try {
+      const response = await fetch("/api/farm-invitations", {
+        body: JSON.stringify({
+          email: inviteEmail,
+          farm_id: collaborationFarm.id,
+          read_permissions: inviteReadScopes,
+          write_permissions: inviteWriteScopes,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        const message = apiErrorMessage(body, "Nao foi possivel criar o convite.")
+        toast.error(message)
+        return
+      }
+
+      const created = body as { acceptUrl?: string; invitation?: FarmInvitation }
+      if (created.invitation) {
+        setCollaborationData((current) => ({
+          ...current,
+          invitations: [created.invitation!, ...current.invitations],
+        }))
+      }
+      if (created.acceptUrl) {
+        setLastInviteUrl(created.acceptUrl)
+        await navigator.clipboard?.writeText(created.acceptUrl).catch(() => undefined)
+      }
+      setInviteEmail("")
+      toast.success("Convite criado. Link copiado para a area de transferencia.")
+    } catch {
+      toast.error("Nao foi possivel conectar a API de convites.")
+    } finally {
+      setIsCollaborationLoading(false)
+    }
+  }
+
+  async function revokeInvitation(invitation: FarmInvitation) {
+    try {
+      const response = await fetch(`/api/farm-invitations/${invitation.id}`, {
+        method: "DELETE",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        toast.error(apiErrorMessage(body, "Nao foi possivel revogar o convite."))
+        return
+      }
+
+      setCollaborationData((current) => ({
+        ...current,
+        invitations: current.invitations.map((item) =>
+          item.id === invitation.id
+            ? { ...item, revoked_at: new Date().toISOString(), status: "revoked" }
+            : item
+        ),
+      }))
+      toast.success("Convite revogado.")
+    } catch {
+      toast.error("Nao foi possivel conectar a API de convites.")
+    }
+  }
+
+  async function updateMember(member: FarmMember, preset: "editor" | "viewer") {
+    const readPermissions = viewerScopes
+    const writePermissions = preset === "editor" ? writerScopes : []
+
+    try {
+      const response = await fetch(`/api/farm-members/${member.id}`, {
+        body: JSON.stringify({
+          read_permissions: readPermissions,
+          write_permissions: writePermissions,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        toast.error(apiErrorMessage(body, "Nao foi possivel atualizar o membro."))
+        return
+      }
+
+      const payload = body as { member?: FarmMember }
+      if (payload.member) {
+        setCollaborationData((current) => ({
+          ...current,
+          members: current.members.map((item) =>
+            item.id === payload.member!.id ? payload.member! : item
+          ),
+        }))
+      }
+      toast.success("Permissoes atualizadas.")
+    } catch {
+      toast.error("Nao foi possivel conectar a API de membros.")
+    }
+  }
+
+  async function removeMember(member: FarmMember) {
+    try {
+      const response = await fetch(`/api/farm-members/${member.id}`, {
+        method: "DELETE",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        toast.error(apiErrorMessage(body, "Nao foi possivel remover o membro."))
+        return
+      }
+
+      setCollaborationData((current) => ({
+        ...current,
+        members: current.members.filter((item) => item.id !== member.id),
+      }))
+      toast.success("Membro removido.")
+    } catch {
+      toast.error("Nao foi possivel conectar a API de membros.")
+    }
+  }
+
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
+      {canCreateFarms && (
       <Card>
         <CardHeader>
           <CardTitle>Nova fazenda</CardTitle>
@@ -378,8 +618,9 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
           </form>
         </CardContent>
       </Card>
+      )}
 
-      <Card className="min-w-0">
+      <Card className={cn("min-w-0", !canCreateFarms && "xl:col-span-2")}>
         <CardHeader>
           <CardTitle>Fazendas cadastradas</CardTitle>
           <CardDescription>
@@ -437,30 +678,46 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
                       {formatArea(farm.area_hectares)} ha
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          onClick={() => startEdit(farm)}
-                          size="icon"
-                          title="Editar"
-                          variant="ghost"
-                        >
-                          <PencilIcon aria-hidden="true" className="size-4" />
-                        </Button>
-                        <ConfirmAction
-                          confirmLabel="Remover"
-                          description={`A fazenda "${farm.name}" sera removida do cadastro.`}
-                          onConfirm={() => deleteFarm(farm)}
-                          title="Remover fazenda?"
-                        >
+                      {(canManageFarms || farm.user_id === currentUserId) && (
+                        <div className="flex items-center justify-end gap-1">
+                          {farm.user_id === currentUserId && (
+                            <Button
+                              onClick={() => loadCollaboration(farm)}
+                              size="icon"
+                              title="Convidados"
+                              variant="ghost"
+                            >
+                              <UsersIcon aria-hidden="true" className="size-4" />
+                            </Button>
+                          )}
+                          {canManageFarms && (
+                          <>
                           <Button
+                            onClick={() => startEdit(farm)}
                             size="icon"
-                            title="Remover"
+                            title="Editar"
                             variant="ghost"
                           >
-                            <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
+                            <PencilIcon aria-hidden="true" className="size-4" />
                           </Button>
-                        </ConfirmAction>
-                      </div>
+                          <ConfirmAction
+                            confirmLabel="Remover"
+                            description={`A fazenda "${farm.name}" sera removida do cadastro.`}
+                            onConfirm={() => deleteFarm(farm)}
+                            title="Remover fazenda?"
+                          >
+                            <Button
+                              size="icon"
+                              title="Remover"
+                              variant="ghost"
+                            >
+                              <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
+                            </Button>
+                          </ConfirmAction>
+                          </>
+                          )}
+                        </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))
@@ -554,6 +811,274 @@ export function FarmsManager({ initialFarms }: FarmsManagerProps) {
               )}
               Salvar
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        onOpenChange={(open) => {
+          if (!open) {
+            setCollaborationFarm(null)
+            setLastInviteUrl(null)
+          }
+        }}
+        open={collaborationFarm !== null}
+      >
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Convidados da fazenda</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-5 lg:grid-cols-[minmax(280px,360px)_1fr]">
+            <form className="flex flex-col gap-4" onSubmit={createInvitation}>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="invite-email">E-mail</FieldLabel>
+                  <Input
+                    id="invite-email"
+                    onChange={(event) => setInviteEmail(event.target.value)}
+                    placeholder="pessoa@fazenda.com"
+                    required
+                    type="email"
+                    value={inviteEmail}
+                  />
+                </Field>
+              </FieldGroup>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  onClick={() => setInvitePreset("viewer")}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Visualizador
+                </Button>
+                <Button
+                  onClick={() => setInvitePreset("editor")}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Editor
+                </Button>
+              </div>
+
+              <div className="rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Tela</TableHead>
+                      <TableHead className="w-24 text-center">Ver</TableHead>
+                      <TableHead className="w-24 text-center">Editar</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {farmPermissionScopes.map((scope) => {
+                      const canEditScope = isWritableFarmPermissionScope(scope)
+
+                      return (
+                        <TableRow key={scope}>
+                          <TableCell>
+                            <div className="font-medium">
+                              {farmPermissionLabels[scope]}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {farmPermissionDescriptions[scope]}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex justify-center">
+                              <Checkbox
+                                checked={inviteReadScopes.includes(scope)}
+                                onCheckedChange={(checked) =>
+                                  toggleReadScope(scope, checked === true)
+                                }
+                              />
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex justify-center">
+                              <Checkbox
+                                checked={inviteWriteScopes.includes(scope)}
+                                disabled={!canEditScope}
+                                onCheckedChange={(checked) =>
+                                  toggleWriteScope(scope, checked === true)
+                                }
+                              />
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {lastInviteUrl && (
+                <div className="rounded-md border bg-muted/40 p-3 text-sm">
+                  <p className="font-medium">Link do convite</p>
+                  <div className="mt-2 flex gap-2">
+                    <Input readOnly value={lastInviteUrl} />
+                    <Button
+                      onClick={() => {
+                        navigator.clipboard?.writeText(lastInviteUrl)
+                        toast.success("Link copiado.")
+                      }}
+                      size="icon"
+                      type="button"
+                      variant="outline"
+                    >
+                      <CopyIcon aria-hidden="true" className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <Button
+                disabled={isCollaborationLoading || !inviteReadScopes.length}
+                type="submit"
+              >
+                {isCollaborationLoading ? (
+                  <LoaderCircleIcon data-icon="inline-start" />
+                ) : (
+                  <MailPlusIcon data-icon="inline-start" />
+                )}
+                Criar convite
+              </Button>
+            </form>
+
+            <div className="flex flex-col gap-4">
+              <div>
+                <h3 className="text-sm font-medium">Membros</h3>
+                <div className="mt-2 rounded-lg border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>E-mail</TableHead>
+                        <TableHead>Perfil</TableHead>
+                        <TableHead className="w-48" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {collaborationData.members.map((member) => {
+                        const writeCount = normalizeWritablePermissionScopes(
+                          member.read_permissions,
+                          member.write_permissions
+                        ).length
+
+                        return (
+                          <TableRow key={member.id}>
+                            <TableCell>{member.email ?? member.user_id}</TableCell>
+                            <TableCell>
+                              <Badge variant={member.role === "owner" ? "default" : "secondary"}>
+                                {member.role === "owner"
+                                  ? "Dono"
+                                  : writeCount
+                                    ? "Editor"
+                                    : "Visualizador"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              {member.role !== "owner" && (
+                                <div className="flex justify-end gap-1">
+                                  <Button
+                                    onClick={() => updateMember(member, "viewer")}
+                                    size="sm"
+                                    type="button"
+                                    variant="outline"
+                                  >
+                                    Ver
+                                  </Button>
+                                  <Button
+                                    onClick={() => updateMember(member, "editor")}
+                                    size="sm"
+                                    type="button"
+                                    variant="outline"
+                                  >
+                                    Editar
+                                  </Button>
+                                  <ConfirmAction
+                                    confirmLabel="Remover"
+                                    description={`Remover ${member.email ?? "este membro"} da fazenda?`}
+                                    onConfirm={() => removeMember(member)}
+                                    title="Remover membro?"
+                                  >
+                                    <Button size="icon" type="button" variant="ghost">
+                                      <Trash2Icon
+                                        aria-hidden="true"
+                                        className="size-4 text-destructive"
+                                      />
+                                    </Button>
+                                  </ConfirmAction>
+                                </div>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-medium">Convites pendentes</h3>
+                <div className="mt-2 rounded-lg border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>E-mail</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="w-20" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {collaborationData.invitations.length ? (
+                        collaborationData.invitations.map((invitation) => (
+                          <TableRow key={invitation.id}>
+                            <TableCell>{invitation.invited_email}</TableCell>
+                            <TableCell>
+                              <Badge variant={invitation.status === "pending" ? "secondary" : "outline"}>
+                                {invitation.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              {invitation.status === "pending" && (
+                                <ConfirmAction
+                                  confirmLabel="Revogar"
+                                  description={`Revogar convite enviado para ${invitation.invited_email}?`}
+                                  onConfirm={() => revokeInvitation(invitation)}
+                                  title="Revogar convite?"
+                                >
+                                  <Button size="icon" type="button" variant="ghost">
+                                    <Trash2Icon
+                                      aria-hidden="true"
+                                      className="size-4 text-destructive"
+                                    />
+                                  </Button>
+                                </ConfirmAction>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell
+                            className="h-20 text-center text-muted-foreground"
+                            colSpan={3}
+                          >
+                            Nenhum convite criado.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose>Fechar</DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

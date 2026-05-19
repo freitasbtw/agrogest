@@ -9,9 +9,11 @@ import {
   getAnimals,
   getFarms,
 } from "@/lib/data/agro"
+import { requireFarmPageAccess } from "@/lib/data/farm-access"
 import { getOnboardingState } from "@/lib/data/onboarding"
 
 export default async function AnimalsPage() {
+  const accessProfile = await requireFarmPageAccess("animals")
   const [animalsResult, lotsResult, breedsResult, farmsResult, onboardingResult] =
     await Promise.all([
       getAnimals(),
@@ -40,6 +42,7 @@ export default async function AnimalsPage() {
       {error && <SetupNotice message={error} />}
       <AnimalsManager
         breeds={breedsResult.data}
+        canWrite={accessProfile.canWrite("animals")}
         farms={farmsResult.data}
         initialAnimals={animalsResult.data}
         initialLots={lotsResult.data}

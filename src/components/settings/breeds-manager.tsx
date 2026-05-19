@@ -62,6 +62,7 @@ import {
 import type { AnimalBreed, AnimalSpecies } from "@/lib/supabase/database.types"
 
 type BreedsManagerProps = {
+  canWrite?: boolean
   initialBreeds: AnimalBreed[]
 }
 
@@ -87,7 +88,10 @@ function breedToDraft(breed: AnimalBreed): BreedDraft {
   }
 }
 
-export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
+export function BreedsManager({
+  canWrite = true,
+  initialBreeds,
+}: BreedsManagerProps) {
   const [breeds, setBreeds] = useState(initialBreeds)
   const [draft, setDraft] = useState<BreedDraft>(emptyDraft)
   const [editingBreed, setEditingBreed] = useState<AnimalBreed | null>(null)
@@ -268,6 +272,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
           </div>
         </div>
       </div>
+      {canWrite && (
       <Card>
         <CardHeader>
           <CardTitle>Nova raça</CardTitle>
@@ -398,6 +403,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
                           </Badge>
                         </TableCell>
                         <TableCell>
+                          {canWrite && (
                           <div className="flex items-center justify-end gap-1">
                             <Button
                               onClick={() => startEdit(breed)}
@@ -428,6 +434,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
                               </Button>
                             </ConfirmAction>
                           </div>
+                          )}
                         </TableCell>
                       </TableRow>
                     )
@@ -447,6 +454,7 @@ export function BreedsManager({ initialBreeds }: BreedsManagerProps) {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Edit dialog */}
       <Dialog

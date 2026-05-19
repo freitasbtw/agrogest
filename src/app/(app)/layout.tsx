@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 
 import { AppShell } from "@/components/app-shell"
 import { SetupNotice } from "@/components/setup-notice"
+import { getFarmAccessProfile } from "@/lib/data/farm-access"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 type ProtectedLayoutProps = {
@@ -25,8 +26,13 @@ export default async function ProtectedLayout({ children }: ProtectedLayoutProps
     redirect("/login")
   }
 
+  const accessProfile = await getFarmAccessProfile()
+
   return (
-    <AppShell userEmail={data.claims.email ?? "Conta AgroGest"}>
+    <AppShell
+      accessProfile={accessProfile}
+      userEmail={data.claims.email ?? "Conta AgroGest"}
+    >
       {children}
     </AppShell>
   )
