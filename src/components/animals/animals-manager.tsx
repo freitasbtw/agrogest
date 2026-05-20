@@ -106,6 +106,7 @@ type AnimalsManagerProps = {
   initialAnimals: Animal[]
   initialLots: AnimalLot[]
   onboardingState: OnboardingState
+  selectedFarmId?: string | null
 }
 
 type EntryMode = "single" | "lot"
@@ -193,6 +194,20 @@ const emptyLotDraft: AnimalLotDraft = {
   quantity: "",
   sex: "misto",
   species: "bovino",
+}
+
+function animalDraftForFarm(farmId: string | null | undefined): AnimalDraft {
+  return {
+    ...emptyAnimalDraft,
+    farm_id: farmId ?? noFarmValue,
+  }
+}
+
+function lotDraftForFarm(farmId: string | null | undefined): AnimalLotDraft {
+  return {
+    ...emptyLotDraft,
+    farm_id: farmId ?? noFarmValue,
+  }
 }
 
 const emptyFarmDraft: FarmDraft = {
@@ -464,6 +479,7 @@ export function AnimalsManager({
   initialAnimals,
   initialLots,
   onboardingState,
+  selectedFarmId,
 }: AnimalsManagerProps) {
   const router = useRouter()
   const [mode, setMode] = useState<EntryMode>("single")
@@ -471,8 +487,12 @@ export function AnimalsManager({
   const [breedOptions, setBreedOptions] = useState(breeds)
   const [animals, setAnimals] = useState(initialAnimals)
   const [lots, setLots] = useState(initialLots)
-  const [animalDraft, setAnimalDraft] = useState<AnimalDraft>(emptyAnimalDraft)
-  const [lotDraft, setLotDraft] = useState<AnimalLotDraft>(emptyLotDraft)
+  const [animalDraft, setAnimalDraft] = useState<AnimalDraft>(() =>
+    animalDraftForFarm(selectedFarmId)
+  )
+  const [lotDraft, setLotDraft] = useState<AnimalLotDraft>(() =>
+    lotDraftForFarm(selectedFarmId)
+  )
   const [farmDraft, setFarmDraft] = useState<FarmDraft>(emptyFarmDraft)
   const [breedDraft, setBreedDraft] = useState<BreedDraft>(emptyBreedDraft)
   const [editingAnimal, setEditingAnimal] = useState<Animal | null>(null)
@@ -617,12 +637,12 @@ export function AnimalsManager({
     onboardingState.counts.animals + onboardingState.counts.lots === 0
 
   function resetAnimalForm() {
-    setAnimalDraft(emptyAnimalDraft)
+    setAnimalDraft(animalDraftForFarm(selectedFarmId))
     setError(null)
   }
 
   function resetLotForm() {
-    setLotDraft(emptyLotDraft)
+    setLotDraft(lotDraftForFarm(selectedFarmId))
     setError(null)
   }
 

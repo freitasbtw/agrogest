@@ -5,23 +5,32 @@ import { cn } from "@/lib/utils"
 type BrandMarkProps = {
   className?: string
   onDark?: boolean
+  variant?: "default" | "header"
 }
 
-export function BrandMark({ className, onDark = false }: BrandMarkProps) {
+export function BrandMark({
+  className,
+  onDark = false,
+  variant = "default",
+}: BrandMarkProps) {
+  const isHeader = variant === "header"
+
   return (
     <Image
       alt="AgroGest"
       className={cn(
-        "h-9 w-auto shrink-0 object-contain",
-        onDark
-          ? "rounded-md bg-white p-1 mix-blend-normal"
-          : "mix-blend-multiply dark:mix-blend-normal",
+        "w-auto shrink-0 object-contain",
+        isHeader ? "h-12 mix-blend-normal" : "h-9",
+        !isHeader &&
+          (onDark
+            ? "rounded-md bg-white p-1 mix-blend-normal"
+            : "mix-blend-multiply dark:mix-blend-normal"),
         className
       )}
-      height={274}
+      height={isHeader ? 284 : 274}
       priority
-      src="/agrogest-logo.png"
-      width={299}
+      src={isHeader ? "/agrogest-header-logo.png" : "/agrogest-logo.png"}
+      width={isHeader ? 900 : 299}
     />
   )
 }

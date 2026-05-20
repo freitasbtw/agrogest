@@ -22,6 +22,11 @@ import {
   getDashboardData,
   type DashboardLotCycleStage,
 } from "@/lib/data/agro"
+import {
+  getSingleSearchParam,
+  resolveFarmViewId,
+  type SearchParamsRecord,
+} from "@/lib/data/farm-view"
 import { requireFarmPageAccess } from "@/lib/data/farm-access"
 import { getOnboardingState } from "@/lib/data/onboarding"
 import { cn } from "@/lib/utils"
@@ -51,14 +56,23 @@ function resultClassName(value: number): string {
   return "text-muted-foreground"
 }
 
+type CardTone = "bad" | "good" | "neutral"
+
 type ProducerSummaryCard = {
   description: string
+  highlightValue?: boolean
   href: string
   icon: LucideIcon
   label: string
-  tone: "bad" | "good" | "neutral"
+  tone: CardTone
   trend: "down" | "flat" | "up"
+  trendLabel?: string
+  trendTone?: CardTone
   value: string
+}
+
+type DashboardPageProps = {
+  searchParams: Promise<SearchParamsRecord>
 }
 
 function trendIcon(trend: ProducerSummaryCard["trend"]): LucideIcon {
@@ -67,19 +81,19 @@ function trendIcon(trend: ProducerSummaryCard["trend"]): LucideIcon {
   return MinusIcon
 }
 
-function trendClassName(tone: ProducerSummaryCard["tone"]): string {
+function trendPillClass(tone: CardTone): string {
+  if (tone === "good") return "bg-primary/10 text-primary"
+  if (tone === "bad") return "bg-destructive/10 text-destructive"
+  return "bg-muted text-muted-foreground"
+}
+
+function valueToneClass(tone: CardTone): string {
   if (tone === "good") return "text-primary"
   if (tone === "bad") return "text-destructive"
-  return "text-muted-foreground"
+  return "text-foreground"
 }
 
-function toneAccentClass(tone: ProducerSummaryCard["tone"]): string {
-  if (tone === "good") return "border-t-primary"
-  if (tone === "bad") return "border-t-destructive"
-  return "border-t-accent"
-}
-
-function toneIconClass(tone: ProducerSummaryCard["tone"]): string {
+function toneIconClass(tone: CardTone): string {
   if (tone === "good") return "bg-primary/10 text-primary"
   if (tone === "bad") return "bg-destructive/10 text-destructive"
   return "bg-accent/10 text-accent"
@@ -130,18 +144,43 @@ function buildProducerSummaryCards(
         breakEvenValues.length
       : 0
 
+  const marginTone: CardTone = !hasActiveCycles
+    ? "neutral"
+    : currentMargin >= 0
+      ? "good"
+      : "bad"
+  const marginVariationTone: CardTone = !hasActiveCycles
+    ? "neutral"
+    : marginVariation > 0
+      ? "good"
+      : marginVariation < 0
+        ? "bad"
+        : "neutral"
+  const marginTrend: ProducerSummaryCard["trend"] = !hasActiveCycles
+    ? "flat"
+    : marginVariation > 0
+      ? "up"
+      : marginVariation < 0
+        ? "down"
+        : "flat"
+
   return [
     {
-      description: `${formatInteger(metrics.recentEntryCount)} entradas em 30 dias`,
+      description: "Cabeças no rebanho",
       href: "/animals",
       icon: BeefIcon,
       label: "Total de animais",
       tone: metrics.recentEntryCount > 0 ? "good" : "neutral",
       trend: metrics.recentEntryCount > 0 ? "up" : "flat",
+      trendLabel:
+        metrics.recentEntryCount > 0
+          ? `+${formatInteger(metrics.recentEntryCount)} em 30d`
+          : undefined,
+      trendTone: metrics.recentEntryCount > 0 ? "good" : "neutral",
       value: formatInteger(metrics.animalCount),
     },
     {
-      description: `${formatInteger(activeCycles.length)} lotes ativos`,
+      description: `${formatInteger(activeCycles.length)} ${activeCycles.length === 1 ? "lote ativo" : "lotes ativos"}`,
       href: "/analytics",
       icon: DollarSignIcon,
       label: "Custo/@ consolidado",
@@ -151,23 +190,23 @@ function buildProducerSummaryCards(
     },
     {
       description: hasActiveCycles
-        ? `${formatSignedCurrency(marginVariation)} vs mes anterior`
+        ? "Resultado parcial dos ciclos"
         : "Sem lotes ativos",
+      highlightValue: hasActiveCycles,
       href: "/analytics",
       icon: ArrowUpRightIcon,
       label: "Margem atual",
-      tone: !hasActiveCycles ? "neutral" : currentMargin >= 0 ? "good" : "bad",
-      trend: !hasActiveCycles
-        ? "flat"
-        : marginVariation > 0
-          ? "up"
-          : marginVariation < 0
-            ? "down"
-            : "flat",
+      tone: marginTone,
+      trend: marginTrend,
+      trendLabel:
+        hasActiveCycles && marginVariation !== 0
+          ? `${formatSignedCurrency(marginVariation)} vs mês anterior`
+          : undefined,
+      trendTone: marginVariationTone,
       value: hasActiveCycles ? formatCurrency(currentMargin) : "-",
     },
     {
-      description: "Preco minimo medio dos lotes ativos",
+      description: "Preço mínimo médio dos lotes ativos",
       href: "/sales",
       icon: FlagIcon,
       label: "Break-even",
@@ -176,6 +215,12 @@ function buildProducerSummaryCards(
       value: averageBreakEven > 0 ? `${formatCurrency(averageBreakEven)}/@` : "-",
     },
   ]
+}
+
+function hrefWithFarmId(href: string, farmId: string | null) {
+  if (!farmId) return href
+
+  return `${href}?farmId=${encodeURIComponent(farmId)}`
 }
 
 function cycleStageBadgeClass(stage: DashboardLotCycleStage): string {
@@ -198,12 +243,14 @@ function cycleProgressClass(stage: DashboardLotCycleStage): string {
   return "bg-primary"
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   await requireFarmPageAccess("dashboard")
+  const params = await searchParams
   const [result, onboardingResult] = await Promise.all([
-    getDashboardData(),
+    getDashboardData({ farmId: getSingleSearchParam(params, "farmId") }),
     getOnboardingState(),
   ])
+  const selectedFarmId = resolveFarmViewId(params, result.data.farms)
   const { lotCycles } = result.data
   const producerSummaryCards = buildProducerSummaryCards(result.data)
   const bottleneckCount = lotCycles.filter(
@@ -222,45 +269,52 @@ export default async function DashboardPage() {
       <DashboardOnboarding state={onboardingResult.data} />
 
       <section className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-              Resumo do pecuarista
-            </p>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Quatro indicadores para decidir a proxima acao.
-          </p>
-        </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {producerSummaryCards.map((card) => {
             const TrendIcon = trendIcon(card.trend)
+            const showTrendPill = Boolean(card.trendLabel)
 
             return (
               <Link
-                className={`flex flex-col justify-between rounded-xl border border-t-[3px] bg-card p-5 text-card-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${toneAccentClass(card.tone)}`}
-                href={card.href}
+                className="group flex flex-col rounded-xl border border-border/70 bg-card p-5 text-card-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:border-border hover:shadow-md"
+                href={hrefWithFarmId(card.href, selectedFarmId)}
                 key={card.label}
               >
                 <div className="flex items-center gap-2.5">
-                  <div className={`flex size-9 items-center justify-center rounded-lg ${toneIconClass(card.tone)}`}>
+                  <div className={`flex size-9 items-center justify-center rounded-full ${toneIconClass(card.tone)}`}>
                     <card.icon aria-hidden="true" className="size-4.5" />
                   </div>
-                  <p className="text-sm font-medium text-foreground/80">{card.label}</p>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    {card.label}
+                  </p>
                 </div>
-                <div className="mt-4">
-                  <p className="truncate text-3xl font-bold tabular-nums tracking-tight">
+                <div className="mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1.5">
+                  <p
+                    className={cn(
+                      "truncate text-3xl font-bold tabular-nums tracking-tight",
+                      card.highlightValue
+                        ? valueToneClass(card.tone)
+                        : "text-foreground"
+                    )}
+                  >
                     {card.value}
                   </p>
-                  <div className="mt-2 flex items-center gap-1.5">
-                    <span className={`flex items-center text-xs font-semibold ${trendClassName(card.tone)}`}>
-                      <TrendIcon aria-hidden="true" className="mr-0.5 size-3.5" />
+                  {showTrendPill && (
+                    <span
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[0.7rem] font-semibold tabular-nums",
+                        trendPillClass(card.trendTone ?? card.tone)
+                      )}
+                    >
+                      <TrendIcon aria-hidden="true" className="size-3" />
+                      {card.trendLabel}
                     </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {card.description}
-                    </span>
-                  </div>
+                  )}
+                </div>
+                <div className="mt-4 border-t border-border/60 pt-3">
+                  <p className="truncate text-xs text-muted-foreground">
+                    {card.description}
+                  </p>
                 </div>
               </Link>
             )

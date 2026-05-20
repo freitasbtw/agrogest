@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 
 import { AppShell } from "@/components/app-shell"
 import { SetupNotice } from "@/components/setup-notice"
+import { getFarms } from "@/lib/data/agro"
 import { getFarmAccessProfile } from "@/lib/data/farm-access"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
@@ -26,11 +27,15 @@ export default async function ProtectedLayout({ children }: ProtectedLayoutProps
     redirect("/login")
   }
 
-  const accessProfile = await getFarmAccessProfile()
+  const [accessProfile, farmsResult] = await Promise.all([
+    getFarmAccessProfile(),
+    getFarms(),
+  ])
 
   return (
     <AppShell
       accessProfile={{ readableScopes: accessProfile.readableScopes }}
+      farms={farmsResult.data.map((farm) => ({ id: farm.id, name: farm.name }))}
       userEmail={data.claims.email ?? "Conta AgroGest"}
     >
       {children}

@@ -1,13 +1,17 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { ChevronDownIcon } from "lucide-react"
+import {
+  CalendarIcon,
+  ChevronDownIcon,
+  LayersIcon,
+  MapPinnedIcon,
+} from "lucide-react"
 import {
   Bar,
+  BarChart,
   CartesianGrid,
-  ComposedChart,
   Legend,
-  Line,
   ReferenceLine,
   XAxis,
   YAxis,
@@ -68,15 +72,13 @@ type FinancialHistoryPanelProps = {
 const chartConfig = {
   cost: { color: "#ff6f1e", label: "Custos" },
   loss: { color: "oklch(0.577 0.245 27.325)", label: "Perdas" },
-  result: { color: "#0c502f", label: "Resultado acumulado" },
   revenue: { color: "#00bf63", label: "Receita" },
 } satisfies ChartConfig
 
-const tooltipOrder = ["revenue", "cost", "loss", "result"] as const
+const tooltipOrder = ["revenue", "cost", "loss"] as const
 const tooltipLabels: Record<(typeof tooltipOrder)[number], string> = {
   cost: "Custos",
   loss: "Perdas",
-  result: "Resultado acumulado",
   revenue: "Receita",
 }
 
@@ -120,7 +122,7 @@ function FinancialHistoryTooltip({
       const item = payloadByKey.get(key)
       const value = item?.value
 
-      if (typeof value !== "number" || (key !== "result" && value === 0)) {
+      if (typeof value !== "number" || value === 0) {
         return null
       }
 
@@ -143,9 +145,7 @@ function FinancialHistoryTooltip({
       <div className="mt-2 grid gap-1.5">
         {items.map((item) => (
           <div
-            className={`flex items-center justify-between gap-6 ${
-              item.key === "result" ? "mt-1.5 border-t border-border/60 pt-1.5" : ""
-            }`}
+            className="flex items-center justify-between gap-6"
             key={item.key}
           >
             <div className="flex min-w-0 items-center gap-2">
@@ -173,9 +173,9 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
   const [period, setPeriod] = useState("6")
 
   const periodItems = [
-    { label: "Ultimos 6 meses", value: "6" },
-    { label: "Ultimos 12 meses", value: "12" },
-    { label: "Todo historico", value: "all" },
+    { label: "6 meses", value: "6" },
+    { label: "12 meses", value: "12" },
+    { label: "Todo histórico", value: "all" },
   ]
   const availableLots =
     selectedFarmId === "all"
@@ -196,15 +196,6 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
     history: filteredHistory,
     period,
   })
-  const totals = monthlyData.reduce(
-    (total, month) => ({
-      cost: total.cost + month.cost,
-      loss: total.loss + month.loss,
-      result: total.result + month.result,
-      revenue: total.revenue + month.revenue,
-    }),
-    { cost: 0, loss: 0, result: 0, revenue: 0 }
-  )
   const chartData = buildFinancialHistoryChartData(monthlyData)
 
   function updateFarm(value: string) {
@@ -212,180 +203,161 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
     setSelectedLotId("all")
   }
 
+  const pillTriggerClass =
+    "h-9 min-w-0 gap-2 rounded-lg border-border bg-card px-3 text-sm font-medium text-foreground/80 shadow-sm transition-colors hover:bg-muted/40"
+
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="grid gap-2 sm:grid-cols-3">
-        <Select
-          items={periodItems}
-          onValueChange={(value) => { if (value !== null) setPeriod(value) }}
-          value={period}
-        >
-          <SelectTrigger className="h-9 w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {periodItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <Select
-          items={[
-            { label: "Todas fazendas", value: "all" },
-            ...farms.map((f) => ({ label: f.name, value: f.id })),
-          ]}
-          onValueChange={(value) => { if (value !== null) updateFarm(value) }}
-          value={selectedFarmId}
-        >
-          <SelectTrigger className="h-9 w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="all">Todas fazendas</SelectItem>
-              {farms.map((farm) => (
-                <SelectItem key={farm.id} value={farm.id}>
-                  {farm.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <Select
-          items={[
-            { label: "Todos lotes", value: "all" },
-            ...availableLots.map((l) => ({ label: l.name, value: l.id })),
-          ]}
-          onValueChange={(value) => { if (value !== null) setSelectedLotId(value) }}
-          value={selectedLotId}
-        >
-          <SelectTrigger className="h-9 w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="all">Todos lotes</SelectItem>
-              {availableLots.map((lot) => (
-                <SelectItem key={lot.id} value={lot.id}>
-                  {lot.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-4">
-        <Card className="border-l-[3px] border-l-primary">
-          <CardHeader>
-            <CardDescription>Receita</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
-              {formatCurrency(totals.revenue)}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card className="border-l-[3px] border-l-accent">
-          <CardHeader>
-            <CardDescription>Custos</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
-              {formatCurrency(totals.cost)}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card className="border-l-[3px] border-l-destructive">
-          <CardHeader>
-            <CardDescription>Perdas</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
-              {formatCurrency(totals.loss)}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card className={`border-l-[3px] ${totals.result >= 0 ? "border-l-primary" : "border-l-destructive"}`}>
-          <CardHeader>
-            <CardDescription>Resultado</CardDescription>
-            <CardTitle className={`text-xl tabular-nums ${totals.result >= 0 ? "text-primary" : "text-destructive"}`}>
-              {formatCurrency(totals.result)}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Serie historica mensal</CardTitle>
+    <Card>
+      <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-col gap-1">
+          <CardTitle>Série histórica mensal</CardTitle>
           <CardDescription>
-            Apenas meses com movimento aparecem na serie.
+            Apenas meses com movimento aparecem na série.
           </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {monthlyData.length ? (
-            <ChartContainer
-              className="h-[320px] w-full"
-              config={chartConfig}
-              initialDimension={{ height: 320, width: 900 }}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            items={periodItems}
+            onValueChange={(value) => { if (value !== null) setPeriod(value) }}
+            value={period}
+          >
+            <SelectTrigger className={pillTriggerClass} aria-label="Período">
+              <CalendarIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <SelectValue className="truncate" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectGroup>
+                {periodItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select
+            items={[
+              { label: "Todas fazendas", value: "all" },
+              ...farms.map((f) => ({ label: f.name, value: f.id })),
+            ]}
+            onValueChange={(value) => { if (value !== null) updateFarm(value) }}
+            value={selectedFarmId}
+          >
+            <SelectTrigger className={pillTriggerClass} aria-label="Fazenda">
+              <MapPinnedIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <SelectValue className="truncate" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectGroup>
+                <SelectItem value="all">Todas fazendas</SelectItem>
+                {farms.map((farm) => (
+                  <SelectItem key={farm.id} value={farm.id}>
+                    {farm.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select
+            items={[
+              { label: "Todos lotes", value: "all" },
+              ...availableLots.map((l) => ({ label: l.name, value: l.id })),
+            ]}
+            onValueChange={(value) => { if (value !== null) setSelectedLotId(value) }}
+            value={selectedLotId}
+          >
+            <SelectTrigger className={pillTriggerClass} aria-label="Lote">
+              <LayersIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <SelectValue className="truncate" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectGroup>
+                <SelectItem value="all">Todos lotes</SelectItem>
+                {availableLots.map((lot) => (
+                  <SelectItem key={lot.id} value={lot.id}>
+                    {lot.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {monthlyData.length ? (
+          <ChartContainer
+            className="h-[340px] w-full"
+            config={chartConfig}
+            initialDimension={{ height: 340, width: 900 }}
+          >
+            <BarChart
+              accessibilityLayer
+              data={chartData}
+              margin={{ bottom: 0, left: 0, right: 8, top: 8 }}
             >
-              <ComposedChart accessibilityLayer data={chartData}>
-                <CartesianGrid vertical={false} />
-                <XAxis
-                  axisLine={false}
-                  dataKey="label"
-                  tickLine={false}
-                  tickMargin={8}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickFormatter={formatCurrency}
-                  tickLine={false}
-                  width={88}
-                />
-                <ChartTooltip content={<FinancialHistoryTooltip />} />
-                <Legend />
-                <ReferenceLine
-                  ifOverflow="extendDomain"
-                  stroke="var(--foreground)"
-                  strokeOpacity={0.7}
-                  strokeWidth={1.5}
-                  y={0}
-                />
-                <Bar
-                  dataKey="cost"
-                  fill="var(--color-cost)"
-                  name="Custos"
-                  radius={[0, 0, 4, 4]}
-                />
-                <Bar
-                  dataKey="loss"
-                  fill="var(--color-loss)"
-                  name="Perdas"
-                  radius={[0, 0, 4, 4]}
-                />
-                <Bar
-                  dataKey="revenue"
-                  fill="var(--color-revenue)"
-                  name="Receita"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Line
-                  dataKey="result"
-                  name="Resultado acumulado"
-                  stroke="var(--color-result)"
-                  strokeWidth={2}
-                  type="monotone"
-                />
-              </ComposedChart>
-            </ChartContainer>
-          ) : (
-            <div className="flex min-h-44 items-center justify-center rounded-lg border bg-muted/20 text-sm text-muted-foreground">
-              Sem movimentacao financeira para o filtro selecionado.
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+              <CartesianGrid
+                stroke="var(--border)"
+                strokeDasharray="3 3"
+                vertical={false}
+              />
+              <XAxis
+                axisLine={false}
+                dataKey="label"
+                tickLine={false}
+                tickMargin={8}
+                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+              />
+              <YAxis
+                axisLine={false}
+                tickFormatter={formatCurrency}
+                tickLine={false}
+                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                width={88}
+              />
+              <ChartTooltip content={<FinancialHistoryTooltip />} />
+              <Legend
+                align="center"
+                verticalAlign="top"
+                iconType="circle"
+                wrapperStyle={{ paddingBottom: 12, fontSize: 12 }}
+              />
+              <ReferenceLine
+                ifOverflow="extendDomain"
+                stroke="var(--foreground)"
+                strokeOpacity={0.5}
+                strokeWidth={1}
+                y={0}
+              />
+              <Bar
+                dataKey="cost"
+                fill="var(--color-cost)"
+                name="Custos"
+                radius={[0, 0, 4, 4]}
+                stackId="movement"
+              />
+              <Bar
+                dataKey="loss"
+                fill="var(--color-loss)"
+                name="Perdas"
+                radius={[0, 0, 0, 0]}
+                stackId="movement"
+              />
+              <Bar
+                dataKey="revenue"
+                fill="var(--color-revenue)"
+                name="Receita"
+                radius={[4, 4, 0, 0]}
+                stackId="movement"
+              />
+            </BarChart>
+          </ChartContainer>
+        ) : (
+          <div className="flex min-h-44 items-center justify-center rounded-lg border border-dashed bg-muted/20 text-sm text-muted-foreground">
+            Sem movimentação financeira para o filtro selecionado.
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

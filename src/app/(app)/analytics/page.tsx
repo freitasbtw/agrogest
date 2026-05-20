@@ -24,6 +24,15 @@ import {
   getLotSales,
   getSalePriceReferences,
 } from "@/lib/data/agro"
+import {
+  filterExpenseDataByFarm,
+  filterFarmsByView,
+  filterLossesDataByFarm,
+  filterLotsByFarm,
+  filterSalesByFarm,
+  resolveFarmViewId,
+  type SearchParamsRecord,
+} from "@/lib/data/farm-view"
 import { requireFarmPageAccess } from "@/lib/data/farm-access"
 
 function formatCurrency(value: number): string {
@@ -34,8 +43,13 @@ function formatCurrency(value: number): string {
   }).format(value)
 }
 
-export default async function AnalyticsPage() {
+type AnalyticsPageProps = {
+  searchParams: Promise<SearchParamsRecord>
+}
+
+export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps) {
   await requireFarmPageAccess("analytics")
+  const params = await searchParams
   const [
     lotsResult,
     expensesResult,
@@ -59,10 +73,29 @@ export default async function AnalyticsPage() {
     farmsResult.error,
     lossesResult.error,
   ].filter(Boolean)
-  const farmNameById = new Map(
-    farmsResult.data.map((farm) => [farm.id, farm.name])
+  const selectedFarmId = resolveFarmViewId(params, farmsResult.data)
+  const farms = filterFarmsByView(farmsResult.data, selectedFarmId)
+  const lots = filterLotsByFarm(lotsResult.data, selectedFarmId)
+  const expenseData = filterExpenseDataByFarm(
+    expensesResult.data,
+    lotsResult.data,
+    selectedFarmId
   )
-  const lotMarginLots = lotsResult.data.map((lot) => ({
+  const sales = filterSalesByFarm(
+    salesResult.data,
+    lotsResult.data,
+    selectedFarmId
+  )
+  const lossesData = filterLossesDataByFarm(
+    lossesResult.data,
+    lotsResult.data,
+    [],
+    selectedFarmId
+  )
+  const farmNameById = new Map(
+    farms.map((farm) => [farm.id, farm.name])
+  )
+  const lotMarginLots = lots.map((lot) => ({
     ageRange: lot.age_range,
     entryWeightKg: lot.entry_weight_kg,
     id: lot.id,
@@ -73,7 +106,7 @@ export default async function AnalyticsPage() {
     sex: lot.sex,
     species: lot.species,
   }))
-  const lotGmdLots = lotsResult.data.map((lot) => ({
+  const lotGmdLots = lots.map((lot) => ({
     entryDate: lot.entry_date,
     entryWeightKg: lot.entry_weight_kg,
     id: lot.id,
@@ -81,7 +114,7 @@ export default async function AnalyticsPage() {
     name: lot.name,
     quantity: lot.quantity,
   }))
-  const lotCostLots = lotsResult.data.map((lot) => ({
+  const lotCostLots = lots.map((lot) => ({
     entryDate: lot.entry_date,
     entryWeightKg: lot.entry_weight_kg,
     id: lot.id,
@@ -89,7 +122,7 @@ export default async function AnalyticsPage() {
     initialQuantity: lot.initial_quantity,
     name: lot.name,
   }))
-  const lotBenchmarkLots = lotsResult.data.map((lot) => ({
+  const lotBenchmarkLots = lots.map((lot) => ({
     currentQuantity: lot.quantity,
     entryDate: lot.entry_date,
     farmId: lot.farm_id,
@@ -97,7 +130,7 @@ export default async function AnalyticsPage() {
     id: lot.id,
     name: lot.name,
   }))
-  const lotCashFlowLots = lotsResult.data.map((lot) => ({
+  const lotCashFlowLots = lots.map((lot) => ({
     entryDate: lot.entry_date,
     entryWeightKg: lot.entry_weight_kg,
     farmId: lot.farm_id,
@@ -106,7 +139,7 @@ export default async function AnalyticsPage() {
     name: lot.name,
     quantity: lot.quantity,
   }))
-  const lotMarginSales = salesResult.data.map((sale) => ({
+  const lotMarginSales = sales.map((sale) => ({
     averageWeightKg: sale.average_weight_kg,
     disclassificationDiscount: sale.disclassification_discount,
     lotId: sale.lot_id,
@@ -114,25 +147,25 @@ export default async function AnalyticsPage() {
     quantitySold: sale.quantity_sold,
     saleDate: sale.sale_date,
   }))
-  const lotGmdSales = salesResult.data.map((sale) => ({
+  const lotGmdSales = sales.map((sale) => ({
     averageWeightKg: sale.average_weight_kg,
     liveWeightKg: sale.average_live_weight_kg,
     lotId: sale.lot_id,
     quantitySold: sale.quantity_sold,
     saleDate: sale.sale_date,
   }))
-  const lotCostSales = salesResult.data.map((sale) => ({
+  const lotCostSales = sales.map((sale) => ({
     averageWeightKg: sale.average_weight_kg,
     lotId: sale.lot_id,
     saleDate: sale.sale_date,
   }))
   const expenseDateById = new Map(
-    expensesResult.data.expenses.map((expense) => [
+    expenseData.expenses.map((expense) => [
       expense.id,
       expense.expense_date,
     ])
   )
-  const lotCostExpenseAllocations = expensesResult.data.allocations.map(
+  const lotCostExpenseAllocations = expenseData.allocations.map(
     (allocation) => ({
       allocatedAmount: allocation.allocated_amount,
       expenseDate:
@@ -142,17 +175,17 @@ export default async function AnalyticsPage() {
     })
   )
   const lossInputs = [
-    ...lossesResult.data.lotLosses.map((loss) => ({
+    ...lossesData.lotLosses.map((loss) => ({
       lotId: loss.lot_id,
       quantity: loss.quantity,
     })),
-    ...lossesResult.data.animalLosses.map((loss) => ({
+    ...lossesData.animalLosses.map((loss) => ({
       lotId: loss.lot_id,
       quantity: 1,
     })),
   ]
   const lotMargins = buildLotMarginSummaries({
-    expenseAllocations: expensesResult.data.allocations.map((allocation) => ({
+    expenseAllocations: expenseData.allocations.map((allocation) => ({
       allocatedAmount: allocation.allocated_amount,
       lotId: allocation.lot_id,
     })),

@@ -31,6 +31,15 @@ import {
 } from "@/lib/audit/resource-types"
 import type { PaginationMeta } from "@/lib/api/pagination"
 import { paginationMeta } from "@/lib/api/pagination"
+import {
+  filterAnimalsByFarm,
+  filterExpenseDataByFarm,
+  filterFarmsByView,
+  filterLossesDataByFarm,
+  filterLotsByFarm,
+  filterSalesByFarm,
+  resolveFarmViewId,
+} from "@/lib/data/farm-view"
 import { aggregateFinancialHistory } from "@/lib/data/financial-history"
 
 export type AgroDataResult<T> =
@@ -1121,7 +1130,9 @@ export async function getSalePriceReferences(): Promise<
   return { data, error: null, isConfigured: true }
 }
 
-export async function getDashboardData(): Promise<AgroDataResult<DashboardData>> {
+export async function getDashboardData(options: {
+  farmId?: string | null
+} = {}): Promise<AgroDataResult<DashboardData>> {
   const context = await getAuthenticatedDataContext()
 
   if (context.status === "unconfigured") {
@@ -1229,44 +1240,76 @@ export async function getDashboardData(): Promise<AgroDataResult<DashboardData>>
     errors.push("Nao foi possivel carregar as baixas para o historico financeiro.")
   }
 
-  const lots = lotsResult.data ?? []
+  const rawFarms = farmsResult.data ?? []
+  const rawLots = lotsResult.data ?? []
+  const rawAnimals = animalsResult.data ?? []
+  const selectedFarmId = resolveFarmViewId(
+    { farmId: options.farmId ?? undefined },
+    rawFarms
+  )
+  const farms = filterFarmsByView(rawFarms, selectedFarmId)
+  const lots = filterLotsByFarm(rawLots, selectedFarmId)
+  const animals = filterAnimalsByFarm(rawAnimals, rawLots, selectedFarmId)
   const expenses = (expensesResult.data ?? []) as Array<{
     amount: number
     expense_date: string
     id: string
   }>
-  const sales = (salesResult.data ?? []) as Array<{
-    average_weight_kg: number
-    disclassification_discount: number
-    lot_id: string
-    price_per_arroba: number
-    quantity_sold: number
-    sale_date: string
-  }>
-  const expenseAllocations = (expenseAllocationsResult.data ?? []) as Array<{
+  const sales = filterSalesByFarm(
+    (salesResult.data ?? []) as Array<{
+      average_weight_kg: number
+      disclassification_discount: number
+      lot_id: string
+      price_per_arroba: number
+      quantity_sold: number
+      sale_date: string
+    }>,
+    rawLots,
+    selectedFarmId
+  )
+  const expenseData = filterExpenseDataByFarm(
+    {
+      allocations: (expenseAllocationsResult.data ?? []) as Array<{
+        allocated_amount: number
+        expense_id: string
+        lot_id: string
+      }>,
+      expenses,
+    },
+    rawLots,
+    selectedFarmId
+  )
+  const expenseAllocations = expenseData.allocations as Array<{
     allocated_amount: number
     expense_id: string
     lot_id: string
   }>
-  const lotLosses = (lotLossesResult.data ?? []) as DashboardLotLossInput[]
-  const animalLosses = (animalLossesResult.data ?? []) as DashboardAnimalLossInput[]
+  const filteredLosses = filterLossesDataByFarm(
+    {
+      animalLosses: (animalLossesResult.data ?? []) as DashboardAnimalLossInput[],
+      lotLosses: (lotLossesResult.data ?? []) as DashboardLotLossInput[],
+    },
+    rawLots,
+    rawAnimals,
+    selectedFarmId
+  )
 
   const baseData = buildDashboardData(
-    farmsResult.data ?? [],
-    animalsResult.data ?? [],
+    farms,
+    animals,
     breedsResult.data ?? [],
     lots,
-    expenses,
+    expenseData.expenses,
     sales,
     expenseAllocations
   )
 
   const financialHistory = buildFinancialHistory({
-    animalLosses,
-    animals: animalsResult.data ?? [],
+    animalLosses: filteredLosses.animalLosses,
+    animals,
     expenseAllocations,
-    expenses,
-    lotLosses,
+    expenses: expenseData.expenses,
+    lotLosses: filteredLosses.lotLosses,
     lots,
     sales,
   })

@@ -1,26 +1,39 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import {
   BarChart3Icon,
   BeefIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   ClipboardListIcon,
   HandshakeIcon,
   LayoutDashboardIcon,
   MapPinnedIcon,
+  MenuIcon,
   ReceiptTextIcon,
   SkullIcon,
   SlidersHorizontalIcon,
   UserIcon,
+  XIcon,
 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { AiChatWidget } from "@/components/ai-chat-widget"
 import { LogoutButton } from "@/components/auth/logout-button"
 import { BrandMark } from "@/components/brand-mark"
+import {
+  FarmViewSelect,
+  type FarmViewOption,
+} from "@/components/farm-view-select"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import type { FarmPermissionScope } from "@/lib/domain/farm-permissions"
 import { cn } from "@/lib/utils"
 
@@ -29,6 +42,7 @@ type AppShellProps = {
     readableScopes: FarmPermissionScope[]
   }
   children: React.ReactNode
+  farms: FarmViewOption[]
   userEmail: string
 }
 
@@ -39,192 +53,275 @@ type NavItem = {
   scope?: FarmPermissionScope
 }
 
-type NavGroup = {
-  items: NavItem[]
-}
-
-const navigationGroups: NavGroup[] = [
-  {
-    items: [
-      { href: "/dashboard", icon: LayoutDashboardIcon, label: "Dashboard", scope: "dashboard" },
-      { href: "/analytics", icon: BarChart3Icon, label: "Analises", scope: "analytics" },
-      { href: "/farms", icon: MapPinnedIcon, label: "Fazendas", scope: "farms" },
-      { href: "/animals", icon: BeefIcon, label: "Animais", scope: "animals" },
-      { href: "/losses", icon: SkullIcon, label: "Baixas", scope: "losses" },
-      { href: "/expenses", icon: ReceiptTextIcon, label: "Despesas", scope: "expenses" },
-      { href: "/sales", icon: HandshakeIcon, label: "Vendas", scope: "sales" },
-    ],
-  },
-  {
-    items: [
-      { href: "/settings", icon: SlidersHorizontalIcon, label: "Parâmetros" },
-      { href: "/audit", icon: ClipboardListIcon, label: "Logs", scope: "audit" },
-      { href: "/account", icon: UserIcon, label: "Conta" },
-    ],
-  },
+const primaryNavItems: NavItem[] = [
+  { href: "/dashboard", icon: LayoutDashboardIcon, label: "Dashboard", scope: "dashboard" },
+  { href: "/analytics", icon: BarChart3Icon, label: "Analises", scope: "analytics" },
+  { href: "/farms", icon: MapPinnedIcon, label: "Fazendas", scope: "farms" },
+  { href: "/animals", icon: BeefIcon, label: "Animais", scope: "animals" },
+  { href: "/losses", icon: SkullIcon, label: "Baixas", scope: "losses" },
+  { href: "/expenses", icon: ReceiptTextIcon, label: "Despesas", scope: "expenses" },
+  { href: "/sales", icon: HandshakeIcon, label: "Vendas", scope: "sales" },
 ]
 
-const scopeByHref: Partial<Record<string, FarmPermissionScope>> = {
-  "/settings": "settings",
+const secondaryNavItems: NavItem[] = [
+  { href: "/settings", icon: SlidersHorizontalIcon, label: "Parametros", scope: "settings" },
+  { href: "/audit", icon: ClipboardListIcon, label: "Logs", scope: "audit" },
+  { href: "/account", icon: UserIcon, label: "Conta" },
+]
+
+function getInitials(email: string) {
+  const cleaned = email.trim()
+  if (cleaned.length === 0) return "?"
+  const namePart = cleaned.split("@")[0] ?? cleaned
+  const segments = namePart.split(/[._-]+/).filter(Boolean)
+  if (segments.length === 0) return cleaned.slice(0, 2).toUpperCase()
+  if (segments.length === 1) return segments[0].slice(0, 2).toUpperCase()
+  return (segments[0][0] + segments[1][0]).toUpperCase()
 }
 
-export function AppShell({ accessProfile, children, userEmail }: AppShellProps) {
-  const pathname = usePathname()
-  const [collapsed, setCollapsed] = useState(false)
-  const readableScopes = new Set(accessProfile.readableScopes)
-  const visibleNavigationGroups = navigationGroups
-    .map((group) => ({
-      items: group.items.filter((item) => {
-        const scope = item.scope ?? scopeByHref[item.href]
+function selectedFarmIdFromParams(
+  searchParams: URLSearchParams,
+  farms: FarmViewOption[]
+) {
+  const farmId = searchParams.get("farmId")
 
-        return !scope || readableScopes.has(scope)
-      }),
-    }))
-    .filter((group) => group.items.length > 0)
+  return farmId && farms.some((farm) => farm.id === farmId) ? farmId : null
+}
+
+function hrefWithFarmId(href: string, farmId: string | null) {
+  if (!farmId) return href
+
+  return `${href}?farmId=${encodeURIComponent(farmId)}`
+}
+
+export function AppShell({
+  accessProfile,
+  children,
+  farms,
+  userEmail,
+}: AppShellProps) {
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const readableScopes = new Set(accessProfile.readableScopes)
+  const selectedFarmId = selectedFarmIdFromParams(searchParams, farms)
+
+  const visiblePrimary = primaryNavItems.filter(
+    (item) => !item.scope || readableScopes.has(item.scope)
+  )
+  const visibleSecondary = secondaryNavItems.filter(
+    (item) => !item.scope || readableScopes.has(item.scope)
+  )
 
   function isActive(href: string) {
     return pathname === href || pathname.startsWith(href + "/")
   }
 
+  const [lastPathname, setLastPathname] = useState(pathname)
+  if (lastPathname !== pathname) {
+    setLastPathname(pathname)
+    if (mobileOpen) setMobileOpen(false)
+  }
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const original = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.body.style.overflow = original
+    }
+  }, [mobileOpen])
+
+  const initials = getInitials(userEmail)
+
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background">
-      {/* Sidebar desktop */}
-      <aside
-        className={cn(
-          "hidden shrink-0 overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-in-out lg:flex lg:flex-col",
-          collapsed ? "w-[52px]" : "w-60"
-        )}
-      >
-        {/* Logo + toggle */}
-        <div
-          className={cn(
-            "flex h-20 items-center",
-            collapsed ? "justify-center" : "justify-between px-6"
-          )}
-        >
-          {!collapsed && (
-            <Link href="/dashboard" className="transition-opacity hover:opacity-80">
-              <BrandMark onDark className="h-10 w-auto" />
+    <div className="flex min-h-screen w-full flex-col bg-background">
+      <header className="sticky top-0 z-40 w-full border-b border-sidebar-border bg-sidebar text-sidebar-foreground shadow-sm">
+        <div className="relative flex h-[4.5rem] w-full items-center gap-3 pl-0 pr-4 sm:gap-4 sm:pl-1 sm:pr-6 lg:pl-2 lg:pr-8">
+          {/* Left cluster: Logo + FarmViewSelect */}
+          <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+            <Link
+              href={hrefWithFarmId("/dashboard", selectedFarmId)}
+              className="flex shrink-0 items-center transition-opacity hover:opacity-90"
+            >
+              <BrandMark
+                variant="header"
+                className="h-14 max-w-[220px] sm:h-16 sm:max-w-[260px]"
+              />
             </Link>
-          )}
-          <button
-            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
-            onClick={() => setCollapsed((v) => !v)}
-            className="flex size-8 items-center justify-center rounded-md text-sidebar-foreground/60 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            {collapsed ? (
-              <ChevronRightIcon className="size-4" />
-            ) : (
-              <ChevronLeftIcon className="size-4" />
-            )}
-          </button>
-        </div>
 
-        <div className="mx-4 border-t border-sidebar-border" />
+            <FarmViewSelect className="hidden lg:flex" farms={farms} />
+          </div>
 
-        <nav className="flex flex-1 flex-col gap-1 p-3">
-          {visibleNavigationGroups.map((group, groupIndex) => (
-            <div key={groupIndex} className="flex flex-col gap-1">
-              {groupIndex > 0 && (
-                <div className="mx-1 my-1.5 border-t border-sidebar-border" />
-              )}
-              {group.items.map((item) => {
-                const active = isActive(item.href)
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    title={collapsed ? item.label : undefined}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-all duration-200",
-                      collapsed ? "w-10 justify-center" : "px-3.5",
-                      active
-                        ? "bg-white/10 text-white before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-accent"
-                        : "text-sidebar-foreground/85 hover:bg-white/[0.06] hover:text-white"
-                    )}
-                  >
-                    <item.icon
-                      aria-hidden="true"
-                      className={cn("size-4.5 shrink-0 transition-colors", active ? "text-white" : "text-sidebar-foreground/70")}
+          {/* Desktop nav — absolutely centered to the header width */}
+          <nav className="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 lg:flex">
+            {visiblePrimary.map((item) => {
+              const active = isActive(item.href)
+              return (
+                <Link
+                  key={item.href}
+                  href={hrefWithFarmId(item.href, selectedFarmId)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "pointer-events-auto flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-white/12 text-white"
+                      : "text-sidebar-foreground/85 hover:bg-white/[0.07] hover:text-white"
+                  )}
+                >
+                  <item.icon aria-hidden="true" className="size-4 shrink-0" />
+                  {item.label}
+                </Link>
+              )
+            })}
+          </nav>
+
+          {/* Right area: user menu (desktop) + mobile toggle */}
+          <div className="ml-auto flex items-center gap-2">
+            {/* Desktop user dropdown */}
+            <div className="hidden lg:block">
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  className={cn(
+                    "flex h-10 items-center gap-2 rounded-full pl-1 pr-3 text-sm font-medium text-sidebar-foreground/90 transition-colors outline-none",
+                    "hover:bg-white/[0.08] hover:text-white",
+                    "data-popup-open:bg-white/10 data-popup-open:text-white"
+                  )}
+                  aria-label="Abrir menu do usuario"
+                >
+                  <span className="flex size-8 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
+                    {initials}
+                  </span>
+                  <span className="max-w-[160px] truncate">{userEmail}</span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="truncate">{userEmail}</DropdownMenuLabel>
+                    {visibleSecondary.length > 0 && <DropdownMenuSeparator />}
+                    {visibleSecondary.map((item) => (
+                      <DropdownMenuItem
+                        key={item.href}
+                        render={
+                          <Link href={hrefWithFarmId(item.href, selectedFarmId)}>
+                            <item.icon aria-hidden="true" />
+                            {item.label}
+                          </Link>
+                        }
+                      />
+                    ))}
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <div className="p-1">
+                    <LogoutButton
+                      className="w-full justify-start"
+                      variant="ghost"
                     />
-                    {!collapsed && item.label}
-                  </Link>
-                )
-              })}
+                  </div>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
-          ))}
-        </nav>
 
-        {/* Footer */}
-        <div
-          className={cn(
-            "flex flex-col gap-2 border-t border-sidebar-border p-3",
-            collapsed && "items-center"
-          )}
-        >
-          {!collapsed && (
-            <p className="truncate px-2 text-xs font-medium text-sidebar-foreground/60">{userEmail}</p>
-          )}
-          <LogoutButton
-            iconOnly={collapsed}
-            className={cn(
-              "text-sidebar-foreground/80 hover:bg-white/10 hover:text-white",
-              collapsed ? "size-10" : "w-full justify-start px-2"
-            )}
-            variant="ghost"
-          />
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Header mobile */}
-        <header className="flex h-14 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 text-sidebar-foreground lg:hidden">
-          <Link href="/dashboard">
-            <BrandMark onDark className="h-9 w-auto" />
-          </Link>
-          <LogoutButton
-            iconOnly
-            variant="ghost"
-            className="text-sidebar-foreground/80 hover:bg-white/10 hover:text-white"
-          />
-        </header>
-
-        {/* Nav mobile */}
-        <nav className="flex max-w-full items-center gap-1.5 overflow-x-auto border-b bg-card px-4 py-2.5 lg:hidden">
-          {visibleNavigationGroups.map((group, groupIndex) => (
-            <div key={groupIndex} className="flex shrink-0 items-center gap-1.5">
-              {groupIndex > 0 && (
-                <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+            {/* Mobile toggle */}
+            <button
+              type="button"
+              aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen((v) => !v)}
+              className="flex size-10 items-center justify-center rounded-md text-sidebar-foreground/80 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+            >
+              {mobileOpen ? (
+                <XIcon className="size-5" />
+              ) : (
+                <MenuIcon className="size-5" />
               )}
-              {group.items.map((item) => {
-                const active = isActive(item.href)
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors",
-                      active
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    )}
-                  >
-                    <item.icon aria-hidden="true" className="size-4 shrink-0" />
-                    {item.label}
-                  </Link>
-                )
-              })}
-            </div>
-          ))}
-        </nav>
+            </button>
+          </div>
+        </div>
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-6 [scrollbar-gutter:stable] sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-          {children}
-        </main>
-        <AiChatWidget />
-      </div>
+        {/* Mobile panel */}
+        {mobileOpen && (
+          <>
+            <button
+              type="button"
+              aria-label="Fechar menu"
+              onClick={() => setMobileOpen(false)}
+              className="fixed inset-x-0 top-[4.5rem] bottom-0 z-30 bg-black/40 lg:hidden"
+            />
+            <div
+              id="mobile-nav-panel"
+              className="absolute inset-x-0 top-full z-40 max-h-[calc(100vh-4.5rem)] overflow-y-auto border-t border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg lg:hidden"
+            >
+              <div className="flex items-center gap-3 border-b border-sidebar-border px-4 py-3">
+                <span className="flex size-9 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
+                  {initials}
+                </span>
+                <p className="min-w-0 truncate text-sm font-medium">{userEmail}</p>
+              </div>
+              <div className="border-b border-sidebar-border p-3">
+                <FarmViewSelect
+                  className="w-full max-w-none justify-between"
+                  farms={farms}
+                  onChange={() => setMobileOpen(false)}
+                />
+              </div>
+              <nav className="flex flex-col gap-1 p-3">
+                {visiblePrimary.map((item) => {
+                  const active = isActive(item.href)
+                  return (
+                    <Link
+                      key={item.href}
+                      href={hrefWithFarmId(item.href, selectedFarmId)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                        active
+                          ? "bg-white/12 text-white"
+                          : "text-sidebar-foreground/85 hover:bg-white/[0.07] hover:text-white"
+                      )}
+                    >
+                      <item.icon aria-hidden="true" className="size-5 shrink-0" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+                {visibleSecondary.length > 0 && (
+                  <div className="my-1 border-t border-sidebar-border" />
+                )}
+                {visibleSecondary.map((item) => {
+                  const active = isActive(item.href)
+                  return (
+                    <Link
+                      key={item.href}
+                      href={hrefWithFarmId(item.href, selectedFarmId)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                        active
+                          ? "bg-white/12 text-white"
+                          : "text-sidebar-foreground/85 hover:bg-white/[0.07] hover:text-white"
+                      )}
+                    >
+                      <item.icon aria-hidden="true" className="size-5 shrink-0" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </nav>
+              <div className="border-t border-sidebar-border p-3">
+                <LogoutButton
+                  className="w-full justify-start text-sidebar-foreground/85 hover:bg-white/10 hover:text-white"
+                  variant="ghost"
+                />
+              </div>
+            </div>
+          </>
+        )}
+      </header>
+
+      <main className="flex min-w-0 flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+        {children}
+      </main>
+      <AiChatWidget />
     </div>
   )
 }

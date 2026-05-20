@@ -6,23 +6,51 @@ import { SetupNotice } from "@/components/setup-notice"
 import {
   getAnimalLots,
   getAnimals,
+  getFarms,
   getLossesData,
 } from "@/lib/data/agro"
+import {
+  filterAnimalsByFarm,
+  filterLossesDataByFarm,
+  filterLotsByFarm,
+  resolveFarmViewId,
+  type SearchParamsRecord,
+} from "@/lib/data/farm-view"
 import { requireFarmPageAccess } from "@/lib/data/farm-access"
 
-export default async function LossesPage() {
+type LossesPageProps = {
+  searchParams: Promise<SearchParamsRecord>
+}
+
+export default async function LossesPage({ searchParams }: LossesPageProps) {
   const accessProfile = await requireFarmPageAccess("losses")
-  const [animalsResult, lotsResult, lossesResult] = await Promise.all([
+  const params = await searchParams
+  const [animalsResult, lotsResult, lossesResult, farmsResult] = await Promise.all([
     getAnimals(),
     getAnimalLots(),
     getLossesData(),
+    getFarms(),
   ])
   const errors = [
     animalsResult.error,
     lotsResult.error,
     lossesResult.error,
+    farmsResult.error,
   ].filter(Boolean)
   const error = errors.length > 0 ? errors.join(" ") : null
+  const selectedFarmId = resolveFarmViewId(params, farmsResult.data)
+  const lots = filterLotsByFarm(lotsResult.data, selectedFarmId)
+  const animals = filterAnimalsByFarm(
+    animalsResult.data,
+    lotsResult.data,
+    selectedFarmId
+  )
+  const lossesData = filterLossesDataByFarm(
+    lossesResult.data,
+    lotsResult.data,
+    animalsResult.data,
+    selectedFarmId
+  )
 
   return (
     <div className="flex flex-col gap-6">
@@ -31,7 +59,7 @@ export default async function LossesPage() {
         icon={SkullIcon}
         stats={[
           {
-            value: lossesResult.data.animalLosses.length + lossesResult.data.lotLosses.length,
+            value: lossesData.animalLosses.length + lossesData.lotLosses.length,
             label: "baixas registradas",
           },
         ]}
@@ -40,10 +68,11 @@ export default async function LossesPage() {
       {error && <SetupNotice message={error} />}
       <LossesManager
         canWrite={accessProfile.canWrite("losses")}
-        initialAnimalLosses={lossesResult.data.animalLosses}
-        initialAnimals={animalsResult.data}
-        initialLotLosses={lossesResult.data.lotLosses}
-        initialLots={lotsResult.data}
+        initialAnimalLosses={lossesData.animalLosses}
+        initialAnimals={animals}
+        initialLotLosses={lossesData.lotLosses}
+        initialLots={lots}
+        key={selectedFarmId ?? "all"}
       />
     </div>
   )
