@@ -88,7 +88,7 @@ function buildSteps(counts: OnboardingCounts): OnboardingStep[] {
     {
       completed: hasAnimals,
       description: "Registre um animal unico ou um lote inicial.",
-      href: "/animals",
+      href: "/management?area=animals",
       id: "animals",
       title: "Adicionar animais ou lote",
     },

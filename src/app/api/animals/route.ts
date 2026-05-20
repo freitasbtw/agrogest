@@ -146,6 +146,8 @@ export async function POST(
   }
 
   revalidatePath("/dashboard")
+
+  revalidatePath("/management")
   revalidatePath("/animals")
   revalidatePath("/losses")
 

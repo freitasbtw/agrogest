@@ -115,6 +115,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
+  revalidatePath("/management")
 
   writeLog({ action: "create", resourceType: "expense", resourceName: parsed.data.description, userId: context.user.id })
 

@@ -98,5 +98,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   revalidatePath("/sales")
 
+  revalidatePath("/management")
+
   return NextResponse.json(response.data, { status: 201 })
 }

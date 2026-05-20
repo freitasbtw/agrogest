@@ -159,74 +159,80 @@ export default function HomePage() {
           <Image
             alt=""
             aria-hidden="true"
-            className="object-cover object-center"
+            className="object-cover object-[72%_center] md:object-center"
             fill
             priority
             sizes="100vw"
-            src="/landing-hero-agrogest.png"
+            src="/landing-hero-agrogest-v2.png"
           />
 
-          {/* Dark overlay so white text stands out against the photo */}
+          {/* Balanced overlay so white text stands out without blacking out the photo */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-black/55"
+            className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,22,15,0.28)_0%,rgba(5,22,15,0.34)_48%,rgba(5,22,15,0.58)_100%)]"
           />
           {/* Bottom fade for clean transition to next section */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-background"
+            className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-b from-transparent to-background"
           />
 
-          <div className="relative mx-auto flex min-h-[80vh] max-w-7xl flex-col items-center justify-center px-4 py-24 sm:px-6 sm:py-32 lg:px-8 lg:py-40">
-            <Reveal>
-              <h1 className="mx-auto max-w-4xl text-center text-[40px] font-bold leading-[1.05] tracking-[-0.022em] text-white sm:text-6xl lg:text-[72px]">
-                Gestão agropecuária{" "}
-                <span className="relative inline-block">
-                  <span className="relative z-10">no padrão do campo</span>
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 bottom-1 -z-0 h-3 rounded-sm bg-accent/50 sm:bottom-2 sm:h-4"
-                  />
-                </span>
-                .
-              </h1>
-            </Reveal>
+          <div className="relative mx-auto flex min-h-screen max-w-7xl flex-col items-center justify-center px-4 py-24 sm:px-6 sm:py-32 lg:px-8 lg:py-40">
+            <div className="relative w-full max-w-4xl">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-x-6 -inset-y-8 -z-10 rounded-3xl bg-black/25 backdrop-blur-[2px] sm:-inset-x-10 sm:-inset-y-10"
+              />
+              <Reveal>
+                <h1 className="mx-auto max-w-4xl text-center text-[40px] font-bold leading-[1.05] tracking-[-0.022em] text-white sm:text-6xl lg:text-[72px]">
+                  Gestão agropecuária{" "}
+                  <span className="relative inline-block">
+                    <span className="relative z-10">no padrão do campo</span>
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-1 -z-0 h-3 rounded-sm bg-accent/50 sm:bottom-2 sm:h-4"
+                    />
+                  </span>
+                  .
+                </h1>
+              </Reveal>
 
-            <Reveal delay={120}>
-              <p className="mx-auto mt-6 max-w-2xl text-center text-base leading-relaxed text-white/85 sm:text-lg">
-                Centralize rebanho, lotes, custos e vendas em uma plataforma
-                feita para o produtor rural — e transforme a rotina do campo em
-                decisões financeiras claras.
-              </p>
-            </Reveal>
+              <Reveal delay={120}>
+                <p className="mx-auto mt-6 max-w-2xl text-center text-base leading-relaxed text-white/85 sm:text-lg">
+                  Centralize rebanho, lotes, custos e vendas em uma plataforma
+                  feita para o produtor rural — e transforme a rotina do campo em
+                  decisões financeiras claras.
+                </p>
+              </Reveal>
 
-            <Reveal delay={200}>
-              <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Link
-                  href="/register"
-                  className="group inline-flex h-12 items-center justify-center gap-1.5 rounded-lg bg-white px-6 text-sm font-semibold text-foreground shadow-lg transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-                >
-                  Criar minha conta
-                  <ArrowRightIcon
-                    className="size-4 transition-transform group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </Link>
-                <Link
-                  href="#produto"
-                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-lg border border-white/40 px-5 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-                >
-                  Ver o produto
-                  <SparklesIcon className="size-4" aria-hidden="true" />
-                </Link>
-              </div>
-            </Reveal>
+              <Reveal delay={200}>
+                <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                  <Link
+                    href="/register"
+                    className="group inline-flex h-12 items-center justify-center gap-1.5 rounded-lg bg-white px-6 text-sm font-semibold text-foreground shadow-lg transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                  >
+                    Criar minha conta
+                    <ArrowRightIcon
+                      className="size-4 transition-transform group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                  <Link
+                    href="#produto"
+                    className="inline-flex h-12 items-center justify-center gap-1.5 rounded-lg border border-white/40 px-5 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                  >
+                    Ver o produto
+                    <SparklesIcon className="size-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </Reveal>
 
-            <Reveal delay={260}>
-              <p className="mt-5 text-center text-xs font-medium text-white/75">
-                Sem cartão de crédito · Cadastre e use com dados reais
-              </p>
-            </Reveal>
+              <Reveal delay={260}>
+                <p className="mt-5 text-center text-xs font-medium text-white/75">
+                  Sem cartão de crédito · Cadastre e use com dados reais
+                </p>
+              </Reveal>
+            </div>
           </div>
         </section>
 
@@ -356,7 +362,7 @@ export default function HomePage() {
         {/* ============================= BENTO PRODUCT ============================= */}
         <section
           id="produto"
-          className="relative overflow-hidden border-y border-border/60 bg-muted/30 py-24 sm:py-32"
+          className="relative scroll-mt-20 overflow-hidden border-y border-border/60 bg-muted/30 py-24 sm:py-32"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-3xl">
@@ -546,7 +552,7 @@ export default function HomePage() {
         </section>
 
         {/* ============================= WORKFLOW ============================= */}
-        <section id="fluxo" className="relative py-24 sm:py-32">
+        <section id="fluxo" className="relative scroll-mt-20 py-24 sm:py-32">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-3xl">
               <Reveal>
@@ -611,7 +617,7 @@ export default function HomePage() {
         </section>
 
         {/* ============================= FAQ ============================= */}
-        <section id="faq" className="py-24 sm:py-32">
+        <section id="faq" className="scroll-mt-20 py-24 sm:py-32">
           <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
             <div className="grid gap-12 lg:grid-cols-[0.9fr_1.4fr]">
               <div>

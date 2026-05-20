@@ -22,6 +22,13 @@ export type FarmAccessProfile = {
   writableScopes: FarmPermissionScope[]
 }
 
+export function canAccessAnyFarmScope(
+  profile: Pick<FarmAccessProfile, "canRead" | "isRestricted">,
+  scopes: readonly FarmPermissionScope[]
+): boolean {
+  return !profile.isRestricted || scopes.some((scope) => profile.canRead(scope))
+}
+
 const unrestrictedWritableScopes = editorWritablePermissionScopes()
 
 const unrestrictedProfile: FarmAccessProfile = {
@@ -145,6 +152,23 @@ export async function requireFarmPageAccess(
 
   const fallbackScope =
     profile.readableScopes.find((candidate) => candidate !== scope) ?? "dashboard"
+
+  redirect(farmPermissionHref[fallbackScope])
+}
+
+export async function requireAnyFarmPageAccess(
+  scopes: readonly FarmPermissionScope[]
+): Promise<FarmAccessProfile> {
+  const profile = await getFarmAccessProfile()
+
+  if (canAccessAnyFarmScope(profile, scopes)) {
+    return profile
+  }
+
+  const fallbackScope =
+    profile.readableScopes.find((candidate) => !scopes.includes(candidate)) ??
+    profile.readableScopes[0] ??
+    "dashboard"
 
   redirect(farmPermissionHref[fallbackScope])
 }

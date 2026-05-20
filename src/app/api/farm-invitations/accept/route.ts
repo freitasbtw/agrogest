@@ -44,6 +44,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   revalidatePath("/dashboard")
+
+  revalidatePath("/management")
   revalidatePath("/farms")
 
   return NextResponse.json({ invitation: data })

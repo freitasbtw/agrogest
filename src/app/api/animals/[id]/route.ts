@@ -191,6 +191,8 @@ export async function PATCH(
   }
 
   revalidatePath("/dashboard")
+
+  revalidatePath("/management")
   revalidatePath("/animals")
   revalidatePath("/losses")
 
@@ -238,6 +240,8 @@ export async function DELETE(
   }
 
   revalidatePath("/dashboard")
+
+  revalidatePath("/management")
   revalidatePath("/animals")
   revalidatePath("/losses")
 

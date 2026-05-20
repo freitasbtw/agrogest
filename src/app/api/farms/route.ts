@@ -79,6 +79,8 @@ export async function POST(
   }
 
   revalidatePath("/dashboard")
+
+  revalidatePath("/management")
   revalidatePath("/farms")
 
   writeLog({ action: "create", resourceType: "farm", resourceId: data.id, resourceName: data.name, userId: context.user.id })

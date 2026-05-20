@@ -125,6 +125,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   revalidatePath("/dashboard")
+
+  revalidatePath("/management")
   revalidatePath("/animals")
   revalidatePath("/losses")
 

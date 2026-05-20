@@ -670,6 +670,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     revalidatePath("/sales")
     revalidatePath("/expenses")
     revalidatePath("/dashboard")
+    revalidatePath("/management")
     revalidatePath("/animals")
 
     if (response.ok) {
@@ -701,6 +702,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       revalidatePath("/sales")
       revalidatePath("/expenses")
       revalidatePath("/dashboard")
+      revalidatePath("/management")
       revalidatePath("/animals")
 
       return response
@@ -732,6 +734,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   revalidatePath("/sales")
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
+  revalidatePath("/management")
   revalidatePath("/animals")
 
   writeLog({ action: "create", resourceType: "lot_sale", resourceName: parsed.data.buyer_name, userId: context.user.id })
@@ -758,6 +761,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
   revalidatePath("/sales")
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
+  revalidatePath("/management")
   revalidatePath("/animals")
 
   if (response.ok) {
@@ -801,6 +805,7 @@ export async function DELETE(request: Request): Promise<NextResponse> {
       revalidatePath("/sales")
       revalidatePath("/expenses")
       revalidatePath("/dashboard")
+      revalidatePath("/management")
       revalidatePath("/animals")
 
       return response
@@ -829,6 +834,7 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   revalidatePath("/sales")
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
+  revalidatePath("/management")
   revalidatePath("/animals")
 
   writeLog({ action: "delete", resourceType: "lot_sale", userId: context.user.id })

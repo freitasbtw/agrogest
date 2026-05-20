@@ -121,6 +121,7 @@ export async function PATCH(
 
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
+  revalidatePath("/management")
 
   writeLog({ action: "update", actorUserId: auth.user.id, farmId: access.farmId, resourceType: "expense", resourceId: id.data, resourceName: updatedExpense.description, userId: access.ownerUserId })
 
@@ -176,6 +177,7 @@ export async function DELETE(
 
   revalidatePath("/expenses")
   revalidatePath("/dashboard")
+  revalidatePath("/management")
 
   writeLog({ action: "delete", actorUserId: auth.user.id, farmId: access.farmId, resourceType: "expense", resourceId: id.data, resourceName: expense.description, userId: access.ownerUserId })
 

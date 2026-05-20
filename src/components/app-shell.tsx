@@ -4,14 +4,11 @@ import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import {
   BarChart3Icon,
-  BeefIcon,
   ClipboardListIcon,
-  HandshakeIcon,
   LayoutDashboardIcon,
   MapPinnedIcon,
   MenuIcon,
-  ReceiptTextIcon,
-  SkullIcon,
+  PanelsTopLeftIcon,
   SlidersHorizontalIcon,
   UserIcon,
   XIcon,
@@ -51,16 +48,19 @@ type NavItem = {
   icon: React.ElementType
   label: string
   scope?: FarmPermissionScope
+  scopes?: FarmPermissionScope[]
 }
 
 const primaryNavItems: NavItem[] = [
   { href: "/dashboard", icon: LayoutDashboardIcon, label: "Dashboard", scope: "dashboard" },
   { href: "/analytics", icon: BarChart3Icon, label: "Analises", scope: "analytics" },
   { href: "/farms", icon: MapPinnedIcon, label: "Fazendas", scope: "farms" },
-  { href: "/animals", icon: BeefIcon, label: "Animais", scope: "animals" },
-  { href: "/losses", icon: SkullIcon, label: "Baixas", scope: "losses" },
-  { href: "/expenses", icon: ReceiptTextIcon, label: "Despesas", scope: "expenses" },
-  { href: "/sales", icon: HandshakeIcon, label: "Vendas", scope: "sales" },
+  {
+    href: "/management",
+    icon: PanelsTopLeftIcon,
+    label: "Gestao",
+    scopes: ["animals", "losses", "expenses", "sales"],
+  },
 ]
 
 const secondaryNavItems: NavItem[] = [
@@ -107,10 +107,14 @@ export function AppShell({
   const selectedFarmId = selectedFarmIdFromParams(searchParams, farms)
 
   const visiblePrimary = primaryNavItems.filter(
-    (item) => !item.scope || readableScopes.has(item.scope)
+    (item) =>
+      (!item.scope || readableScopes.has(item.scope)) &&
+      (!item.scopes || item.scopes.some((scope) => readableScopes.has(scope)))
   )
   const visibleSecondary = secondaryNavItems.filter(
-    (item) => !item.scope || readableScopes.has(item.scope)
+    (item) =>
+      (!item.scope || readableScopes.has(item.scope)) &&
+      (!item.scopes || item.scopes.some((scope) => readableScopes.has(scope)))
   )
 
   function isActive(href: string) {

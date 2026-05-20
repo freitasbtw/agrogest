@@ -25,7 +25,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
           fill
           priority
           sizes="55vw"
-          src="/landing-hero-agrogest.png"
+          src="/landing-hero-agrogest-v2.png"
         />
         {/* Dark overlay so white copy stands out */}
         <div aria-hidden="true" className="absolute inset-0 bg-black/55" />
