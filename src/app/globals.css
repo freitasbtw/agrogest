@@ -50,8 +50,8 @@
 }
 
 :root {
-  /* Fundo off-white levemente esverdeado #f4f8f5 */
-  --background: oklch(0.975 0.008 145);
+  /* Fundo branco */
+  --background: oklch(1 0 0);
   --foreground: oklch(0.14 0.02 145);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.14 0.02 145);
