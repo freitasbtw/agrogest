@@ -7,7 +7,6 @@ import {
   BeefIcon,
   CheckIcon,
   LoaderCircleIcon,
-  PlusIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -17,13 +16,6 @@ import {
 } from "@/components/shared/select-field"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { CurrencyInput } from "@/components/ui/currency-input"
 import {
   Dialog,
@@ -79,7 +71,6 @@ import {
   animalDraftForFarm,
   animalPayloadFromDraft,
   animalToDraft,
-  formatCurrency,
   getPageCount,
   lotDraftForFarm,
   lotPayloadFromDraft,
@@ -87,7 +78,9 @@ import {
   pagedItems,
   positiveProduct,
 } from "@/components/animals/helpers"
+import { AnimalForm } from "@/components/animals/animal-form"
 import { AnimalsTableCard } from "@/components/animals/animals-table-card"
+import { LotForm } from "@/components/animals/lot-form"
 import { LotsTableCard } from "@/components/animals/lots-table-card"
 import type {
   AnimalDraft,
@@ -785,222 +778,21 @@ export function AnimalsManager({
 
         <TabsContent value="single">
           <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
-            <Card className="order-2 xl:order-1">
-              <CardHeader>
-                <CardTitle>Novo animal individual</CardTitle>
-                <CardDescription>
-                  Cadastre um animal avulso por entrada, raca, peso e custo.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form className="flex flex-col gap-5" onSubmit={handleAnimalSubmit}>
-                  {error && mode === "single" && (
-                    <Alert variant="destructive">
-                      <AlertTitle>Erro no cadastro</AlertTitle>
-                      <AlertDescription>{error}</AlertDescription>
-                    </Alert>
-                  )}
-                  <FieldGroup>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field>
-                        <FieldLabel htmlFor="animal-dia">DIA</FieldLabel>
-                        <Input
-                          id="animal-dia"
-                          maxLength={80}
-                          onChange={(event) =>
-                            setAnimalDraft((current) => ({
-                              ...current,
-                              dia: event.target.value,
-                            }))
-                          }
-                          value={animalDraft.dia}
-                        />
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor="animal-tag">Identificacao</FieldLabel>
-                        <Input
-                          id="animal-tag"
-                          maxLength={80}
-                          onChange={(event) =>
-                            setAnimalDraft((current) => ({
-                              ...current,
-                              tag: event.target.value,
-                            }))
-                          }
-                          required
-                          value={animalDraft.tag}
-                        />
-                      </Field>
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field>
-                        <FieldLabel htmlFor="animal-gta">GTA</FieldLabel>
-                        <Input
-                          id="animal-gta"
-                          maxLength={80}
-                          onChange={(event) =>
-                            setAnimalDraft((current) => ({
-                              ...current,
-                              gta: event.target.value,
-                            }))
-                          }
-                          value={animalDraft.gta}
-                        />
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor="animal-invoice">
-                          Nota Fiscal
-                        </FieldLabel>
-                        <Input
-                          id="animal-invoice"
-                          maxLength={80}
-                          onChange={(event) =>
-                            setAnimalDraft((current) => ({
-                              ...current,
-                              invoice_number: event.target.value,
-                            }))
-                          }
-                          value={animalDraft.invoice_number}
-                        />
-                      </Field>
-                    </div>
-                    <SelectField
-                      items={farmItems}
-                      label="Fazenda"
-                      onValueChange={(value) => handleFarmSelect("animal", value)}
-                      value={animalDraft.farm_id}
-                    />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <SelectField
-                        items={speciesItems}
-                        label="Especie"
-                        onValueChange={(value) =>
-                          setAnimalDraft((current) => ({
-                            ...current,
-                            breed_id: noBreedValue,
-                            species: value,
-                          }))
-                        }
-                        value={animalDraft.species}
-                      />
-                      <SelectField
-                        items={animalBreedItems}
-                        label="Raca"
-                        onValueChange={(value) =>
-                          handleBreedSelect("animal", animalDraft.species, value)
-                        }
-                        value={animalDraft.breed_id}
-                      />
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <SelectField
-                        items={entryTypeItems}
-                        label="Tipo de entrada"
-                        onValueChange={(value) =>
-                          setAnimalDraft((current) => ({
-                            ...current,
-                            entry_type: value,
-                          }))
-                        }
-                        value={animalDraft.entry_type}
-                      />
-                      <Field>
-                        <FieldLabel htmlFor="animal-entry-date">
-                          Data de entrada
-                        </FieldLabel>
-                        <Input
-                          id="animal-entry-date"
-                          onChange={(event) =>
-                            setAnimalDraft((current) => ({
-                              ...current,
-                              entry_date: event.target.value,
-                            }))
-                          }
-                          required
-                          type="date"
-                          value={animalDraft.entry_date}
-                        />
-                      </Field>
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <SelectField
-                        items={ageRangeItems}
-                        label="Idade em meses"
-                        onValueChange={(value) =>
-                          setAnimalDraft((current) => ({
-                            ...current,
-                            age_range: value,
-                          }))
-                        }
-                        value={animalDraft.age_range}
-                      />
-                      <SelectField
-                        items={healthStatusItems}
-                        label="Status de saude"
-                        onValueChange={(value) =>
-                          setAnimalDraft((current) => ({
-                            ...current,
-                            health_status: value,
-                          }))
-                        }
-                        value={animalDraft.health_status}
-                      />
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field>
-                        <FieldLabel htmlFor="animal-weight">
-                          Peso de entrada em kg
-                        </FieldLabel>
-                        <Input
-                          id="animal-weight"
-                          min="0.01"
-                          onChange={(event) =>
-                            setAnimalDraft((current) => ({
-                              ...current,
-                              weight_kg: event.target.value,
-                            }))
-                          }
-                          required
-                          step="0.01"
-                          type="number"
-                          value={animalDraft.weight_kg}
-                        />
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor="animal-price-per-kg">
-                          Preco por kg vivo
-                        </FieldLabel>
-                        <CurrencyInput
-                          id="animal-price-per-kg"
-                          onChange={(value) =>
-                            setAnimalDraft((current) => ({
-                              ...current,
-                              price_per_kg: value,
-                            }))
-                          }
-                          placeholder="R$ 0,00"
-                          required
-                          value={animalDraft.price_per_kg}
-                        />
-                      </Field>
-                    </div>
-                  </FieldGroup>
-                  <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="text-sm text-muted-foreground">
-                      Custo inicial: {formatCurrency(animalInitialCost)}
-                    </div>
-                    <Button disabled={!canWrite || isAnimalPending} type="submit">
-                      {isAnimalPending ? (
-                        <LoaderCircleIcon data-icon="inline-start" />
-                      ) : (
-                        <PlusIcon data-icon="inline-start" />
-                      )}
-                      Cadastrar
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
+            <AnimalForm
+              breedItems={animalBreedItems}
+              canWrite={canWrite}
+              draft={animalDraft}
+              error={mode === "single" ? error : null}
+              farmItems={farmItems}
+              initialCost={animalInitialCost}
+              isPending={isAnimalPending}
+              onBreedSelect={(value) =>
+                handleBreedSelect("animal", animalDraft.species, value)
+              }
+              onFarmSelect={(value) => handleFarmSelect("animal", value)}
+              onSubmit={handleAnimalSubmit}
+              setDraft={setAnimalDraft}
+            />
 
             <AnimalsTableCard
               animals={animals}
@@ -1024,237 +816,21 @@ export function AnimalsManager({
         <TabsContent value="lot">
           <div className="grid gap-5 xl:grid-cols-[minmax(320px,420px)_1fr]">
             <div className="order-2 flex flex-col gap-5 xl:order-1">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Novo lote</CardTitle>
-                  <CardDescription>
-                    Cadastre o lote e gere automaticamente um registro por animal.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form className="flex flex-col gap-5" onSubmit={handleLotSubmit}>
-                    {error && mode === "lot" && (
-                      <Alert variant="destructive">
-                        <AlertTitle>Erro no cadastro</AlertTitle>
-                        <AlertDescription>{error}</AlertDescription>
-                      </Alert>
-                    )}
-                    <FieldGroup>
-                      <Field>
-                        <FieldLabel htmlFor="lot-name">
-                          Identificacao do lote
-                        </FieldLabel>
-                        <Input
-                          id="lot-name"
-                          maxLength={80}
-                          onChange={(event) =>
-                            setLotDraft((current) => ({
-                              ...current,
-                              name: event.target.value,
-                            }))
-                          }
-                          required
-                          value={lotDraft.name}
-                        />
-                      </Field>
-                      <SelectField
-                        items={farmItems}
-                        label="Fazenda"
-                        onValueChange={(value) =>
-                          handleFarmSelect("lot", value)
-                        }
-                        value={lotDraft.farm_id}
-                      />
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <Field>
-                          <FieldLabel htmlFor="lot-gta">GTA</FieldLabel>
-                          <Input
-                            id="lot-gta"
-                            maxLength={80}
-                            onChange={(event) =>
-                              setLotDraft((current) => ({
-                                ...current,
-                                gta: event.target.value,
-                              }))
-                            }
-                            value={lotDraft.gta}
-                          />
-                        </Field>
-                        <Field>
-                          <FieldLabel htmlFor="lot-invoice">Nota Fiscal</FieldLabel>
-                          <Input
-                            id="lot-invoice"
-                            maxLength={80}
-                            onChange={(event) =>
-                              setLotDraft((current) => ({
-                                ...current,
-                                invoice_number: event.target.value,
-                              }))
-                            }
-                            value={lotDraft.invoice_number}
-                          />
-                        </Field>
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <SelectField
-                          items={speciesItems}
-                          label="Especie"
-                          onValueChange={(value) =>
-                            setLotDraft((current) => ({
-                              ...current,
-                              breed_id: noBreedValue,
-                              species: value,
-                            }))
-                          }
-                          value={lotDraft.species}
-                        />
-                        <SelectField
-                          items={lotBreedItems}
-                          label="Raca"
-                          onValueChange={(value) =>
-                            handleBreedSelect("lot", lotDraft.species, value)
-                          }
-                          value={lotDraft.breed_id}
-                        />
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <SelectField
-                          items={sexItems}
-                          label="Sexo do lote"
-                          onValueChange={(value) =>
-                            setLotDraft((current) => ({ ...current, sex: value }))
-                          }
-                          value={lotDraft.sex}
-                        />
-                        <Field>
-                          <FieldLabel htmlFor="lot-quantity">
-                            Quantidade de animais
-                          </FieldLabel>
-                          <Input
-                            id="lot-quantity"
-                            min="1"
-                            onChange={(event) =>
-                              setLotDraft((current) => ({
-                                ...current,
-                                quantity: event.target.value,
-                              }))
-                            }
-                            required
-                            step="1"
-                            type="number"
-                            value={lotDraft.quantity}
-                          />
-                        </Field>
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <SelectField
-                          items={entryTypeItems}
-                          label="Tipo de entrada"
-                          onValueChange={(value) =>
-                            setLotDraft((current) => ({
-                              ...current,
-                              entry_type: value,
-                            }))
-                          }
-                          value={lotDraft.entry_type}
-                        />
-                        <SelectField
-                          items={ageRangeItems}
-                          label="Idade em meses"
-                          onValueChange={(value) =>
-                            setLotDraft((current) => ({
-                              ...current,
-                              age_range: value,
-                            }))
-                          }
-                          value={lotDraft.age_range}
-                        />
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <Field>
-                          <FieldLabel htmlFor="lot-entry-date">
-                            Data de entrada
-                          </FieldLabel>
-                          <Input
-                            id="lot-entry-date"
-                            onChange={(event) =>
-                              setLotDraft((current) => ({
-                                ...current,
-                                entry_date: event.target.value,
-                              }))
-                            }
-                            required
-                            type="date"
-                            value={lotDraft.entry_date}
-                          />
-                        </Field>
-                        <Field>
-                          <FieldLabel htmlFor="lot-entry-weight">
-                            Peso medio de entrada em kg
-                          </FieldLabel>
-                          <Input
-                            id="lot-entry-weight"
-                            min="0.01"
-                            onChange={(event) =>
-                              setLotDraft((current) => ({
-                                ...current,
-                                entry_weight_kg: event.target.value,
-                              }))
-                            }
-                            required
-                            step="0.01"
-                            type="number"
-                            value={lotDraft.entry_weight_kg}
-                          />
-                        </Field>
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <Field>
-                          <FieldLabel htmlFor="lot-price-per-kg">
-                            Preco por kg vivo
-                          </FieldLabel>
-                          <CurrencyInput
-                            id="lot-price-per-kg"
-                            onChange={(value) =>
-                              setLotDraft((current) => ({
-                                ...current,
-                                price_per_kg: value,
-                              }))
-                            }
-                            placeholder="R$ 0,00"
-                            required
-                            value={lotDraft.price_per_kg}
-                          />
-                        </Field>
-                        <SelectField
-                          items={healthStatusItems}
-                          label="Status de saude"
-                          onValueChange={(value) =>
-                            setLotDraft((current) => ({
-                              ...current,
-                              health_status: value,
-                            }))
-                          }
-                          value={lotDraft.health_status}
-                        />
-                      </div>
-                    </FieldGroup>
-                    <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="text-sm text-muted-foreground">
-                        Custo inicial: {formatCurrency(lotInitialCost)}
-                      </div>
-                      <Button disabled={!canWrite || isLotPending} type="submit">
-                        {isLotPending ? (
-                          <LoaderCircleIcon data-icon="inline-start" />
-                        ) : (
-                          <PlusIcon data-icon="inline-start" />
-                        )}
-                        Cadastrar
-                      </Button>
-                    </div>
-                  </form>
-                </CardContent>
-              </Card>
+              <LotForm
+                breedItems={lotBreedItems}
+                canWrite={canWrite}
+                draft={lotDraft}
+                error={mode === "lot" ? error : null}
+                farmItems={farmItems}
+                initialCost={lotInitialCost}
+                isPending={isLotPending}
+                onBreedSelect={(value) =>
+                  handleBreedSelect("lot", lotDraft.species, value)
+                }
+                onFarmSelect={(value) => handleFarmSelect("lot", value)}
+                onSubmit={handleLotSubmit}
+                setDraft={setLotDraft}
+              />
             </div>
 
             <div className="order-1 flex flex-col gap-5 xl:order-2">
