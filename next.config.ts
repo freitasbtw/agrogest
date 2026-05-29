@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Keep the dev-only indicator away from the bottom-right AI chat button.
+  devIndicators: {
+    position: "bottom-left",
+  },
   experimental: {
     staleTimes: {
       dynamic: 15,

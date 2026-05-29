@@ -3,7 +3,6 @@
 import {
   BotIcon,
   Loader2Icon,
-  MessageCircleIcon,
   SendIcon,
   UserIcon,
   XIcon,
@@ -21,7 +20,7 @@ type ChatMessage = {
 }
 
 const initialMessage: ChatMessage = {
-  content: "Ola. Posso ajudar com lotes, GMD, despesas, vendas e analises.",
+  content: "Olá. Posso ajudar com lotes, GMD, despesas, vendas e análises.",
   role: "assistant",
 }
 
@@ -72,7 +71,7 @@ export function AiChatWidget() {
 
       if (!response.ok) {
         throw new Error(
-          apiErrorMessage(payload, "Nao foi possivel responder agora.")
+          apiErrorMessage(payload, "Não foi possível responder agora.")
         )
       }
 
@@ -91,7 +90,7 @@ export function AiChatWidget() {
           content:
             error instanceof Error
               ? error.message
-              : "Nao foi possivel responder agora.",
+              : "Não foi possível responder agora.",
           role: "assistant",
         },
       ])
@@ -207,15 +206,16 @@ export function AiChatWidget() {
 
       <Button
         aria-expanded={open}
-        aria-label={open ? "Fechar chat IA" : "Abrir chat IA"}
-        className="size-12 rounded-full shadow-lg shadow-primary/30 ring-2 ring-accent/40 ring-offset-2 ring-offset-background"
+        aria-label={open ? "Fechar chat IA" : "Abrir assistente AgroGest"}
+        className="size-14 rounded-full shadow-lg shadow-primary/30 ring-2 ring-accent/40 ring-offset-2 ring-offset-background transition-transform hover:scale-105"
         onClick={() => setOpen((current) => !current)}
+        title={open ? "Fechar assistente" : "Abrir assistente AgroGest"}
         type="button"
       >
         {open ? (
           <XIcon className="size-5" />
         ) : (
-          <MessageCircleIcon className="size-5" />
+          <BotIcon className="size-6" />
         )}
       </Button>
     </div>
