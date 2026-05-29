@@ -6,23 +6,16 @@ import {
   ActivityIcon,
   BeefIcon,
   CheckIcon,
-  LayersIcon,
   LoaderCircleIcon,
-  PencilIcon,
   PlusIcon,
-  SearchIcon,
-  Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { ConfirmAction } from "@/components/confirm-action"
 import {
   SelectField,
   type SelectFieldOption as SelectItemOption,
 } from "@/components/shared/select-field"
-import { EmptyState } from "@/components/ui/empty-state"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -43,14 +36,6 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
   Tabs,
   TabsContent,
   TabsList,
@@ -59,11 +44,8 @@ import {
 import { apiErrorMessage, readResponseJson } from "@/lib/client/api"
 import {
   animalBreedResponseSchema,
-  animalHealthStatusLabels,
   animalLotCreateResponseSchema,
-  animalLotEntryTypeLabels,
   animalLotResponseSchema,
-  animalLotSexLabels,
   animalResponseSchema,
   animalSpecies,
   animalSpeciesLabels,
@@ -94,24 +76,19 @@ import {
   speciesItems,
 } from "@/components/animals/constants"
 import {
-  ageRangeLabel,
   animalDraftForFarm,
   animalPayloadFromDraft,
   animalToDraft,
-  displayDia,
   formatCurrency,
-  formatDate,
-  formatInteger,
-  formatWeight,
   getPageCount,
   lotDraftForFarm,
   lotPayloadFromDraft,
   lotToDraft,
   pagedItems,
   positiveProduct,
-  statusVariant,
 } from "@/components/animals/helpers"
-import { PaginationControls } from "@/components/animals/pagination-controls"
+import { AnimalsTableCard } from "@/components/animals/animals-table-card"
+import { LotsTableCard } from "@/components/animals/lots-table-card"
 import type {
   AnimalDraft,
   AnimalLotDraft,
@@ -1025,149 +1002,22 @@ export function AnimalsManager({
               </CardContent>
             </Card>
 
-            <Card className="order-1 min-w-0 xl:order-2">
-              <CardHeader>
-                <CardTitle>Animais individuais</CardTitle>
-                <CardDescription>
-                  {formatInteger(animals.length)} animais cadastrados.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
-                <div className="relative max-w-xs">
-                  <SearchIcon aria-hidden="true" className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-                  <Input
-                    className="pl-8"
-                    onChange={(e) => {
-                      setAnimalSearch(e.target.value)
-                      setAnimalPage(1)
-                    }}
-                    placeholder="Buscar por tag, DIA, especie..."
-                    type="search"
-                    value={animalSearch}
-                  />
-                </div>
-                <div className="overflow-x-auto">
-                  <Table className="min-w-[720px]">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Animal</TableHead>
-                        <TableHead>Fazenda</TableHead>
-                        <TableHead>Entrada</TableHead>
-                        <TableHead>Perfil</TableHead>
-                        <TableHead className="hidden md:table-cell">Documentos</TableHead>
-                        <TableHead className="text-right">Peso / Custo</TableHead>
-                        <TableHead className="w-20" />
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {animals.length > 0 ? (
-                        visibleAnimals.map((animal) => (
-                          <TableRow key={animal.id}>
-                            <TableCell>
-                              <div className="flex flex-col gap-1">
-                                <span className="font-medium">
-                                  {displayDia(animal.dia)}
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                  {animal.tag}
-                                </span>
-                                <Badge variant={statusVariant(animal.health_status)}>
-                                  {animalHealthStatusLabels[animal.health_status]}
-                                </Badge>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              {animal.farm_id
-                                ? farmNameById.get(animal.farm_id) ?? "Fazenda removida"
-                                : "Sem vinculo"}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex flex-col gap-1">
-                                <Badge variant="secondary">
-                                  {animalLotEntryTypeLabels[animal.entry_type]}
-                                </Badge>
-                                <span className="text-xs text-muted-foreground">
-                                  {formatDate(animal.entry_date)}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex flex-col gap-1">
-                                <span>{animalSpeciesLabels[animal.species]}</span>
-                                <span className="text-xs text-muted-foreground">
-                                  {breedName(animal.breed_id)}
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                  {ageRangeLabel(animal.age_range)}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell className="hidden md:table-cell">
-                              <div className="flex flex-col gap-1">
-                                <span>{animal.gta ?? "GTA pendente"}</span>
-                                <span className="text-xs text-muted-foreground">
-                                  NF {animal.invoice_number ?? "pendente"}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex flex-col gap-1">
-                                <span>{formatWeight(animal.weight_kg)}</span>
-                                <span>{formatCurrency(animal.initial_cost)}</span>
-                                <span className="text-xs text-muted-foreground">
-                                  {formatCurrency(animal.price_per_kg)}/kg
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center justify-end gap-1">
-                                <Button
-                                  onClick={() => startEditAnimal(animal)}
-                                  size="icon"
-                                  title="Editar"
-                                  variant="ghost"
-                                >
-                                  <PencilIcon aria-hidden="true" className="size-4" />
-                                </Button>
-                                <ConfirmAction
-                                  confirmLabel="Remover"
-                                  description={`O animal ${displayDia(animal.dia)} sera removido do cadastro.`}
-                                  onConfirm={() => deleteAnimal(animal)}
-                                  title="Remover animal?"
-                                >
-                                  <Button
-                                    size="icon"
-                                    title="Remover"
-                                    variant="ghost"
-                                  >
-                                    <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
-                                  </Button>
-                                </ConfirmAction>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      ) : (
-                        <TableRow>
-                          <TableCell className="text-center" colSpan={7}>
-                            <EmptyState
-                              description={animalSearch ? "Tente uma busca mais ampla ou limpe o filtro." : "Cadastre o primeiro animal no formulario ao lado."}
-                              icon={BeefIcon}
-                              title={animalSearch ? `Nenhum resultado para "${animalSearch}"` : "Nenhum animal cadastrado"}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-                <PaginationControls
-                  currentPage={safeAnimalPage}
-                  onPageChange={setAnimalPage}
-                  totalItems={filteredAnimals.length}
-                />
-              </CardContent>
-            </Card>
+            <AnimalsTableCard
+              animals={animals}
+              breedName={breedName}
+              currentPage={safeAnimalPage}
+              farmNameById={farmNameById}
+              filteredCount={filteredAnimals.length}
+              onDelete={deleteAnimal}
+              onEdit={startEditAnimal}
+              onPageChange={setAnimalPage}
+              onSearchChange={(value) => {
+                setAnimalSearch(value)
+                setAnimalPage(1)
+              }}
+              search={animalSearch}
+              visibleAnimals={visibleAnimals}
+            />
           </div>
         </TabsContent>
 
@@ -1408,157 +1258,23 @@ export function AnimalsManager({
             </div>
 
             <div className="order-1 flex flex-col gap-5 xl:order-2">
-              <Card className="min-w-0">
-                <CardHeader>
-                  <CardTitle>Lotes de animais</CardTitle>
-                  <CardDescription>
-                    {lots.length} lotes, {formatInteger(totalLotAnimals)} animais
-                    em saldo.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-4">
-                  <div className="relative max-w-xs">
-                    <SearchIcon aria-hidden="true" className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-                    <Input
-                      className="pl-8"
-                      onChange={(e) => {
-                        setLotSearch(e.target.value)
-                        setLotPage(1)
-                      }}
-                      placeholder="Buscar por nome, fazenda, especie..."
-                      type="search"
-                      value={lotSearch}
-                    />
-                  </div>
-                  <div className="overflow-x-auto">
-                    <Table className="min-w-[780px]">
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Lote</TableHead>
-                          <TableHead>Entrada</TableHead>
-                          <TableHead>Perfil</TableHead>
-                          <TableHead className="hidden md:table-cell">Documentos</TableHead>
-                          <TableHead className="text-right">Peso medio</TableHead>
-                          <TableHead className="text-right">Saldo</TableHead>
-                          <TableHead className="text-right">Custo</TableHead>
-                          <TableHead className="w-20" />
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {lots.length > 0 ? (
-                          visibleLots.map((lot) => (
-                            <TableRow key={lot.id}>
-                              <TableCell>
-                                <div className="flex flex-col gap-1">
-                                  <span className="font-medium">{lot.name}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {breedName(lot.breed_id)}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {lot.farm_id
-                                      ? farmNameById.get(lot.farm_id) ?? "Fazenda removida"
-                                      : "Sem vinculo"}
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex flex-col gap-1">
-                                  <Badge variant="secondary">
-                                    {animalLotEntryTypeLabels[lot.entry_type]}
-                                  </Badge>
-                                  <span className="text-xs text-muted-foreground">
-                                    {formatDate(lot.entry_date)}
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex flex-col gap-1">
-                                  <span>{animalSpeciesLabels[lot.species]}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {animalLotSexLabels[lot.sex]} /{" "}
-                                    {ageRangeLabel(lot.age_range)}
-                                  </span>
-                                  <Badge variant={statusVariant(lot.health_status)}>
-                                    {animalHealthStatusLabels[lot.health_status]}
-                                  </Badge>
-                                </div>
-                              </TableCell>
-                              <TableCell className="hidden md:table-cell">
-                                <div className="flex flex-col gap-1">
-                                  <span>{lot.gta ?? "GTA pendente"}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    NF {lot.invoice_number ?? "pendente"}
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell className="text-right">
-                                {formatWeight(lot.entry_weight_kg)}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                <div className="flex flex-col gap-1">
-                                  <span>{formatInteger(lot.quantity)}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    inicial {formatInteger(lot.initial_quantity)}
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell className="text-right">
-                                <div className="flex flex-col gap-1">
-                                  <span>{formatCurrency(lot.initial_cost)}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {formatCurrency(lot.price_per_kg)}/kg
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex items-center justify-end gap-1">
-                                  <Button
-                                    onClick={() => startEditLot(lot)}
-                                    size="icon"
-                                    title="Editar"
-                                    variant="ghost"
-                                  >
-                                    <PencilIcon aria-hidden="true" className="size-4" />
-                                  </Button>
-                                  <ConfirmAction
-                                    confirmLabel="Remover"
-                                    description={`O lote "${lot.name}" sera removido do cadastro.`}
-                                    onConfirm={() => deleteLot(lot)}
-                                    title="Remover lote?"
-                                  >
-                                    <Button
-                                      size="icon"
-                                      title="Remover"
-                                      variant="ghost"
-                                    >
-                                      <Trash2Icon aria-hidden="true" className="size-4 text-destructive" />
-                                    </Button>
-                                  </ConfirmAction>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          ))
-                        ) : (
-                          <TableRow>
-                            <TableCell className="text-center" colSpan={8}>
-                              <EmptyState
-                                description={lotSearch ? "Tente uma busca mais ampla ou limpe o filtro." : "Cadastre o primeiro lote no formulario ao lado."}
-                                icon={LayersIcon}
-                                title={lotSearch ? `Nenhum resultado para "${lotSearch}"` : "Nenhum lote cadastrado"}
-                              />
-                            </TableCell>
-                          </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
-                  <PaginationControls
-                    currentPage={safeLotPage}
-                    onPageChange={setLotPage}
-                    totalItems={filteredLots.length}
-                  />
-                </CardContent>
-              </Card>
+              <LotsTableCard
+                breedName={breedName}
+                currentPage={safeLotPage}
+                farmNameById={farmNameById}
+                filteredCount={filteredLots.length}
+                lots={lots}
+                onDelete={deleteLot}
+                onEdit={startEditLot}
+                onPageChange={setLotPage}
+                onSearchChange={(value) => {
+                  setLotSearch(value)
+                  setLotPage(1)
+                }}
+                search={lotSearch}
+                totalLotAnimals={totalLotAnimals}
+                visibleLots={visibleLots}
+              />
             </div>
           </div>
         </TabsContent>
