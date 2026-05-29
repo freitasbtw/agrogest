@@ -165,14 +165,14 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        toast.error(apiErrorMessage(body, "Nao foi possivel atualizar o onboarding."))
+        toast.error(apiErrorMessage(body, "Não foi possível atualizar o onboarding."))
         return
       }
 
       setIsWizardOpen(false)
       router.refresh()
     } catch {
-      toast.error("Nao foi possivel conectar a API de onboarding.")
+      toast.error("Não foi possível conectar a API de onboarding.")
     } finally {
       setIsMutatingStatus(false)
     }
@@ -197,7 +197,7 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
       const body = await readResponseJson(response)
 
       if (!response.ok) {
-        const message = apiErrorMessage(body, "Nao foi possivel salvar a fazenda.")
+        const message = apiErrorMessage(body, "Não foi possível salvar a fazenda.")
         setFormError(message)
         toast.error(message)
         return
@@ -213,10 +213,10 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
       setFarmCreated(true)
       setFarmDraft(emptyFarmDraft)
       setWizardStep(2)
-      toast.success("Fazenda cadastrada. Proximo passo: animais.")
+      toast.success("Fazenda cadastrada. Próximo passo: animais.")
       router.refresh()
     } catch {
-      const message = "Nao foi possivel conectar a API de fazendas."
+      const message = "Não foi possível conectar a API de fazendas."
       setFormError(message)
       toast.error(message)
     } finally {
@@ -249,9 +249,9 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
         <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <CardTitle>Proximos passos</CardTitle>
+              <CardTitle>Próximos passos</CardTitle>
               <Badge variant={state.skipped ? "outline" : "secondary"}>
-                {state.skipped ? "Em aberto" : "Novo usuario"}
+                {state.skipped ? "Em aberto" : "Novo usuário"}
               </Badge>
             </div>
             <CardDescription>
@@ -310,9 +310,9 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
             </div>
           ) : (
             <Alert>
-              <AlertTitle>Status sem persistencia</AlertTitle>
+              <AlertTitle>Status sem persistência</AlertTitle>
               <AlertDescription>
-                Aplique a migration de onboarding para habilitar a opcao de
+                Aplique a migration de onboarding para habilitar a opção de
                 pular este guia.
               </AlertDescription>
             </Alert>
@@ -334,7 +334,7 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
               {wizardStep === 1 &&
                 "Cadastre uma propriedade agora ou avance para fazer isso depois."}
               {wizardStep === 2 &&
-                "A tela de Animais aceita tanto animal unico quanto lote."}
+                "A tela de Animais aceita tanto animal único quanto lote."}
             </DialogDescription>
           </DialogHeader>
 
@@ -360,7 +360,7 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
                 <Alert>
                   <AlertTitle>Fazenda criada</AlertTitle>
                   <AlertDescription>
-                    A proxima etapa e registrar o rebanho como animal unico ou lote.
+                    A próxima etapa é registrar o rebanho como animal único ou lote.
                   </AlertDescription>
                 </Alert>
               ) : (
@@ -390,7 +390,7 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
                       </Field>
                       <Field>
                         <FieldLabel htmlFor="onboarding-farm-location">
-                          Localizacao
+                          Localização
                         </FieldLabel>
                         <Input
                           id="onboarding-farm-location"
@@ -409,7 +409,7 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field>
                         <FieldLabel htmlFor="onboarding-farm-area">
-                          Area em hectares
+                          Área em hectares
                         </FieldLabel>
                         <Input
                           id="onboarding-farm-area"
@@ -454,9 +454,9 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
             <div className="rounded-lg border bg-card p-4">
               <h3 className="text-sm font-medium">Cadastro do rebanho</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Use Animal unico para controle por cabeca ou Lote para entrada
+                Use Animal único para controle por cabeça ou Lote para entrada
                 em grupo com registros individuais gerados automaticamente.
-                Depois do primeiro cadastro, o onboarding sera concluido.
+                Depois do primeiro cadastro, o onboarding será concluído.
               </p>
               <Button className="mt-4" onClick={() => goTo("/animals")}>
                 Ir para Animais
