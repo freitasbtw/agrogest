@@ -6,6 +6,7 @@ import {
   isApiErrorResponse,
 } from "@/lib/api/auth"
 import { jsonError, readJson, zodIssues } from "@/lib/api"
+import { consumeRateLimit } from "@/lib/api/rate-limit"
 import { extractOpenRouterAssistantMessage } from "@/lib/ai/openrouter"
 
 const chatMessageSchema = z.object({
@@ -48,6 +49,21 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   if (!apiKey) {
     return jsonError("OPENROUTER_API_KEY nao configurada no servidor.", 500)
+  }
+
+  const rateLimit = await consumeRateLimit(context.supabase, {
+    bucket: "ai_chat",
+    maxRequests: 15,
+    windowSeconds: 60,
+  })
+
+  if (!rateLimit.allowed) {
+    const response = jsonError(
+      "Muitas mensagens em pouco tempo. Aguarde alguns instantes e tente novamente.",
+      429
+    )
+    response.headers.set("Retry-After", String(rateLimit.retry_after))
+    return response
   }
 
   const body = await readJson(request)

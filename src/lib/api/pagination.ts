@@ -67,3 +67,17 @@ export function cleanSearchTerm(value: string | null): string | null {
 
   return term.replaceAll("%", "\\%").replaceAll("_", "\\_")
 }
+
+/**
+ * Builds a safe PostgREST `.or()` filter that matches `term` as a substring
+ * across `columns`. The value is wrapped in double quotes (escaping `\` and
+ * `"`) so a term containing PostgREST reserved characters (`,` `(` `)`) cannot
+ * break out of the value and inject extra filter conditions.
+ *
+ * `term` is expected to already be wildcard-escaped via `cleanSearchTerm`.
+ */
+export function ilikeOrFilter(columns: string[], term: string): string {
+  const value = `%${term}%`.replaceAll("\\", "\\\\").replaceAll('"', '\\"')
+
+  return columns.map((column) => `${column}.ilike."${value}"`).join(",")
+}

@@ -8,6 +8,7 @@ import {
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import {
   cleanSearchTerm,
+  ilikeOrFilter,
   paginationFromSearchParams,
   paginationMeta,
 } from "@/lib/api/pagination"
@@ -30,7 +31,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     .select("*", { count: "exact" })
 
   if (search) {
-    query = query.or(`name.ilike.%${search}%,location.ilike.%${search}%`)
+    query = query.or(ilikeOrFilter(["name", "location"], search))
   }
 
   const { count, data, error } = await query

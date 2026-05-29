@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   cleanSearchTerm,
+  ilikeOrFilter,
   paginationFromSearchParams,
   paginationMeta,
 } from "./pagination"
@@ -23,5 +24,21 @@ describe("api pagination helpers", () => {
 
   it("escapa curingas de busca ilike", () => {
     expect(cleanSearchTerm(" boi_% ")).toBe("boi\\_\\%")
+  })
+
+  it("monta filtro or ilike para multiplas colunas", () => {
+    expect(ilikeOrFilter(["tag", "dia"], "boi")).toBe(
+      'tag.ilike."%boi%",dia.ilike."%boi%"'
+    )
+  })
+
+  it("neutraliza separadores postgrest no termo de busca", () => {
+    // Uma virgula nao deve criar uma condicao extra no .or(); fica dentro do
+    // valor entre aspas.
+    expect(ilikeOrFilter(["tag"], "a,id.gt.0")).toBe(
+      'tag.ilike."%a,id.gt.0%"'
+    )
+    // Aspas no termo sao escapadas e nao quebram o valor citado.
+    expect(ilikeOrFilter(["tag"], 'a"b')).toBe('tag.ilike."%a\\"b%"')
   })
 })

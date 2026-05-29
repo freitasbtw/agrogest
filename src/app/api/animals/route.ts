@@ -11,6 +11,7 @@ import {
 import { jsonError, readJson, zodIssues } from "@/lib/api"
 import {
   cleanSearchTerm,
+  ilikeOrFilter,
   paginationFromSearchParams,
   paginationMeta,
 } from "@/lib/api/pagination"
@@ -36,7 +37,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     .eq("is_active", true)
 
   if (search) {
-    query = query.or(`tag.ilike.%${search}%,dia.ilike.%${search}%`)
+    query = query.or(ilikeOrFilter(["tag", "dia"], search))
   }
 
   if (lotId) {

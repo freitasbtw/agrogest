@@ -9,6 +9,27 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      rate_limits: {
+        Row: {
+          bucket: string
+          count: number
+          user_id: string
+          window_start: string
+        }
+        Insert: {
+          bucket: string
+          count?: number
+          user_id: string
+          window_start?: string
+        }
+        Update: {
+          bucket?: string
+          count?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       animal_breeds: {
         Row: {
           created_at: string
@@ -712,6 +733,14 @@ export type Database = {
       }
       clear_user_data: {
         Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      consume_rate_limit: {
+        Args: {
+          p_bucket: string
+          p_max_requests: number
+          p_window_seconds: number
+        }
         Returns: Json
       }
       create_animal_lot_with_animals: {
