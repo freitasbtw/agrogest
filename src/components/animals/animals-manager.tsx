@@ -43,15 +43,6 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination"
-import {
   Table,
   TableBody,
   TableCell,
@@ -67,37 +58,68 @@ import {
 } from "@/components/ui/tabs"
 import { apiErrorMessage, readResponseJson } from "@/lib/client/api"
 import {
-  animalHealthStatusLabels,
-  animalHealthStatuses,
   animalBreedResponseSchema,
-  animalLotAgeRangeLabels,
-  animalLotAgeRanges,
+  animalHealthStatusLabels,
   animalLotCreateResponseSchema,
   animalLotEntryTypeLabels,
-  animalLotEntryTypes,
   animalLotResponseSchema,
   animalLotSexLabels,
-  animalLotSexes,
   animalResponseSchema,
   animalSpecies,
   animalSpeciesLabels,
-  cultureTypeLabels,
-  cultureTypes,
   farmResponseSchema,
 } from "@/lib/schemas/agro"
 import type { OnboardingState } from "@/lib/data/onboarding"
 import type {
   Animal,
   AnimalBreed,
-  AnimalHealthStatus,
   AnimalLot,
-  AnimalLotAgeRange,
-  AnimalLotEntryType,
-  AnimalLotSex,
   AnimalSpecies,
-  CultureType,
   Farm,
 } from "@/lib/supabase/database.types"
+import {
+  ageRangeItems,
+  createBreedValue,
+  createFarmValue,
+  cultureItems,
+  emptyAnimalDraft,
+  emptyBreedDraft,
+  emptyFarmDraft,
+  emptyLotDraft,
+  entryTypeItems,
+  healthStatusItems,
+  noBreedValue,
+  noFarmValue,
+  sexItems,
+  speciesItems,
+} from "@/components/animals/constants"
+import {
+  ageRangeLabel,
+  animalDraftForFarm,
+  animalPayloadFromDraft,
+  animalToDraft,
+  displayDia,
+  formatCurrency,
+  formatDate,
+  formatInteger,
+  formatWeight,
+  getPageCount,
+  lotDraftForFarm,
+  lotPayloadFromDraft,
+  lotToDraft,
+  pagedItems,
+  positiveProduct,
+  statusVariant,
+} from "@/components/animals/helpers"
+import { PaginationControls } from "@/components/animals/pagination-controls"
+import type {
+  AnimalDraft,
+  AnimalLotDraft,
+  BreedDraft,
+  EntryMode,
+  FarmDraft,
+  FormTarget,
+} from "@/components/animals/types"
 
 type AnimalsManagerProps = {
   breeds: AnimalBreed[]
@@ -107,369 +129,6 @@ type AnimalsManagerProps = {
   initialLots: AnimalLot[]
   onboardingState: OnboardingState
   selectedFarmId?: string | null
-}
-
-type EntryMode = "single" | "lot"
-
-type AnimalDraft = {
-  age_range: AnimalLotAgeRange
-  breed_id: string
-  dia: string
-  entry_date: string
-  entry_type: AnimalLotEntryType
-  farm_id: string
-  gta: string
-  health_status: AnimalHealthStatus
-  invoice_number: string
-  price_per_kg: string
-  species: AnimalSpecies
-  tag: string
-  weight_kg: string
-}
-
-type AnimalLotDraft = {
-  age_range: AnimalLotAgeRange
-  breed_id: string
-  entry_date: string
-  entry_type: AnimalLotEntryType
-  entry_weight_kg: string
-  farm_id: string
-  gta: string
-  health_status: AnimalHealthStatus
-  invoice_number: string
-  name: string
-  price_per_kg: string
-  quantity: string
-  sex: AnimalLotSex
-  species: AnimalSpecies
-}
-
-type FarmDraft = {
-  area_hectares: string
-  culture_type: CultureType
-  location: string
-  name: string
-}
-
-type BreedDraft = {
-  name: string
-  species: AnimalSpecies
-}
-
-type FormTarget = "animal" | "lot" | "edit-animal" | "edit-lot"
-
-const noFarmValue = "sem-vinculo"
-const noBreedValue = "selecione-raca"
-const createFarmValue = "criar-nova-fazenda"
-const createBreedValue = "criar-nova-raca"
-
-const emptyAnimalDraft: AnimalDraft = {
-  age_range: "0_4",
-  breed_id: noBreedValue,
-  dia: "",
-  entry_date: "",
-  entry_type: "compra",
-  farm_id: noFarmValue,
-  gta: "",
-  health_status: "saudavel",
-  invoice_number: "",
-  price_per_kg: "",
-  species: "bovino",
-  tag: "",
-  weight_kg: "",
-}
-
-const emptyLotDraft: AnimalLotDraft = {
-  age_range: "0_4",
-  breed_id: noBreedValue,
-  entry_date: "",
-  entry_type: "compra",
-  entry_weight_kg: "",
-  farm_id: noFarmValue,
-  gta: "",
-  health_status: "saudavel",
-  invoice_number: "",
-  name: "",
-  price_per_kg: "",
-  quantity: "",
-  sex: "misto",
-  species: "bovino",
-}
-
-function animalDraftForFarm(farmId: string | null | undefined): AnimalDraft {
-  return {
-    ...emptyAnimalDraft,
-    farm_id: farmId ?? noFarmValue,
-  }
-}
-
-function lotDraftForFarm(farmId: string | null | undefined): AnimalLotDraft {
-  return {
-    ...emptyLotDraft,
-    farm_id: farmId ?? noFarmValue,
-  }
-}
-
-const emptyFarmDraft: FarmDraft = {
-  area_hectares: "",
-  culture_type: "recria_engorda",
-  location: "",
-  name: "",
-}
-
-const emptyBreedDraft: BreedDraft = {
-  name: "",
-  species: "bovino",
-}
-
-const speciesItems = animalSpecies.map((species) => ({
-  label: animalSpeciesLabels[species],
-  value: species,
-}))
-
-const sexItems = animalLotSexes.map((sex) => ({
-  label: animalLotSexLabels[sex],
-  value: sex,
-}))
-
-const entryTypeItems = animalLotEntryTypes.map((type) => ({
-  label: animalLotEntryTypeLabels[type],
-  value: type,
-}))
-
-const ageRangeItems = animalLotAgeRanges.map((range) => ({
-  label: `${animalLotAgeRangeLabels[range]} meses`,
-  value: range,
-}))
-
-const healthStatusItems = animalHealthStatuses.map((status) => ({
-  label: animalHealthStatusLabels[status],
-  value: status,
-}))
-
-const cultureItems = cultureTypes.map((type) => ({
-  label: cultureTypeLabels[type],
-  value: type,
-}))
-
-const tablePageSize = 8
-
-type PageToken = number | "ellipsis"
-
-function animalToDraft(animal: Animal): AnimalDraft {
-  return {
-    age_range: animal.age_range ?? "0_4",
-    breed_id: animal.breed_id ?? noBreedValue,
-    dia: animal.dia ?? "",
-    entry_date: animal.entry_date ?? "",
-    entry_type: animal.entry_type ?? "compra",
-    farm_id: animal.farm_id ?? noFarmValue,
-    gta: animal.gta ?? "",
-    health_status: animal.health_status,
-    invoice_number: animal.invoice_number ?? "",
-    price_per_kg: String(animal.price_per_kg),
-    species: animal.species,
-    tag: animal.tag,
-    weight_kg: String(animal.weight_kg),
-  }
-}
-
-function lotToDraft(lot: AnimalLot): AnimalLotDraft {
-  return {
-    age_range: lot.age_range ?? "0_4",
-    breed_id: lot.breed_id ?? noBreedValue,
-    entry_date: lot.entry_date,
-    entry_type: lot.entry_type,
-    entry_weight_kg:
-      typeof lot.entry_weight_kg === "number" ? String(lot.entry_weight_kg) : "",
-    farm_id: lot.farm_id ?? noFarmValue,
-    gta: lot.gta ?? "",
-    health_status: lot.health_status,
-    invoice_number: lot.invoice_number ?? "",
-    name: lot.name,
-    price_per_kg: String(lot.price_per_kg),
-    quantity: String(lot.quantity),
-    sex: lot.sex,
-    species: lot.species,
-  }
-}
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) {
-    return "Sem data"
-  }
-
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(new Date(`${value}T00:00:00`))
-}
-
-function formatInteger(value: number): string {
-  return new Intl.NumberFormat("pt-BR").format(value)
-}
-
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    maximumFractionDigits: 2,
-  }).format(value)
-}
-
-function formatWeight(value: number | null | undefined): string {
-  if (typeof value !== "number") {
-    return "Não informado"
-  }
-
-  return `${formatNumber(value)} kg`
-}
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    currency: "BRL",
-    style: "currency",
-  }).format(value)
-}
-
-function positiveProduct(values: string[]): number {
-  const numbers = values.map((value) => Number(value))
-
-  if (numbers.some((value) => !Number.isFinite(value) || value <= 0)) {
-    return 0
-  }
-
-  return numbers.reduce((total, value) => total * value, 1)
-}
-
-function optionalText(value: string): string | null {
-  const trimmed = value.trim()
-  return trimmed.length > 0 ? trimmed : null
-}
-
-function displayDia(value: string | null): string {
-  return value ?? "DIA pendente"
-}
-
-function ageRangeLabel(value: AnimalLotAgeRange | null | undefined): string {
-  return value ? `${animalLotAgeRangeLabels[value]} meses` : "Idade não informada"
-}
-
-function statusVariant(status: AnimalHealthStatus): "destructive" | "secondary" {
-  return status === "tratamento" || status === "quarentena"
-    ? "destructive"
-    : "secondary"
-}
-
-function getPageCount(totalItems: number): number {
-  return Math.max(1, Math.ceil(totalItems / tablePageSize))
-}
-
-function pageTokens(currentPage: number, totalPages: number): PageToken[] {
-  if (totalPages <= 5) {
-    return Array.from({ length: totalPages }, (_, index) => index + 1)
-  }
-
-  const pages: PageToken[] = [1]
-  const start = Math.max(2, currentPage - 1)
-  const end = Math.min(totalPages - 1, currentPage + 1)
-
-  if (start > 2) {
-    pages.push("ellipsis")
-  }
-
-  for (let page = start; page <= end; page += 1) {
-    pages.push(page)
-  }
-
-  if (end < totalPages - 1) {
-    pages.push("ellipsis")
-  }
-
-  pages.push(totalPages)
-  return pages
-}
-
-function pagedItems<T>(items: T[], currentPage: number): T[] {
-  const start = (currentPage - 1) * tablePageSize
-  return items.slice(start, start + tablePageSize)
-}
-
-function PaginationControls({
-  currentPage,
-  onPageChange,
-  totalItems,
-}: {
-  currentPage: number
-  onPageChange: (page: number) => void
-  totalItems: number
-}) {
-  const totalPages = getPageCount(totalItems)
-
-  if (totalPages <= 1) {
-    return null
-  }
-
-  const firstVisible = (currentPage - 1) * tablePageSize + 1
-  const lastVisible = Math.min(currentPage * tablePageSize, totalItems)
-
-  function changePage(page: number) {
-    onPageChange(Math.min(Math.max(page, 1), totalPages))
-  }
-
-  function handlePageClick(
-    event: React.MouseEvent<HTMLAnchorElement>,
-    page: number
-  ) {
-    event.preventDefault()
-    changePage(page)
-  }
-
-  return (
-    <div className="flex flex-col items-center justify-between gap-3 border-t pt-4 sm:flex-row">
-      <span className="text-sm text-muted-foreground">
-        Exibindo {firstVisible}-{lastVisible} de {totalItems}
-      </span>
-      <Pagination className="mx-0 w-auto">
-        <PaginationContent>
-          <PaginationItem>
-            <PaginationPrevious
-              aria-disabled={currentPage === 1}
-              className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
-              href="#"
-              onClick={(event) => handlePageClick(event, currentPage - 1)}
-              text="Anterior"
-            />
-          </PaginationItem>
-          {pageTokens(currentPage, totalPages).map((page, index) => (
-            <PaginationItem key={`${page}-${index}`}>
-              {page === "ellipsis" ? (
-                <PaginationEllipsis />
-              ) : (
-                <PaginationLink
-                  href="#"
-                  isActive={page === currentPage}
-                  onClick={(event) => handlePageClick(event, page)}
-                >
-                  {page}
-                </PaginationLink>
-              )}
-            </PaginationItem>
-          ))}
-          <PaginationItem>
-            <PaginationNext
-              aria-disabled={currentPage === totalPages}
-              className={
-                currentPage === totalPages ? "pointer-events-none opacity-50" : ""
-              }
-              href="#"
-              onClick={(event) => handlePageClick(event, currentPage + 1)}
-              text="Proxima"
-            />
-          </PaginationItem>
-        </PaginationContent>
-      </Pagination>
-    </div>
-  )
 }
 
 export function AnimalsManager({
@@ -695,43 +354,6 @@ export function AnimalsManager({
     }
 
     return breedNameById.get(breedId) ?? "Raça removida"
-  }
-
-  function animalPayloadFromDraft(draft: AnimalDraft) {
-    return {
-      age_range: draft.age_range,
-      breed_id: draft.breed_id,
-      dia: optionalText(draft.dia),
-      entry_date: draft.entry_date,
-      entry_type: draft.entry_type,
-      farm_id: draft.farm_id === noFarmValue ? null : draft.farm_id,
-      gta: optionalText(draft.gta),
-      health_status: draft.health_status,
-      invoice_number: optionalText(draft.invoice_number),
-      price_per_kg: Number(draft.price_per_kg),
-      species: draft.species,
-      tag: draft.tag,
-      weight_kg: Number(draft.weight_kg),
-    }
-  }
-
-  function lotPayloadFromDraft(draft: AnimalLotDraft) {
-    return {
-      age_range: draft.age_range,
-      breed_id: draft.breed_id,
-      entry_date: draft.entry_date,
-      entry_type: draft.entry_type,
-      entry_weight_kg: Number(draft.entry_weight_kg),
-      farm_id: draft.farm_id === noFarmValue ? null : draft.farm_id,
-      gta: optionalText(draft.gta),
-      health_status: draft.health_status,
-      invoice_number: optionalText(draft.invoice_number),
-      name: draft.name,
-      price_per_kg: Number(draft.price_per_kg),
-      quantity: Number(draft.quantity),
-      sex: draft.sex,
-      species: draft.species,
-    }
   }
 
   function selectFarmForTarget(target: FormTarget | null, farmId: string) {
