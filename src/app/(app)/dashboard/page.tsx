@@ -273,6 +273,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           {producerSummaryCards.map((card) => {
             const TrendIcon = trendIcon(card.trend)
             const showTrendPill = Boolean(card.trendLabel)
+            const isEmpty = card.value === "-"
 
             return (
               <Link
@@ -292,12 +293,14 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   <p
                     className={cn(
                       "truncate text-3xl font-bold tabular-nums tracking-tight",
-                      card.highlightValue
-                        ? valueToneClass(card.tone)
-                        : "text-foreground"
+                      isEmpty
+                        ? "text-2xl font-semibold text-muted-foreground/40"
+                        : card.highlightValue
+                          ? valueToneClass(card.tone)
+                          : "text-foreground"
                     )}
                   >
-                    {card.value}
+                    {isEmpty ? "—" : card.value}
                   </p>
                   {showTrendPill && (
                     <span
