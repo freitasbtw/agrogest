@@ -97,6 +97,25 @@ function formatCurrency(value: number): string {
   }).format(value)
 }
 
+function formatCompactCurrency(value: number): string {
+  const abs = Math.abs(value)
+  const sign = value < 0 ? "-" : ""
+
+  if (abs >= 1_000_000) {
+    return `${sign}R$ ${(abs / 1_000_000).toLocaleString("pt-BR", {
+      maximumFractionDigits: 1,
+    })} mi`
+  }
+
+  if (abs >= 1_000) {
+    return `${sign}R$ ${(abs / 1_000).toLocaleString("pt-BR", {
+      maximumFractionDigits: 0,
+    })} mil`
+  }
+
+  return formatCurrency(value)
+}
+
 function signedCurrency(value: number, isNegativeLine: boolean): string {
   if (value === 0) return formatCurrency(0)
   if (isNegativeLine) return `-${formatCurrency(value)}`
@@ -197,6 +216,7 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
     period,
   })
   const chartData = buildFinancialHistoryChartData(monthlyData)
+  const hasLoss = chartData.some((point) => Number(point.loss) !== 0)
 
   function updateFarm(value: string) {
     setSelectedFarmId(value)
@@ -309,10 +329,10 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
               />
               <YAxis
                 axisLine={false}
-                tickFormatter={formatCurrency}
+                tickFormatter={formatCompactCurrency}
                 tickLine={false}
                 tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                width={88}
+                width={64}
               />
               <ChartTooltip content={<FinancialHistoryTooltip />} />
               <Legend
@@ -331,20 +351,25 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
               <Bar
                 dataKey="cost"
                 fill="var(--color-cost)"
+                maxBarSize={56}
                 name="Custos"
                 radius={[0, 0, 4, 4]}
                 stackId="movement"
               />
-              <Bar
-                dataKey="loss"
-                fill="var(--color-loss)"
-                name="Perdas"
-                radius={[0, 0, 0, 0]}
-                stackId="movement"
-              />
+              {hasLoss && (
+                <Bar
+                  dataKey="loss"
+                  fill="var(--color-loss)"
+                  maxBarSize={56}
+                  name="Perdas"
+                  radius={[0, 0, 0, 0]}
+                  stackId="movement"
+                />
+              )}
               <Bar
                 dataKey="revenue"
                 fill="var(--color-revenue)"
+                maxBarSize={56}
                 name="Receita"
                 radius={[4, 4, 0, 0]}
                 stackId="movement"
