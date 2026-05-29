@@ -75,6 +75,17 @@ export type FinancialHistoryPoint = {
   revenue: number
 }
 
+export type FinancialTransactionType = "cost" | "loss" | "revenue"
+
+export type FinancialTransaction = {
+  amount: number
+  date: string
+  farmId: string | null
+  lotId: string | null
+  title: string
+  type: FinancialTransactionType
+}
+
 export type DashboardLotCycleStage = "compra" | "engorda" | "venda"
 
 export type DashboardCycleFunnelItem = {
@@ -111,6 +122,7 @@ export type DashboardData = {
   cycleFunnel: DashboardCycleFunnelItem[]
   farms: Farm[]
   financialHistory: FinancialHistoryPoint[]
+  financialTimeline: FinancialTransaction[]
   healthChart: Array<{ status: string; total: number }>
   lotCycles: DashboardLotCycle[]
   lots: AnimalLot[]
@@ -194,6 +206,7 @@ const emptyDashboardData: DashboardData = {
   cycleFunnel: [],
   farms: [],
   financialHistory: [],
+  financialTimeline: [],
   healthChart: [],
   lotCycles: [],
   lots: [],
@@ -611,6 +624,140 @@ export function buildFinancialHistory({
   )
 }
 
+export function buildFinancialTimeline({
+  animalLosses,
+  animals,
+  expenseAllocations,
+  expenses,
+  lotLosses,
+  lots,
+  sales,
+}: {
+  animalLosses: DashboardAnimalLossInput[]
+  animals: Array<{
+    entry_date: string
+    farm_id: string | null
+    initial_cost: number
+    lot_id: string | null
+  }>
+  expenseAllocations: DashboardExpenseAllocationInput[]
+  expenses: Array<{ amount: number; expense_date: string; id: string }>
+  lotLosses: DashboardLotLossInput[]
+  lots: AnimalLot[]
+  sales: Array<{
+    average_weight_kg: number
+    disclassification_discount: number
+    lot_id: string
+    price_per_arroba: number
+    quantity_sold: number
+    sale_date: string
+  }>
+}): FinancialTransaction[] {
+  const transactions: FinancialTransaction[] = []
+  const lotById = new Map(lots.map((lot) => [lot.id, lot]))
+  const expenseById = new Map(expenses.map((expense) => [expense.id, expense]))
+
+  for (const lot of lots) {
+    if (lot.initial_cost <= 0) continue
+
+    transactions.push({
+      amount: lot.initial_cost,
+      date: lot.entry_date,
+      farmId: lot.farm_id,
+      lotId: lot.id,
+      title: `Compra · ${lot.name}`,
+      type: "cost",
+    })
+  }
+
+  for (const animal of animals) {
+    if (animal.lot_id !== null || animal.initial_cost <= 0) continue
+
+    transactions.push({
+      amount: animal.initial_cost,
+      date: animal.entry_date,
+      farmId: animal.farm_id,
+      lotId: null,
+      title: "Compra · animal avulso",
+      type: "cost",
+    })
+  }
+
+  for (const allocation of expenseAllocations) {
+    const expense = allocation.expense_id
+      ? expenseById.get(allocation.expense_id)
+      : undefined
+    const lot = lotById.get(allocation.lot_id)
+
+    if (!expense) continue
+
+    transactions.push({
+      amount: allocation.allocated_amount,
+      date: expense.expense_date,
+      farmId: lot?.farm_id ?? null,
+      lotId: allocation.lot_id,
+      title: `Despesa · ${lot?.name ?? "lote"}`,
+      type: "cost",
+    })
+  }
+
+  for (const sale of sales) {
+    const lot = lotById.get(sale.lot_id)
+    const { netRevenue } = calculateLotSaleFinancials({
+      averageWeightKg: sale.average_weight_kg,
+      disclassificationDiscount: sale.disclassification_discount,
+      pricePerArroba: sale.price_per_arroba,
+      quantitySold: sale.quantity_sold,
+    })
+
+    transactions.push({
+      amount: netRevenue,
+      date: sale.sale_date,
+      farmId: lot?.farm_id ?? null,
+      lotId: sale.lot_id,
+      title: `Venda · ${lot?.name ?? "lote"}`,
+      type: "revenue",
+    })
+  }
+
+  for (const loss of lotLosses) {
+    const lot = lotById.get(loss.lot_id)
+
+    if (!lot) continue
+
+    transactions.push({
+      amount:
+        (lot.initial_cost / Math.max(1, lot.initial_quantity)) * loss.quantity,
+      date: loss.occurred_on,
+      farmId: lot.farm_id,
+      lotId: loss.lot_id,
+      title: `Perda · ${lot.name}`,
+      type: "loss",
+    })
+  }
+
+  for (const loss of animalLosses) {
+    if (!loss.lot_id) continue
+
+    const lot = lotById.get(loss.lot_id)
+
+    if (!lot) continue
+
+    transactions.push({
+      amount: lot.initial_cost / Math.max(1, lot.initial_quantity),
+      date: loss.occurred_on,
+      farmId: lot.farm_id,
+      lotId: loss.lot_id,
+      title: `Perda · ${lot.name}`,
+      type: "loss",
+    })
+  }
+
+  return transactions
+    .filter((transaction) => transaction.amount > 0)
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
 function buildDashboardData(
   farms: Farm[],
   animals: Animal[],
@@ -683,6 +830,7 @@ function buildDashboardData(
     cycleFunnel: buildCycleFunnel(lotCycles),
     farms,
     financialHistory: [],
+    financialTimeline: [],
     healthChart: Array.from(healthTotals, ([status, total]) => ({
       status,
       total,
@@ -1313,6 +1461,15 @@ export async function getDashboardData(options: {
     lots,
     sales,
   })
+  const financialTimeline = buildFinancialTimeline({
+    animalLosses: filteredLosses.animalLosses,
+    animals,
+    expenseAllocations,
+    expenses: expenseData.expenses,
+    lotLosses: filteredLosses.lotLosses,
+    lots,
+    sales,
+  })
   const monthlyFinancials = aggregateFinancialHistory({
     history: financialHistory,
     period: "6",
@@ -1326,6 +1483,7 @@ export async function getDashboardData(options: {
   const data: DashboardData = {
     ...baseData,
     financialHistory,
+    financialTimeline,
     monthlyFinancials,
   }
 

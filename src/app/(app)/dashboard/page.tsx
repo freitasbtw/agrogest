@@ -2,6 +2,7 @@ import {
   ArrowDownRightIcon,
   ArrowUpRightIcon,
   BeefIcon,
+  ChevronRightIcon,
   ClockIcon,
   DollarSignIcon,
   FlagIcon,
@@ -269,6 +270,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       <DashboardOnboarding state={onboardingResult.data} />
 
       <section className="flex min-w-0 flex-col gap-4">
+        <div className="flex items-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+            Indicadores principais
+          </p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {producerSummaryCards.map((card) => {
             const TrendIcon = trendIcon(card.trend)
@@ -288,6 +295,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   <p className="text-sm font-medium text-muted-foreground">
                     {card.label}
                   </p>
+                  <ChevronRightIcon
+                    aria-hidden="true"
+                    className="ml-auto size-4 text-muted-foreground/30 transition-all group-hover:translate-x-0.5 group-hover:text-muted-foreground"
+                  />
                 </div>
                 <div className="mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1.5">
                   <p
@@ -329,6 +340,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         farms={result.data.farms}
         history={result.data.financialHistory}
         lots={result.data.lots}
+        timeline={result.data.financialTimeline}
       />
 
       <section className="flex min-w-0 flex-col gap-4">

@@ -11,8 +11,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Legend,
-  ReferenceLine,
+  Cell,
   XAxis,
   YAxis,
 } from "recharts"
@@ -55,11 +54,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-  aggregateFinancialHistory,
-  buildFinancialHistoryChartData,
-} from "@/lib/data/financial-history"
-import type { FinancialHistoryPoint } from "@/lib/data/agro"
+import { addMonths, formatMonthKey } from "@/lib/data/financial-history"
+import type {
+  FinancialHistoryPoint,
+  FinancialTransaction,
+  FinancialTransactionType,
+} from "@/lib/data/agro"
 import type { AnimalLot, Farm } from "@/lib/supabase/database.types"
 import { cn } from "@/lib/utils"
 
@@ -67,6 +67,7 @@ type FinancialHistoryPanelProps = {
   farms: Farm[]
   history: FinancialHistoryPoint[]
   lots: AnimalLot[]
+  timeline: FinancialTransaction[]
 }
 
 const chartConfig = {
@@ -75,18 +76,38 @@ const chartConfig = {
   revenue: { color: "#00bf63", label: "Receita" },
 } satisfies ChartConfig
 
-const tooltipOrder = ["revenue", "cost", "loss"] as const
-const tooltipLabels: Record<(typeof tooltipOrder)[number], string> = {
-  cost: "Custos",
-  loss: "Perdas",
+const typeColor: Record<FinancialTransactionType, string> = {
+  cost: "var(--color-cost)",
+  loss: "var(--color-loss)",
+  revenue: "var(--color-revenue)",
+}
+
+const typeLabel: Record<FinancialTransactionType, string> = {
+  cost: "Custo",
+  loss: "Perda",
   revenue: "Receita",
 }
 
-type FinancialTooltipPayloadItem = {
-  color?: string
-  dataKey?: number | string
-  payload?: { label?: string }
-  value?: number | string
+const legendItems: FinancialTransactionType[] = ["revenue", "cost", "loss"]
+
+type TransactionDatum = FinancialTransaction & {
+  dateLabel: string
+  fullDate: string
+}
+
+function formatDayMonth(date: string): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+  }).format(new Date(`${date}T00:00:00`))
+}
+
+function formatFullDate(date: string): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${date}T00:00:00`))
 }
 
 function formatCurrency(value: number): string {
@@ -122,71 +143,49 @@ function signedCurrency(value: number, isNegativeLine: boolean): string {
   return formatCurrency(value)
 }
 
-function FinancialHistoryTooltip({
+function TransactionTooltip({
   active,
   payload,
 }: {
   active?: boolean
-  payload?: FinancialTooltipPayloadItem[]
+  payload?: Array<{ payload?: TransactionDatum }>
 }) {
   if (!active || !payload?.length) {
     return null
   }
 
-  const payloadByKey = new Map(
-    payload.map((item) => [String(item.dataKey), item])
-  )
-  const items = tooltipOrder
-    .map((key) => {
-      const item = payloadByKey.get(key)
-      const value = item?.value
+  const transaction = payload[0]?.payload
 
-      if (typeof value !== "number" || value === 0) {
-        return null
-      }
-
-      return {
-        color: item?.color ?? `var(--color-${key})`,
-        key,
-        label: tooltipLabels[key],
-        value,
-      }
-    })
-    .filter((item): item is NonNullable<typeof item> => item !== null)
-
-  if (items.length === 0) {
+  if (!transaction) {
     return null
   }
 
   return (
-    <div className="min-w-56 rounded-lg border border-border/50 bg-background px-3 py-2 text-xs shadow-xl">
-      <div className="font-semibold">{payload[0]?.payload?.label}</div>
-      <div className="mt-2 grid gap-1.5">
-        {items.map((item) => (
-          <div
-            className="flex items-center justify-between gap-6"
-            key={item.key}
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                className="size-2.5 shrink-0 rounded-[2px]"
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="truncate text-muted-foreground">
-                {item.label}
-              </span>
-            </div>
-            <span className="font-mono font-medium tabular-nums text-foreground">
-              {formatCurrency(item.value)}
-            </span>
-          </div>
-        ))}
+    <div className="min-w-52 rounded-lg border border-border/50 bg-background px-3 py-2 text-xs shadow-xl">
+      <div className="font-semibold text-foreground">{transaction.title}</div>
+      <div className="mt-0.5 text-muted-foreground">{transaction.fullDate}</div>
+      <div className="mt-2 flex items-center justify-between gap-6">
+        <div className="flex items-center gap-2">
+          <span
+            className="size-2.5 shrink-0 rounded-[2px]"
+            style={{ backgroundColor: typeColor[transaction.type] }}
+          />
+          <span className="text-muted-foreground">
+            {typeLabel[transaction.type]}
+          </span>
+        </div>
+        <span
+          className="font-mono font-medium tabular-nums"
+          style={{ color: typeColor[transaction.type] }}
+        >
+          {formatCurrency(transaction.amount)}
+        </span>
       </div>
     </div>
   )
 }
 
-function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
+function HistoryView({ farms, lots, timeline }: FinancialHistoryPanelProps) {
   const [selectedFarmId, setSelectedFarmId] = useState("all")
   const [selectedLotId, setSelectedLotId] = useState("all")
   const [period, setPeriod] = useState("6")
@@ -200,23 +199,36 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
     selectedFarmId === "all"
       ? lots
       : lots.filter((lot) => lot.farm_id === selectedFarmId)
-  const filteredHistory = history.filter((point) => {
-    if (selectedFarmId !== "all" && point.farmId !== selectedFarmId) {
-      return false
-    }
+  const periodMonths = Number(period)
+  const referenceMonth = formatMonthKey(new Date())
+  const firstMonth =
+    period !== "all" && Number.isFinite(periodMonths) && periodMonths > 0
+      ? addMonths(referenceMonth, -(periodMonths - 1))
+      : null
+  const transactions: TransactionDatum[] = timeline
+    .filter((transaction) => {
+      if (selectedFarmId !== "all" && transaction.farmId !== selectedFarmId) {
+        return false
+      }
 
-    if (selectedLotId !== "all" && point.lotId !== selectedLotId) {
-      return false
-    }
+      if (selectedLotId !== "all" && transaction.lotId !== selectedLotId) {
+        return false
+      }
 
-    return true
-  })
-  const monthlyData = aggregateFinancialHistory({
-    history: filteredHistory,
-    period,
-  })
-  const chartData = buildFinancialHistoryChartData(monthlyData)
-  const hasLoss = chartData.some((point) => Number(point.loss) !== 0)
+      const month = transaction.date.slice(0, 7)
+
+      if (firstMonth && (month < firstMonth || month > referenceMonth)) {
+        return false
+      }
+
+      return true
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((transaction) => ({
+      ...transaction,
+      dateLabel: formatDayMonth(transaction.date),
+      fullDate: formatFullDate(transaction.date),
+    }))
 
   function updateFarm(value: string) {
     setSelectedFarmId(value)
@@ -230,9 +242,9 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
     <Card>
       <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex flex-col gap-1">
-          <CardTitle>Série histórica mensal</CardTitle>
+          <CardTitle>Série histórica</CardTitle>
           <CardDescription>
-            Apenas meses com movimento aparecem na série.
+            Cada barra é uma transação, em ordem cronológica.
           </CardDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -304,78 +316,65 @@ function HistoryView({ farms, history, lots }: FinancialHistoryPanelProps) {
         </div>
       </CardHeader>
       <CardContent>
-        {monthlyData.length ? (
-          <ChartContainer
-            className="h-[340px] w-full"
-            config={chartConfig}
-            initialDimension={{ height: 340, width: 900 }}
-          >
-            <BarChart
-              accessibilityLayer
-              data={chartData}
-              margin={{ bottom: 0, left: 0, right: 8, top: 8 }}
+        {transactions.length ? (
+          <>
+            <div className="mb-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+              {legendItems.map((type) => (
+                <span className="flex items-center gap-1.5" key={type}>
+                  <span
+                    className="size-2.5 rounded-full"
+                    style={{ backgroundColor: typeColor[type] }}
+                  />
+                  {typeLabel[type]}
+                </span>
+              ))}
+            </div>
+            <ChartContainer
+              className="h-[320px] w-full"
+              config={chartConfig}
+              initialDimension={{ height: 320, width: 900 }}
             >
-              <CartesianGrid
-                stroke="var(--border)"
-                strokeDasharray="3 3"
-                vertical={false}
-              />
-              <XAxis
-                axisLine={false}
-                dataKey="label"
-                tickLine={false}
-                tickMargin={8}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-              />
-              <YAxis
-                axisLine={false}
-                tickFormatter={formatCompactCurrency}
-                tickLine={false}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                width={64}
-              />
-              <ChartTooltip content={<FinancialHistoryTooltip />} />
-              <Legend
-                align="center"
-                verticalAlign="top"
-                iconType="circle"
-                wrapperStyle={{ paddingBottom: 12, fontSize: 12 }}
-              />
-              <ReferenceLine
-                ifOverflow="extendDomain"
-                stroke="var(--foreground)"
-                strokeOpacity={0.5}
-                strokeWidth={1}
-                y={0}
-              />
-              <Bar
-                dataKey="cost"
-                fill="var(--color-cost)"
-                maxBarSize={56}
-                name="Custos"
-                radius={[0, 0, 4, 4]}
-                stackId="movement"
-              />
-              {hasLoss && (
-                <Bar
-                  dataKey="loss"
-                  fill="var(--color-loss)"
-                  maxBarSize={56}
-                  name="Perdas"
-                  radius={[0, 0, 0, 0]}
-                  stackId="movement"
+              <BarChart
+                accessibilityLayer
+                barCategoryGap="20%"
+                data={transactions}
+                margin={{ bottom: 0, left: 0, right: 8, top: 8 }}
+              >
+                <CartesianGrid
+                  stroke="var(--border)"
+                  strokeDasharray="3 3"
+                  vertical={false}
                 />
-              )}
-              <Bar
-                dataKey="revenue"
-                fill="var(--color-revenue)"
-                maxBarSize={56}
-                name="Receita"
-                radius={[4, 4, 0, 0]}
-                stackId="movement"
-              />
-            </BarChart>
-          </ChartContainer>
+                <XAxis
+                  axisLine={false}
+                  dataKey="dateLabel"
+                  minTickGap={24}
+                  tickLine={false}
+                  tickMargin={8}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickFormatter={formatCompactCurrency}
+                  tickLine={false}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                  width={64}
+                />
+                <ChartTooltip
+                  cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+                  content={<TransactionTooltip />}
+                />
+                <Bar dataKey="amount" maxBarSize={40} radius={[4, 4, 0, 0]}>
+                  {transactions.map((transaction, index) => (
+                    <Cell
+                      fill={typeColor[transaction.type]}
+                      key={`${transaction.date}-${index}`}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ChartContainer>
+          </>
         ) : (
           <div className="flex min-h-44 items-center justify-center rounded-lg border border-dashed bg-muted/20 text-sm text-muted-foreground">
             Sem movimentação financeira para o filtro selecionado.
@@ -759,6 +758,7 @@ export function FinancialHistoryPanel({
   farms,
   history,
   lots,
+  timeline,
 }: FinancialHistoryPanelProps) {
   const [view, setView] = useState<"history" | "dre">("history")
 
@@ -793,9 +793,14 @@ export function FinancialHistoryPanel({
       </div>
 
       {view === "history" ? (
-        <HistoryView farms={farms} history={history} lots={lots} />
+        <HistoryView
+          farms={farms}
+          history={history}
+          lots={lots}
+          timeline={timeline}
+        />
       ) : (
-        <DreView farms={farms} history={history} lots={lots} />
+        <DreView farms={farms} history={history} lots={lots} timeline={timeline} />
       )}
     </section>
   )
