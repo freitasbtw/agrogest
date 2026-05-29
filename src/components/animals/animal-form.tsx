@@ -88,7 +88,7 @@ export function AnimalForm({
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="animal-tag">Identificacao</FieldLabel>
+                <FieldLabel htmlFor="animal-tag">Identificação</FieldLabel>
                 <Input
                   id="animal-tag"
                   maxLength={80}
@@ -144,7 +144,7 @@ export function AnimalForm({
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectField
                 items={speciesItems}
-                label="Especie"
+                label="Espécie"
                 onValueChange={(value) =>
                   setDraft((current) => ({
                     ...current,
@@ -156,7 +156,7 @@ export function AnimalForm({
               />
               <SelectField
                 items={breedItems}
-                label="Raca"
+                label="Raça"
                 onValueChange={(value) => onBreedSelect(value)}
                 value={draft.breed_id}
               />
@@ -205,7 +205,7 @@ export function AnimalForm({
               />
               <SelectField
                 items={healthStatusItems}
-                label="Status de saude"
+                label="Status de saúde"
                 onValueChange={(value) =>
                   setDraft((current) => ({
                     ...current,
@@ -237,7 +237,7 @@ export function AnimalForm({
               </Field>
               <Field>
                 <FieldLabel htmlFor="animal-price-per-kg">
-                  Preco por kg vivo
+                  Preço por kg vivo
                 </FieldLabel>
                 <CurrencyInput
                   id="animal-price-per-kg"

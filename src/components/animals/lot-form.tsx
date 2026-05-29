@@ -75,7 +75,7 @@ export function LotForm({
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="lot-name">
-                Identificacao do lote
+                Identificação do lote
               </FieldLabel>
               <Input
                 id="lot-name"
@@ -129,7 +129,7 @@ export function LotForm({
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectField
                 items={speciesItems}
-                label="Especie"
+                label="Espécie"
                 onValueChange={(value) =>
                   setDraft((current) => ({
                     ...current,
@@ -141,7 +141,7 @@ export function LotForm({
               />
               <SelectField
                 items={breedItems}
-                label="Raca"
+                label="Raça"
                 onValueChange={(value) => onBreedSelect(value)}
                 value={draft.breed_id}
               />
@@ -219,7 +219,7 @@ export function LotForm({
               </Field>
               <Field>
                 <FieldLabel htmlFor="lot-entry-weight">
-                  Peso medio de entrada em kg
+                  Peso médio de entrada em kg
                 </FieldLabel>
                 <Input
                   id="lot-entry-weight"
@@ -240,7 +240,7 @@ export function LotForm({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="lot-price-per-kg">
-                  Preco por kg vivo
+                  Preço por kg vivo
                 </FieldLabel>
                 <CurrencyInput
                   id="lot-price-per-kg"
@@ -257,7 +257,7 @@ export function LotForm({
               </Field>
               <SelectField
                 items={healthStatusItems}
-                label="Status de saude"
+                label="Status de saúde"
                 onValueChange={(value) =>
                   setDraft((current) => ({
                     ...current,

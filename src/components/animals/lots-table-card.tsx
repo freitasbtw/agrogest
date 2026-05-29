@@ -82,7 +82,7 @@ export function LotsTableCard({
           <Input
             className="pl-8"
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar por nome, fazenda, especie..."
+            placeholder="Buscar por nome, fazenda, espécie..."
             type="search"
             value={search}
           />
@@ -95,7 +95,7 @@ export function LotsTableCard({
                 <TableHead>Entrada</TableHead>
                 <TableHead>Perfil</TableHead>
                 <TableHead className="hidden md:table-cell">Documentos</TableHead>
-                <TableHead className="text-right">Peso medio</TableHead>
+                <TableHead className="text-right">Peso médio</TableHead>
                 <TableHead className="text-right">Saldo</TableHead>
                 <TableHead className="text-right">Custo</TableHead>
                 <TableHead className="w-20" />
@@ -114,7 +114,7 @@ export function LotsTableCard({
                         <span className="text-xs text-muted-foreground">
                           {lot.farm_id
                             ? farmNameById.get(lot.farm_id) ?? "Fazenda removida"
-                            : "Sem vinculo"}
+                            : "Sem vínculo"}
                         </span>
                       </div>
                     </TableCell>

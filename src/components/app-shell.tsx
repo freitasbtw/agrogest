@@ -53,18 +53,18 @@ type NavItem = {
 
 const primaryNavItems: NavItem[] = [
   { href: "/dashboard", icon: LayoutDashboardIcon, label: "Dashboard", scope: "dashboard" },
-  { href: "/analytics", icon: BarChart3Icon, label: "Analises", scope: "analytics" },
+  { href: "/analytics", icon: BarChart3Icon, label: "Análises", scope: "analytics" },
   { href: "/farms", icon: MapPinnedIcon, label: "Fazendas", scope: "farms" },
   {
     href: "/management",
     icon: PanelsTopLeftIcon,
-    label: "Gestao",
+    label: "Gestão",
     scopes: ["animals", "losses", "expenses", "sales"],
   },
 ]
 
 const secondaryNavItems: NavItem[] = [
-  { href: "/settings", icon: SlidersHorizontalIcon, label: "Parametros", scope: "settings" },
+  { href: "/settings", icon: SlidersHorizontalIcon, label: "Parâmetros", scope: "settings" },
   { href: "/audit", icon: ClipboardListIcon, label: "Logs", scope: "audit" },
   { href: "/account", icon: UserIcon, label: "Conta" },
 ]
@@ -191,7 +191,7 @@ export function AppShell({
                     "hover:bg-white/[0.08] hover:text-white",
                     "data-popup-open:bg-white/10 data-popup-open:text-white"
                   )}
-                  aria-label="Abrir menu do usuario"
+                  aria-label="Abrir menu do usuário"
                 >
                   <span className="flex size-8 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
                     {initials}

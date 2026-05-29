@@ -748,7 +748,7 @@ export function FinancialHistoryPanel({
             </p>
           </div>
           <p className="text-sm text-muted-foreground">
-            Historico mensal consolidado por vendas, custos de compra,
+            Histórico mensal consolidado por vendas, custos de compra,
             despesas rateadas e perdas.
           </p>
         </div>
@@ -759,7 +759,7 @@ export function FinancialHistoryPanel({
           value={view}
         >
           <TabsList>
-            <TabsTrigger value="history">Historico</TabsTrigger>
+            <TabsTrigger value="history">Histórico</TabsTrigger>
             <TabsTrigger value="dre">DRE</TabsTrigger>
           </TabsList>
           <TabsContent value="history" />

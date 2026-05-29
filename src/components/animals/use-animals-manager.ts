@@ -125,7 +125,7 @@ export function useAnimalsManager({
 
     animalSpecies.forEach((species) => {
       itemsBySpecies.set(species, [
-        { label: "Selecione uma raca", value: noBreedValue },
+        { label: "Selecione uma raça", value: noBreedValue },
       ])
     })
 
@@ -138,7 +138,7 @@ export function useAnimalsManager({
 
     animalSpecies.forEach((species) => {
       itemsBySpecies.get(species)?.push({
-        label: "Criar nova raca",
+        label: "Criar nova raça",
         value: createBreedValue,
       })
     })
@@ -148,7 +148,7 @@ export function useAnimalsManager({
 
   const farmItems = useMemo(
     () => [
-      { label: "Sem vinculo", value: noFarmValue },
+      { label: "Sem vínculo", value: noFarmValue },
       ...farmOptions.map((farm) => ({ label: farm.name, value: farm.id })),
       { label: "Criar nova fazenda", value: createFarmValue },
     ],
@@ -157,23 +157,23 @@ export function useAnimalsManager({
 
   const animalBreedItems =
     breedItemsBySpecies.get(animalDraft.species) ?? [
-      { label: "Selecione uma raca", value: noBreedValue },
+      { label: "Selecione uma raça", value: noBreedValue },
     ]
   const lotBreedItems =
     breedItemsBySpecies.get(lotDraft.species) ?? [
-      { label: "Selecione uma raca", value: noBreedValue },
+      { label: "Selecione uma raça", value: noBreedValue },
     ]
   const editAnimalBreedItems = useMemo(
     () =>
       breedItemsBySpecies.get(editAnimalDraft.species) ?? [
-        { label: "Selecione uma raca", value: noBreedValue },
+        { label: "Selecione uma raça", value: noBreedValue },
       ],
     [breedItemsBySpecies, editAnimalDraft.species]
   )
   const editLotBreedItems = useMemo(
     () =>
       breedItemsBySpecies.get(editLotDraft.species) ?? [
-        { label: "Selecione uma raca", value: noBreedValue },
+        { label: "Selecione uma raça", value: noBreedValue },
       ],
     [breedItemsBySpecies, editLotDraft.species]
   )
@@ -499,7 +499,7 @@ export function useAnimalsManager({
     setError(null)
 
     if (animalDraft.breed_id === noBreedValue) {
-      setError("Selecione uma raca cadastrada para o animal.")
+      setError("Selecione uma raça cadastrada para o animal.")
       return
     }
 

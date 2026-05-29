@@ -310,7 +310,7 @@ function getCycleStatus(
   }
 
   if (daysOnFeed >= saleReadinessDays) {
-    return { statusLabel: "Proximo da venda", statusVariant: "outline" }
+    return { statusLabel: "Próximo da venda", statusVariant: "outline" }
   }
 
   if (stage === "compra") {

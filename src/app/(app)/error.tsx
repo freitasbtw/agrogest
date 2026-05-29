@@ -21,12 +21,12 @@ export default function AppError({
       <div className="flex flex-col gap-2">
         <h1 className="text-lg font-semibold">Algo deu errado</h1>
         <p className="max-w-md text-sm text-muted-foreground">
-          Nao foi possivel carregar esta pagina. Tente novamente; se o problema
-          persistir, recarregue a aplicacao.
+          Não foi possível carregar esta página. Tente novamente; se o problema
+          persistir, recarregue a aplicação.
         </p>
         {error.digest ? (
           <p className="text-xs text-muted-foreground">
-            Codigo do erro: {error.digest}
+            Código do erro: {error.digest}
           </p>
         ) : null}
       </div>

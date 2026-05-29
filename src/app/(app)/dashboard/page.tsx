@@ -258,7 +258,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   ).length
   const nearSaleCount = lotCycles.filter(
     (cycle) =>
-      cycle.statusLabel === "Proximo da venda" ||
+      cycle.statusLabel === "Próximo da venda" ||
       cycle.statusLabel === "Venda parcial"
   ).length
 

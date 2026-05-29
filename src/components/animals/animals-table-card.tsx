@@ -79,7 +79,7 @@ export function AnimalsTableCard({
           <Input
             className="pl-8"
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar por tag, DIA, especie..."
+            placeholder="Buscar por tag, DIA, espécie..."
             type="search"
             value={search}
           />
@@ -117,7 +117,7 @@ export function AnimalsTableCard({
                     <TableCell>
                       {animal.farm_id
                         ? farmNameById.get(animal.farm_id) ?? "Fazenda removida"
-                        : "Sem vinculo"}
+                        : "Sem vínculo"}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1">
