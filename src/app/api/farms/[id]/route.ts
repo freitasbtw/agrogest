@@ -101,11 +101,11 @@ export async function PATCH(
     return jsonError("Nao foi possivel atualizar a fazenda.", 500)
   }
 
-  revalidatePath("/dashboard")
+  revalidatePath("/inicio")
 
-  revalidatePath("/management")
-  revalidatePath("/farms")
-  revalidatePath("/animals")
+  revalidatePath("/gestao")
+  revalidatePath("/fazendas")
+  revalidatePath("/animais")
 
   writeLog({ action: "update", actorUserId: auth.user.id, farmId: data.id, resourceType: "farm", resourceId: data.id, resourceName: data.name, userId: data.user_id })
 
@@ -150,11 +150,11 @@ export async function DELETE(
     return jsonError("Nao foi possivel remover a fazenda.", 500)
   }
 
-  revalidatePath("/dashboard")
+  revalidatePath("/inicio")
 
-  revalidatePath("/management")
-  revalidatePath("/farms")
-  revalidatePath("/animals")
+  revalidatePath("/gestao")
+  revalidatePath("/fazendas")
+  revalidatePath("/animais")
 
   writeLog({ action: "delete", actorUserId: auth.user.id, farmId: id.data, resourceType: "farm", resourceId: id.data, userId: access.ownerUserId })
 

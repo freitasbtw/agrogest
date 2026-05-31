@@ -119,9 +119,9 @@ export async function PATCH(
     return jsonError("A API retornou uma despesa em formato inesperado.", 500)
   }
 
-  revalidatePath("/expenses")
-  revalidatePath("/dashboard")
-  revalidatePath("/management")
+  revalidatePath("/despesas")
+  revalidatePath("/inicio")
+  revalidatePath("/gestao")
 
   writeLog({ action: "update", actorUserId: auth.user.id, farmId: access.farmId, resourceType: "expense", resourceId: id.data, resourceName: updatedExpense.description, userId: access.ownerUserId })
 
@@ -175,9 +175,9 @@ export async function DELETE(
     return jsonError("Nao foi possivel remover a despesa.", 500)
   }
 
-  revalidatePath("/expenses")
-  revalidatePath("/dashboard")
-  revalidatePath("/management")
+  revalidatePath("/despesas")
+  revalidatePath("/inicio")
+  revalidatePath("/gestao")
 
   writeLog({ action: "delete", actorUserId: auth.user.id, farmId: access.farmId, resourceType: "expense", resourceId: id.data, resourceName: expense.description, userId: access.ownerUserId })
 

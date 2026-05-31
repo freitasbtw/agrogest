@@ -56,7 +56,7 @@ export async function DELETE(
     return jsonError("Nao foi possivel revogar o convite.", 500)
   }
 
-  revalidatePath("/farms")
+  revalidatePath("/fazendas")
   writeLog({
     action: "delete",
     actorUserId: auth.user.id,

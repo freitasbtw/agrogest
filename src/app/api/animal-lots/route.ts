@@ -124,11 +124,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonError("A API retornou um lote em formato inesperado.", 500)
   }
 
-  revalidatePath("/dashboard")
+  revalidatePath("/inicio")
 
-  revalidatePath("/management")
-  revalidatePath("/animals")
-  revalidatePath("/losses")
+  revalidatePath("/gestao")
+  revalidatePath("/animais")
+  revalidatePath("/perdas")
 
   writeLog({ action: "create", resourceType: "animal_lot", resourceId: response.data.lot.id, resourceName: response.data.lot.name, userId: context.user.id })
 

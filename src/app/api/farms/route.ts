@@ -79,10 +79,10 @@ export async function POST(
     return jsonError("Nao foi possivel criar a fazenda.", 500)
   }
 
-  revalidatePath("/dashboard")
+  revalidatePath("/inicio")
 
-  revalidatePath("/management")
-  revalidatePath("/farms")
+  revalidatePath("/gestao")
+  revalidatePath("/fazendas")
 
   writeLog({ action: "create", resourceType: "farm", resourceId: data.id, resourceName: data.name, userId: context.user.id })
 

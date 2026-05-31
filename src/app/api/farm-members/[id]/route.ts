@@ -90,7 +90,7 @@ export async function PATCH(
     return jsonError("Nao foi possivel atualizar o membro.", 500)
   }
 
-  revalidatePath("/farms")
+  revalidatePath("/fazendas")
   writeLog({
     action: "update",
     actorUserId: auth.user.id,
@@ -137,7 +137,7 @@ export async function DELETE(
     return jsonError("Nao foi possivel remover o membro.", 500)
   }
 
-  revalidatePath("/farms")
+  revalidatePath("/fazendas")
   writeLog({
     action: "delete",
     actorUserId: auth.user.id,

@@ -22,7 +22,7 @@ type AuthFormProps = {
 
 function safeNextPath(value: string | null): string {
   if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return "/dashboard"
+    return "/inicio"
   }
 
   return value

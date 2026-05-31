@@ -197,7 +197,7 @@ function DangerZoneTab() {
       }
 
       toast.success("Todos os dados foram removidos com sucesso.")
-      router.push("/dashboard")
+      router.push("/inicio")
       router.refresh()
     } catch {
       const message = "Erro ao conectar com o servidor."

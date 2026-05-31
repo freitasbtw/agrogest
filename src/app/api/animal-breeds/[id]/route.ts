@@ -147,10 +147,10 @@ export async function PATCH(
     )
   }
 
-  revalidatePath("/settings")
-  revalidatePath("/animals")
-  revalidatePath("/dashboard")
-  revalidatePath("/management")
+  revalidatePath("/configuracoes")
+  revalidatePath("/animais")
+  revalidatePath("/inicio")
+  revalidatePath("/gestao")
 
   writeLog({ action: "update", resourceType: "animal_breed", resourceId: data.id, resourceName: data.name, userId: auth.user.id })
 
@@ -189,10 +189,10 @@ export async function DELETE(
     )
   }
 
-  revalidatePath("/settings")
-  revalidatePath("/animals")
-  revalidatePath("/dashboard")
-  revalidatePath("/management")
+  revalidatePath("/configuracoes")
+  revalidatePath("/animais")
+  revalidatePath("/inicio")
+  revalidatePath("/gestao")
 
   writeLog({ action: "delete", resourceType: "animal_breed", resourceId: id.data, userId: auth.user.id })
 

@@ -83,7 +83,7 @@ function pageHref(filters: AuditFilters, page: number): string {
   if (filters.pageSize) params.set("pageSize", String(filters.pageSize))
   params.set("page", String(page))
 
-  return `/audit?${params.toString()}`
+  return `/auditoria?${params.toString()}`
 }
 
 export function AuditLogTable({
@@ -108,7 +108,7 @@ export function AuditLogTable({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <form
-          action="/audit"
+          action="/auditoria"
           className="grid gap-2 md:grid-cols-[minmax(180px,1fr)_160px_180px_120px_auto_auto]"
         >
           <div className="relative">
@@ -158,7 +158,7 @@ export function AuditLogTable({
           </select>
           <input name="page" type="hidden" value="1" />
           <Button type="submit">Filtrar</Button>
-          <Button nativeButton={false} render={<Link href="/audit" />} variant="outline">
+          <Button nativeButton={false} render={<Link href="/auditoria" />} variant="outline">
             Limpar
           </Button>
         </form>

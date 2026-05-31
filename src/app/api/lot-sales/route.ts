@@ -667,11 +667,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (parsed.data.average_live_weight_kg != null) {
     const response = await recordLotSaleWithoutRpc(context, parsed.data)
 
-    revalidatePath("/sales")
-    revalidatePath("/expenses")
-    revalidatePath("/dashboard")
-    revalidatePath("/management")
-    revalidatePath("/animals")
+    revalidatePath("/vendas")
+    revalidatePath("/despesas")
+    revalidatePath("/inicio")
+    revalidatePath("/gestao")
+    revalidatePath("/animais")
 
     if (response.ok) {
       writeLog({
@@ -699,11 +699,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (isMissingSupabaseFunction(error, "record_lot_sale")) {
       const response = await recordLotSaleWithoutRpc(context, parsed.data)
 
-      revalidatePath("/sales")
-      revalidatePath("/expenses")
-      revalidatePath("/dashboard")
-      revalidatePath("/management")
-      revalidatePath("/animals")
+      revalidatePath("/vendas")
+      revalidatePath("/despesas")
+      revalidatePath("/inicio")
+      revalidatePath("/gestao")
+      revalidatePath("/animais")
 
       return response
     }
@@ -731,11 +731,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     response.data.sale.quantity_sold
   )
 
-  revalidatePath("/sales")
-  revalidatePath("/expenses")
-  revalidatePath("/dashboard")
-  revalidatePath("/management")
-  revalidatePath("/animals")
+  revalidatePath("/vendas")
+  revalidatePath("/despesas")
+  revalidatePath("/inicio")
+  revalidatePath("/gestao")
+  revalidatePath("/animais")
 
   writeLog({ action: "create", resourceType: "lot_sale", resourceName: parsed.data.buyer_name, userId: context.user.id })
 
@@ -758,11 +758,11 @@ export async function PATCH(request: Request): Promise<NextResponse> {
 
   const response = await updateLotSaleWithoutRpc(context, parsed.data)
 
-  revalidatePath("/sales")
-  revalidatePath("/expenses")
-  revalidatePath("/dashboard")
-  revalidatePath("/management")
-  revalidatePath("/animals")
+  revalidatePath("/vendas")
+  revalidatePath("/despesas")
+  revalidatePath("/inicio")
+  revalidatePath("/gestao")
+  revalidatePath("/animais")
 
   if (response.ok) {
     writeLog({
@@ -802,11 +802,11 @@ export async function DELETE(request: Request): Promise<NextResponse> {
     if (isMissingSupabaseFunction(error, "undo_lot_sale")) {
       const response = await undoLotSaleWithoutRpc(context, parsed.data.sale_id)
 
-      revalidatePath("/sales")
-      revalidatePath("/expenses")
-      revalidatePath("/dashboard")
-      revalidatePath("/management")
-      revalidatePath("/animals")
+      revalidatePath("/vendas")
+      revalidatePath("/despesas")
+      revalidatePath("/inicio")
+      revalidatePath("/gestao")
+      revalidatePath("/animais")
 
       return response
     }
@@ -831,11 +831,11 @@ export async function DELETE(request: Request): Promise<NextResponse> {
     response.data.sale.quantity_sold
   )
 
-  revalidatePath("/sales")
-  revalidatePath("/expenses")
-  revalidatePath("/dashboard")
-  revalidatePath("/management")
-  revalidatePath("/animals")
+  revalidatePath("/vendas")
+  revalidatePath("/despesas")
+  revalidatePath("/inicio")
+  revalidatePath("/gestao")
+  revalidatePath("/animais")
 
   writeLog({ action: "delete", resourceType: "lot_sale", userId: context.user.id })
 

@@ -52,11 +52,11 @@ type NavItem = {
 }
 
 const primaryNavItems: NavItem[] = [
-  { href: "/dashboard", icon: LayoutDashboardIcon, label: "Dashboard", scope: "dashboard" },
-  { href: "/analytics", icon: BarChart3Icon, label: "Análises", scope: "analytics" },
-  { href: "/farms", icon: MapPinnedIcon, label: "Fazendas", scope: "farms" },
+  { href: "/inicio", icon: LayoutDashboardIcon, label: "Início", scope: "dashboard" },
+  { href: "/analises", icon: BarChart3Icon, label: "Análises", scope: "analytics" },
+  { href: "/fazendas", icon: MapPinnedIcon, label: "Fazendas", scope: "farms" },
   {
-    href: "/management",
+    href: "/gestao",
     icon: PanelsTopLeftIcon,
     label: "Gestão",
     scopes: ["animals", "losses", "expenses", "sales"],
@@ -64,9 +64,9 @@ const primaryNavItems: NavItem[] = [
 ]
 
 const secondaryNavItems: NavItem[] = [
-  { href: "/settings", icon: SlidersHorizontalIcon, label: "Parâmetros", scope: "settings" },
-  { href: "/audit", icon: ClipboardListIcon, label: "Logs", scope: "audit" },
-  { href: "/account", icon: UserIcon, label: "Conta" },
+  { href: "/configuracoes", icon: SlidersHorizontalIcon, label: "Parâmetros", scope: "settings" },
+  { href: "/auditoria", icon: ClipboardListIcon, label: "Logs", scope: "audit" },
+  { href: "/conta", icon: UserIcon, label: "Conta" },
 ]
 
 function getInitials(email: string) {
@@ -145,7 +145,7 @@ export function AppShell({
           {/* Left cluster: Logo + FarmViewSelect */}
           <div className="flex shrink-0 items-center gap-3 sm:gap-4">
             <Link
-              href={hrefWithFarmId("/dashboard", selectedFarmId)}
+              href={hrefWithFarmId("/inicio", selectedFarmId)}
               className="flex shrink-0 items-center transition-opacity hover:opacity-90"
             >
               <BrandMark

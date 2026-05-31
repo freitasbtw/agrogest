@@ -81,14 +81,14 @@ function buildSteps(counts: OnboardingCounts): OnboardingStep[] {
     {
       completed: counts.farms > 0,
       description: "Cadastre a propriedade que recebera os animais.",
-      href: "/farms",
+      href: "/fazendas",
       id: "farm",
       title: "Criar primeira fazenda",
     },
     {
       completed: hasAnimals,
       description: "Registre um animal unico ou um lote inicial.",
-      href: "/management?area=animals",
+      href: "/gestao?area=animals",
       id: "animals",
       title: "Adicionar animais ou lote",
     },

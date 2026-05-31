@@ -27,7 +27,7 @@ export function LogoutButton({ className, iconOnly, variant = "outline" }: Logou
     }
 
     toast.success("Sessao encerrada com sucesso.")
-    router.replace("/login")
+    router.replace("/entrar")
     router.refresh()
   }
 

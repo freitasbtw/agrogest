@@ -16,7 +16,7 @@ export const farmPermissionLabels: Record<FarmPermissionScope, string> = {
   analytics: "Analises",
   animals: "Animais",
   audit: "Logs",
-  dashboard: "Dashboard",
+  dashboard: "Inicio",
   expenses: "Despesas",
   farms: "Fazendas",
   losses: "Baixas",
@@ -37,15 +37,15 @@ export const farmPermissionDescriptions: Record<FarmPermissionScope, string> = {
 }
 
 export const farmPermissionHref: Record<FarmPermissionScope, string> = {
-  analytics: "/analytics",
-  animals: "/animals",
-  audit: "/audit",
-  dashboard: "/dashboard",
-  expenses: "/expenses",
-  farms: "/farms",
-  losses: "/losses",
-  sales: "/sales",
-  settings: "/settings",
+  analytics: "/analises",
+  animals: "/animais",
+  audit: "/auditoria",
+  dashboard: "/inicio",
+  expenses: "/despesas",
+  farms: "/fazendas",
+  losses: "/perdas",
+  sales: "/vendas",
+  settings: "/configuracoes",
 }
 
 const writableScopes = new Set<FarmPermissionScope>([

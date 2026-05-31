@@ -238,7 +238,7 @@ export function InvitationAcceptCard({
       }
 
       toast.success("Convite aceito. A fazenda ja esta disponivel.")
-      router.replace("/dashboard")
+      router.replace("/inicio")
       router.refresh()
     } catch {
       const message = "Nao foi possivel conectar ao servidor."
@@ -256,7 +256,7 @@ export function InvitationAcceptCard({
         await supabase.auth.signOut()
       }
     } finally {
-      router.replace(`/login?next=/convites/${encodeURIComponent(token)}`)
+      router.replace(`/entrar?next=/convites/${encodeURIComponent(token)}`)
     }
   }
 
@@ -373,7 +373,7 @@ export function InvitationAcceptCard({
 
   const farm = preview.farm
   const inviter = preview.inviter
-  const loginHref = `/login?next=/convites/${encodeURIComponent(token)}`
+  const loginHref = `/entrar?next=/convites/${encodeURIComponent(token)}`
 
   return (
     <Card className="w-full max-w-lg shadow-sm">

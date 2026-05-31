@@ -146,11 +146,11 @@ export async function POST(
     )
   }
 
-  revalidatePath("/dashboard")
+  revalidatePath("/inicio")
 
-  revalidatePath("/management")
-  revalidatePath("/animals")
-  revalidatePath("/losses")
+  revalidatePath("/gestao")
+  revalidatePath("/animais")
+  revalidatePath("/perdas")
 
   writeLog({ action: "create", actorUserId: context.user.id, farmId: data.farm_id, resourceType: "animal", resourceId: data.id, resourceName: data.tag, userId: data.user_id })
 

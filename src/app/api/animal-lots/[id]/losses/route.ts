@@ -78,11 +78,11 @@ export async function POST(
     return jsonError("A API retornou uma baixa em formato inesperado.", 500)
   }
 
-  revalidatePath("/dashboard")
+  revalidatePath("/inicio")
 
-  revalidatePath("/management")
-  revalidatePath("/animals")
-  revalidatePath("/losses")
+  revalidatePath("/gestao")
+  revalidatePath("/animais")
+  revalidatePath("/perdas")
 
   writeLog({ action: "create", resourceType: "lot_loss", resourceId: id.data, userId: auth.user.id })
 

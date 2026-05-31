@@ -43,10 +43,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     )
   }
 
-  revalidatePath("/dashboard")
+  revalidatePath("/inicio")
 
-  revalidatePath("/management")
-  revalidatePath("/farms")
+  revalidatePath("/gestao")
+  revalidatePath("/fazendas")
 
   return NextResponse.json({ invitation: data })
 }

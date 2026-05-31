@@ -411,7 +411,7 @@ export function AnimalsManager(props: AnimalsManagerProps) {
             >
               Continuar cadastrando
             </Button>
-            <Button onClick={() => router.push("/dashboard")}>
+            <Button onClick={() => router.push("/inicio")}>
               Ver dashboard
             </Button>
           </DialogFooter>

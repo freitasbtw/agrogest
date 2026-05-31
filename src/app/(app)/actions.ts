@@ -13,6 +13,6 @@ export async function signOut(): Promise<void> {
   }
 
   revalidatePath("/", "layout")
-  redirect("/login")
+  redirect("/entrar")
 }
 

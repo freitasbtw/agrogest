@@ -27,7 +27,7 @@ export default function LoginPage() {
         Ainda não tem conta?{" "}
         <Link
           className="font-semibold text-foreground underline-offset-4 hover:underline"
-          href="/register"
+          href="/cadastro"
         >
           Criar conta
         </Link>

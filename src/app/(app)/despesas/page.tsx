@@ -15,5 +15,5 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
     query.set("farmId", farmId)
   }
 
-  redirect(`/management?${query.toString()}`)
+  redirect(`/gestao?${query.toString()}`)
 }

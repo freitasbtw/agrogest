@@ -56,9 +56,9 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     )
   }
 
-  revalidatePath("/dashboard")
+  revalidatePath("/inicio")
 
-  revalidatePath("/management")
+  revalidatePath("/gestao")
 
   return NextResponse.json({ onboarding: data })
 }

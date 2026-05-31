@@ -5,15 +5,15 @@ import { getSupabaseRuntimeConfig } from "@/lib/supabase/config"
 import type { Database } from "@/lib/supabase/database.types"
 
 const protectedRoutePrefixes = [
-  "/dashboard",
-  "/farms",
-  "/animals",
-  "/losses",
-  "/expenses",
-  "/sales",
-  "/settings",
+  "/inicio",
+  "/fazendas",
+  "/animais",
+  "/perdas",
+  "/despesas",
+  "/vendas",
+  "/configuracoes",
 ]
-const authRoutePrefixes = ["/login", "/register"]
+const authRoutePrefixes = ["/entrar", "/cadastro"]
 const apiMutationMethods = new Set(["DELETE", "PATCH", "POST", "PUT"])
 const apiJsonBodyMethods = new Set(["PATCH", "POST", "PUT"])
 const rateLimitWindowMs = 60_000
@@ -123,7 +123,7 @@ function redirectWithCookies(
 ): NextResponse {
   const redirectUrl = request.nextUrl.clone()
   redirectUrl.pathname = pathname
-  redirectUrl.search = pathname === "/login" ? `next=${request.nextUrl.pathname}` : ""
+  redirectUrl.search = pathname === "/entrar" ? `next=${request.nextUrl.pathname}` : ""
 
   const redirectResponse = NextResponse.redirect(redirectUrl)
   response.cookies.getAll().forEach((cookie) => {
@@ -171,11 +171,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   const pathname = request.nextUrl.pathname
 
   if (!isAuthenticated && startsWithAny(pathname, protectedRoutePrefixes)) {
-    return redirectWithCookies(request, response, "/login")
+    return redirectWithCookies(request, response, "/entrar")
   }
 
   if (isAuthenticated && startsWithAny(pathname, authRoutePrefixes)) {
-    return redirectWithCookies(request, response, "/dashboard")
+    return redirectWithCookies(request, response, "/inicio")
   }
 
   return response

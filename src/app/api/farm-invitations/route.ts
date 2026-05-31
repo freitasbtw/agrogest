@@ -133,7 +133,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const acceptUrl = new URL(`/convites/${token}`, request.url).toString()
 
-  revalidatePath("/farms")
+  revalidatePath("/fazendas")
   writeLog({
     action: "create",
     farmId: farm.id,

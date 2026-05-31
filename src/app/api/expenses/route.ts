@@ -113,9 +113,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonError("A API retornou uma despesa em formato inesperado.", 500)
   }
 
-  revalidatePath("/expenses")
-  revalidatePath("/dashboard")
-  revalidatePath("/management")
+  revalidatePath("/despesas")
+  revalidatePath("/inicio")
+  revalidatePath("/gestao")
 
   writeLog({ action: "create", resourceType: "expense", resourceName: parsed.data.description, userId: context.user.id })
 

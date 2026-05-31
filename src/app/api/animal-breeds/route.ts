@@ -98,10 +98,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     )
   }
 
-  revalidatePath("/settings")
-  revalidatePath("/animals")
-  revalidatePath("/dashboard")
-  revalidatePath("/management")
+  revalidatePath("/configuracoes")
+  revalidatePath("/animais")
+  revalidatePath("/inicio")
+  revalidatePath("/gestao")
 
   writeLog({ action: "create", resourceType: "animal_breed", resourceId: data.id, resourceName: data.name, userId: context.user.id })
 

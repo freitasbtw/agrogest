@@ -458,7 +458,7 @@ export function DashboardOnboarding({ state }: DashboardOnboardingProps) {
                 em grupo com registros individuais gerados automaticamente.
                 Depois do primeiro cadastro, o onboarding será concluído.
               </p>
-              <Button className="mt-4" onClick={() => goTo("/animals")}>
+              <Button className="mt-4" onClick={() => goTo("/animais")}>
                 Ir para Animais
                 <ArrowRightIcon data-icon="inline-end" />
               </Button>

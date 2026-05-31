@@ -172,11 +172,11 @@ export async function PATCH(
     )
   }
 
-  revalidatePath("/dashboard")
+  revalidatePath("/inicio")
 
-  revalidatePath("/management")
-  revalidatePath("/animals")
-  revalidatePath("/losses")
+  revalidatePath("/gestao")
+  revalidatePath("/animais")
+  revalidatePath("/perdas")
 
   writeLog({ action: "update", actorUserId: auth.user.id, farmId: data.farm_id, resourceType: "animal_lot", resourceId: data.id, resourceName: data.name, userId: data.user_id })
 
@@ -242,11 +242,11 @@ export async function DELETE(
     )
   }
 
-  revalidatePath("/dashboard")
+  revalidatePath("/inicio")
 
-  revalidatePath("/management")
-  revalidatePath("/animals")
-  revalidatePath("/losses")
+  revalidatePath("/gestao")
+  revalidatePath("/animais")
+  revalidatePath("/perdas")
 
   writeLog({ action: "delete", actorUserId: auth.user.id, farmId: access.farmId, resourceType: "animal_lot", resourceId: id.data, userId: access.ownerUserId })
 

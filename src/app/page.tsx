@@ -208,7 +208,7 @@ export default function HomePage() {
               <Reveal delay={200}>
                 <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
                   <Link
-                    href="/register"
+                    href="/cadastro"
                     className="group inline-flex h-12 items-center justify-center gap-1.5 rounded-lg bg-white px-6 text-sm font-semibold text-foreground shadow-lg transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                   >
                     Criar minha conta
@@ -641,7 +641,7 @@ export default function HomePage() {
                 </Reveal>
                 <Reveal delay={200}>
                   <Link
-                    href="/register"
+                    href="/cadastro"
                     className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition hover:text-primary/80"
                   >
                     Criar conta e testar
@@ -719,7 +719,7 @@ export default function HomePage() {
                   </p>
                   <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
                     <Link
-                      href="/register"
+                      href="/cadastro"
                       className="group inline-flex h-12 items-center justify-center gap-1.5 rounded-lg bg-[#ff6f1e] px-6 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-[#e85f13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c502f]"
                     >
                       Criar conta agora
@@ -729,7 +729,7 @@ export default function HomePage() {
                       />
                     </Link>
                     <Link
-                      href="/login"
+                      href="/entrar"
                       className="inline-flex h-12 items-center justify-center rounded-lg border border-white/25 bg-white/5 px-5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c502f]"
                     >
                       Entrar no painel
@@ -783,12 +783,12 @@ export default function HomePage() {
               </p>
               <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
                 <li>
-                  <Link href="/login" className="transition hover:text-foreground">
+                  <Link href="/entrar" className="transition hover:text-foreground">
                     Entrar
                   </Link>
                 </li>
                 <li>
-                  <Link href="/register" className="transition hover:text-foreground">
+                  <Link href="/cadastro" className="transition hover:text-foreground">
                     Criar conta
                   </Link>
                 </li>

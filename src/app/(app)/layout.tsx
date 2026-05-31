@@ -24,7 +24,7 @@ export default async function ProtectedLayout({ children }: ProtectedLayoutProps
   const { data, error } = await supabase.auth.getClaims()
 
   if (error || data?.claims === undefined) {
-    redirect("/login")
+    redirect("/entrar")
   }
 
   const [accessProfile, farmsResult] = await Promise.all([

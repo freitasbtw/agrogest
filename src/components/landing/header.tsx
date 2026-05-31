@@ -145,7 +145,7 @@ export function LandingHeader() {
 
         <div className="hidden items-center gap-2 md:flex">
           <Link
-            href="/login"
+            href="/entrar"
             className={cn(
               "rounded-md px-3 py-1.5 text-sm font-medium transition",
               scrolled
@@ -156,7 +156,7 @@ export function LandingHeader() {
             Entrar
           </Link>
           <Link
-            href="/register"
+            href="/cadastro"
             className="group inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             Começar agora
@@ -215,14 +215,14 @@ export function LandingHeader() {
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Link
-              href="/login"
+              href="/entrar"
               onClick={() => setOpen(false)}
               className="inline-flex h-11 items-center justify-center rounded-lg border border-border bg-card text-sm font-semibold text-foreground"
             >
               Entrar
             </Link>
             <Link
-              href="/register"
+              href="/cadastro"
               onClick={() => setOpen(false)}
               className="inline-flex h-11 items-center justify-center rounded-lg bg-foreground text-sm font-semibold text-background"
             >

@@ -32,7 +32,7 @@ export default function RegisterPage() {
         <span>Ja tem conta?</span>
         <Link
           className="font-medium text-primary underline-offset-4 hover:underline"
-          href="/login"
+          href="/entrar"
         >
           Entrar
         </Link>

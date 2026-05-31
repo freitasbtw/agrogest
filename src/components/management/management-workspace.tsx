@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
+  ArrowLeftIcon,
   BeefIcon,
   CircleDollarSignIcon,
   HistoryIcon,
@@ -119,7 +120,14 @@ type ManagementWorkspaceProps = {
   initialArea?: string
 }
 
-type ActionDialog = "animal" | "lot" | "loss" | "expense" | "sale" | null
+type ActionDialog =
+  | "animalChoice"
+  | "animal"
+  | "lot"
+  | "loss"
+  | "expense"
+  | "sale"
+  | null
 type DetailTab = "summary" | "animals" | "losses" | "expenses" | "sales"
 type WorkspaceMode = "lots" | "animals" | "history"
 type LotStatusFilter = "all" | "active" | "closed"
@@ -222,6 +230,7 @@ export function ManagementWorkspace({
   const [statusFilter, setStatusFilter] = useState<LotStatusFilter>("active")
   const [search, setSearch] = useState("")
   const [actionDialog, setActionDialog] = useState<ActionDialog>(null)
+  const [fromChoice, setFromChoice] = useState(false)
 
   const readableScopes = useMemo(
     () => new Set(access.readableScopes),
@@ -403,15 +412,23 @@ export function ManagementWorkspace({
   )
 
   function openAction(action: Exclude<ActionDialog, null>) {
+    setFromChoice(false)
     setActionDialog(action)
     if (action === "loss") setDetailTab("losses")
     if (action === "expense") setDetailTab("expenses")
     if (action === "sale") setDetailTab("sales")
-    if (action === "animal" || action === "lot") setDetailTab("animals")
+    if (action === "animal" || action === "lot" || action === "animalChoice")
+      setDetailTab("animals")
   }
 
   function closeAction() {
     setActionDialog(null)
+    setFromChoice(false)
+  }
+
+  function pickAnimalKind(kind: "animal" | "lot") {
+    setFromChoice(true)
+    setActionDialog(kind)
   }
 
   function refreshServerState() {
@@ -469,26 +486,15 @@ export function ManagementWorkspace({
               </div>
               <div className="flex flex-wrap gap-2">
                 {canRead("animals") && (
-                  <>
-                    <Button
-                      disabled={!canWrite("animals")}
-                      onClick={() => openAction("animal")}
-                      size="sm"
-                      variant="outline"
-                    >
-                      <BeefIcon data-icon="inline-start" />
-                      Cadastrar animal
-                    </Button>
-                    <Button
-                      disabled={!canWrite("animals")}
-                      onClick={() => openAction("lot")}
-                      size="sm"
-                      variant="outline"
-                    >
-                      <LayersIcon data-icon="inline-start" />
-                      Cadastrar lote
-                    </Button>
-                  </>
+                  <Button
+                    disabled={!canWrite("animals")}
+                    onClick={() => openAction("animalChoice")}
+                    size="sm"
+                    variant="outline"
+                  >
+                    <BeefIcon data-icon="inline-start" />
+                    Cadastrar animal
+                  </Button>
                 )}
                 {canRead("losses") && (
                   <Button
@@ -634,17 +640,23 @@ export function ManagementWorkspace({
           <DialogHeader>
             <DialogTitle>{actionTitle(actionDialog)}</DialogTitle>
             <DialogDescription>
-              {selectedLot
-                ? `Contexto atual: ${selectedLot.name}.`
-                : "Sem lote selecionado; escolha o destino dentro do formulario."}
+              {actionDialog === "animalChoice"
+                ? "Escolha como deseja cadastrar no rebanho."
+                : selectedLot
+                  ? `Contexto atual: ${selectedLot.name}.`
+                  : "Sem lote selecionado; escolha o destino dentro do formulario."}
             </DialogDescription>
           </DialogHeader>
 
+          {actionDialog === "animalChoice" && (
+            <AnimalKindPicker onPick={pickAnimalKind} />
+          )}
           {actionDialog === "animal" && (
             <AnimalForm
               breeds={data.breeds}
               farms={data.farms}
               lots={lots}
+              onBack={fromChoice ? () => setActionDialog("animalChoice") : undefined}
               onCreated={(animal) => {
                 setAnimals((current) => prependItem(current, animal))
                 refreshServerState()
@@ -657,6 +669,7 @@ export function ManagementWorkspace({
             <LotForm
               breeds={data.breeds}
               farms={data.farms}
+              onBack={fromChoice ? () => setActionDialog("animalChoice") : undefined}
               onCreated={({ animals: createdAnimals, lot }) => {
                 setLots((current) => prependItem(current, lot))
                 if (createdAnimals.length) {
@@ -735,6 +748,65 @@ function MetricBlock({ label, value }: { label: string; value: string }) {
         {value}
       </div>
     </div>
+  )
+}
+
+function AnimalKindPicker({
+  onPick,
+}: {
+  onPick: (kind: "animal" | "lot") => void
+}) {
+  return (
+    <div className="grid gap-4 py-2 sm:grid-cols-2">
+      <AnimalKindCard
+        description="Uma cabeca por vez, com identificacao, peso e custo proprios."
+        glyph={<BeefIcon className="size-9" />}
+        onClick={() => onPick("animal")}
+        title="Animal unico"
+      />
+      <AnimalKindCard
+        description="Varias cabecas de uma vez, compartilhando os mesmos dados de entrada."
+        glyph={
+          <span className="flex items-end justify-center gap-0.5">
+            <BeefIcon className="size-5 opacity-50" />
+            <BeefIcon className="size-8" />
+            <BeefIcon className="size-5 opacity-50" />
+          </span>
+        }
+        onClick={() => onPick("lot")}
+        title="Lote"
+      />
+    </div>
+  )
+}
+
+function AnimalKindCard({
+  description,
+  glyph,
+  onClick,
+  title,
+}: {
+  description: string
+  glyph: React.ReactNode
+  onClick: () => void
+  title: string
+}) {
+  return (
+    <button
+      className={cn(
+        "group flex flex-col items-center gap-3 rounded-xl border bg-card p-6 text-center transition-colors",
+        "hover:border-primary hover:bg-accent/40",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      )}
+      onClick={onClick}
+      type="button"
+    >
+      <span className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
+        {glyph}
+      </span>
+      <span className="font-heading text-base font-semibold">{title}</span>
+      <span className="text-sm text-muted-foreground">{description}</span>
+    </button>
   )
 }
 
@@ -1369,7 +1441,8 @@ function CompactSalesList({
 }
 
 function actionTitle(action: ActionDialog): string {
-  if (action === "animal") return "Cadastrar animal"
+  if (action === "animalChoice") return "Cadastrar animal"
+  if (action === "animal") return "Cadastrar animal unico"
   if (action === "lot") return "Cadastrar lote"
   if (action === "loss") return "Registrar baixa"
   if (action === "expense") return "Lancar despesa"
@@ -1381,12 +1454,14 @@ function AnimalForm({
   breeds,
   farms,
   lots,
+  onBack,
   onCreated,
   selectedLot,
 }: {
   breeds: AnimalBreed[]
   farms: Farm[]
   lots: AnimalLot[]
+  onBack?: () => void
   onCreated: (animal: Animal) => void
   selectedLot: AnimalLot | null
 }) {
@@ -1629,6 +1704,18 @@ function AnimalForm({
         </div>
       </FieldGroup>
       <DialogFooter>
+        {onBack && (
+          <Button
+            className="sm:mr-auto"
+            disabled={isPending}
+            onClick={onBack}
+            type="button"
+            variant="ghost"
+          >
+            <ArrowLeftIcon data-icon="inline-start" />
+            Voltar
+          </Button>
+        )}
         <DialogClose disabled={isPending}>Cancelar</DialogClose>
         <Button disabled={isPending} type="submit">
           {isPending ? <LoaderCircleIcon data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
@@ -1642,11 +1729,13 @@ function AnimalForm({
 function LotForm({
   breeds,
   farms,
+  onBack,
   onCreated,
   selectedFarmId,
 }: {
   breeds: AnimalBreed[]
   farms: Farm[]
+  onBack?: () => void
   onCreated: (payload: { animals: Animal[]; lot: AnimalLot }) => void
   selectedFarmId: string | null
 }) {
@@ -1887,6 +1976,18 @@ function LotForm({
         Custo inicial estimado: {formatCurrency(initialCost)}
       </div>
       <DialogFooter>
+        {onBack && (
+          <Button
+            className="sm:mr-auto"
+            disabled={isPending}
+            onClick={onBack}
+            type="button"
+            variant="ghost"
+          >
+            <ArrowLeftIcon data-icon="inline-start" />
+            Voltar
+          </Button>
+        )}
         <DialogClose disabled={isPending}>Cancelar</DialogClose>
         <Button disabled={isPending} type="submit">
           {isPending ? <LoaderCircleIcon data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}

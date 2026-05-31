@@ -168,7 +168,7 @@ function buildProducerSummaryCards(
   return [
     {
       description: "Cabeças no rebanho",
-      href: "/animals",
+      href: "/animais",
       icon: BeefIcon,
       label: "Total de animais",
       tone: metrics.recentEntryCount > 0 ? "good" : "neutral",
@@ -182,7 +182,7 @@ function buildProducerSummaryCards(
     },
     {
       description: `${formatInteger(activeCycles.length)} ${activeCycles.length === 1 ? "lote ativo" : "lotes ativos"}`,
-      href: "/analytics",
+      href: "/analises",
       icon: DollarSignIcon,
       label: "Custo/@ consolidado",
       tone: "neutral",
@@ -194,7 +194,7 @@ function buildProducerSummaryCards(
         ? "Resultado parcial dos ciclos"
         : "Sem lotes ativos",
       highlightValue: hasActiveCycles,
-      href: "/analytics",
+      href: "/analises",
       icon: ArrowUpRightIcon,
       label: "Margem atual",
       tone: marginTone,
@@ -208,7 +208,7 @@ function buildProducerSummaryCards(
     },
     {
       description: "Preço mínimo médio dos lotes ativos",
-      href: "/sales",
+      href: "/vendas",
       icon: FlagIcon,
       label: "Break-even",
       tone: "neutral",
@@ -478,7 +478,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         ) : (
           <div className="rounded-xl border border-dashed bg-card">
             <EmptyState
-              action={{ href: "/animals", label: "Cadastrar primeiro lote" }}
+              action={{ href: "/animais", label: "Cadastrar primeiro lote" }}
               description="Cadastre seu primeiro lote para acompanhar dias no cocho, custo por cabeça e resultado parcial em tempo real."
               icon={LayersIcon}
               title="Nenhum lote cadastrado"

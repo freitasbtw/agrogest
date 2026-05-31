@@ -14,7 +14,7 @@ export default function NotFound() {
         </p>
       </div>
       <Link
-        href="/dashboard"
+        href="/inicio"
         className={cn(buttonVariants({ size: "lg", variant: "default" }))}
       >
         Voltar ao inicio
