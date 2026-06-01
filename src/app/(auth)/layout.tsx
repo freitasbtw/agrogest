@@ -3,6 +3,7 @@ import Link from "next/link"
 import { CheckIcon } from "lucide-react"
 
 import { BrandMark } from "@/components/brand-mark"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 type AuthLayoutProps = {
   children: React.ReactNode
@@ -71,6 +72,9 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
 
       {/* RIGHT — form panel */}
       <main className="relative flex min-h-dvh flex-col bg-background px-4 py-10 sm:px-6 lg:px-10">
+        <div className="absolute right-4 top-4 z-10 sm:right-6 lg:right-8">
+          <ThemeToggle variant="button" />
+        </div>
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center gap-8">
           <div className="flex justify-center lg:hidden">
             <Link href="/">

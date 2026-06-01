@@ -43,7 +43,10 @@ type LotMarginPanelProps = {
 const chartConfig = {
   allocatedExpenses: { color: "#ff6f1e", label: "Despesas" },
   deficit: { color: "oklch(0.577 0.245 27.325)", label: "Deficit" },
-  initialCost: { color: "#0c502f", label: "Custo inicial" },
+  initialCost: {
+    theme: { light: "#0c502f", dark: "#5ec27e" },
+    label: "Custo inicial",
+  },
   margin: { color: "#00bf63", label: "Margem" },
 } satisfies ChartConfig
 

@@ -10,6 +10,7 @@ import {
 import { ArrowRightIcon, MenuIcon, XIcon } from "lucide-react"
 
 import { BrandMark } from "@/components/brand-mark"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { cn } from "@/lib/utils"
 
 const NAV = [
@@ -144,6 +145,10 @@ export function LandingHeader() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
+          <ThemeToggle
+            variant="button"
+            tone={scrolled ? "default" : "onDark"}
+          />
           <Link
             href="/entrar"
             className={cn(
@@ -212,6 +217,11 @@ export function LandingHeader() {
               </a>
             ))}
           </nav>
+
+          <div className="mt-4 flex items-center justify-between">
+            <span className="text-sm font-medium text-foreground">Tema</span>
+            <ThemeToggle variant="segmented" />
+          </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Link

@@ -48,7 +48,10 @@ type ProjectedCashFlowPanelProps = {
 }
 
 const chartConfig = {
-  cumulativeBalance: { color: "#0c502f", label: "Saldo acumulado" },
+  cumulativeBalance: {
+    theme: { light: "#0c502f", dark: "#5ec27e" },
+    label: "Saldo acumulado",
+  },
   inflow: { color: "#00bf63", label: "Entradas" },
   totalOutflow: { color: "#ff6f1e", label: "Saidas" },
 } satisfies ChartConfig

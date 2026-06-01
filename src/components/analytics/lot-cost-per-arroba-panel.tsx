@@ -53,7 +53,13 @@ type LotCostPerArrobaPanelProps = {
   sales: LotCostPerArrobaSaleInput[]
 }
 
-const lineColors = ["#0c502f", "#ff6f1e", "#00bf63", "#3b82f6"]
+// Tokens de gráfico do tema (claro/escuro) para legibilidade em ambos os modos.
+const lineColors = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+]
 
 const statusLabels: Record<LotCostPerArrobaStatus, string> = {
   acima_meta: "Acima da meta",

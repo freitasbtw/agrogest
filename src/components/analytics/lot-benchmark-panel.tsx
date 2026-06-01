@@ -56,7 +56,7 @@ type LotBenchmarkPanelProps = {
 }
 
 const chartConfig = {
-  value: { color: "#0c502f", label: "Valor" },
+  value: { theme: { light: "#0c502f", dark: "#5ec27e" }, label: "Valor" },
 } satisfies ChartConfig
 
 const metricLabels: Record<RankingMetric, string> = {

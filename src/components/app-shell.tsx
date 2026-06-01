@@ -18,6 +18,7 @@ import { useEffect, useState } from "react"
 import { AiChatWidget } from "@/components/ai-chat-widget"
 import { LogoutButton } from "@/components/auth/logout-button"
 import { BrandMark } from "@/components/brand-mark"
+import { ThemeToggle } from "@/components/theme-toggle"
 import {
   FarmViewSelect,
   type FarmViewOption,
@@ -140,6 +141,12 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
+      <a
+        href="#conteudo-principal"
+        className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-3 focus-visible:z-50 focus-visible:rounded-md focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:text-primary-foreground focus-visible:shadow-lg focus-visible:outline-none"
+      >
+        Pular para o conteúdo
+      </a>
       <header className="sticky top-0 z-40 w-full border-b border-sidebar-border bg-sidebar text-sidebar-foreground shadow-sm">
         <div className="relative flex h-[4.5rem] w-full items-center gap-3 pl-0 pr-4 sm:gap-4 sm:pl-1 sm:pr-6 lg:pl-2 lg:pr-8">
           {/* Left cluster: Logo + FarmViewSelect */}
@@ -214,6 +221,13 @@ export function AppShell({
                       />
                     ))}
                   </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <div className="flex items-center justify-between gap-2 px-1.5 py-1">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Tema
+                    </span>
+                    <ThemeToggle variant="segmented" />
+                  </div>
                   <DropdownMenuSeparator />
                   <div className="p-1">
                     <LogoutButton
@@ -311,6 +325,12 @@ export function AppShell({
                   )
                 })}
               </nav>
+              <div className="flex items-center justify-between gap-3 border-t border-sidebar-border px-4 py-3">
+                <span className="text-sm font-medium text-sidebar-foreground/85">
+                  Tema
+                </span>
+                <ThemeToggle variant="segmented" tone="onDark" />
+              </div>
               <div className="border-t border-sidebar-border p-3">
                 <LogoutButton
                   className="w-full justify-start text-sidebar-foreground/85 hover:bg-white/10 hover:text-white"
@@ -322,7 +342,11 @@ export function AppShell({
         )}
       </header>
 
-      <main className="flex min-w-0 flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+      <main
+        id="conteudo-principal"
+        tabIndex={-1}
+        className="flex min-w-0 flex-1 flex-col px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8 lg:py-10"
+      >
         {children}
       </main>
       <AiChatWidget />

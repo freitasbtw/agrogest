@@ -20,11 +20,13 @@ type DashboardChartsProps = {
   speciesChart: Array<{ species: string; total: number }>
 }
 
-/* Cores da identidade visual AgroGest */
-const BRAND_GREEN_DARK = "#0c502f"
-const BRAND_ORANGE = "#ff6f1e"
-const BRAND_GREEN_VIVID = "#00bf63"
-const BRAND_DESTRUCTIVE = "oklch(0.577 0.245 27.325)"
+/* Tokens de gráfico do tema (mapeados à identidade visual AgroGest).
+   Usam var(--chart-*), que possuem variantes para tema claro e escuro,
+   garantindo contraste/legibilidade nos dois modos. */
+const BRAND_GREEN_DARK = "var(--chart-1)"
+const BRAND_ORANGE = "var(--chart-2)"
+const BRAND_GREEN_VIVID = "var(--chart-3)"
+const BRAND_DESTRUCTIVE = "var(--destructive)"
 
 const healthStatusColor: Record<string, string> = {
   saudavel: BRAND_GREEN_VIVID,
@@ -37,8 +39,8 @@ const speciesColors = [
   BRAND_GREEN_DARK,
   BRAND_ORANGE,
   BRAND_GREEN_VIVID,
-  "#3b82f6",
-  "#8b5cf6",
+  "var(--chart-4)",
+  "var(--chart-5)",
 ]
 
 const healthChartConfig = {

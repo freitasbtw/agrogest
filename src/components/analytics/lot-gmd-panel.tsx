@@ -49,7 +49,10 @@ type LotGmdPanelProps = {
 }
 
 const chartConfig = {
-  observedWeightKg: { color: "#0c502f", label: "Peso vivo real" },
+  observedWeightKg: {
+    theme: { light: "#0c502f", dark: "#5ec27e" },
+    label: "Peso vivo real",
+  },
   targetWeightKg: { color: "#ff6f1e", label: "Peso meta" },
 } satisfies ChartConfig
 
