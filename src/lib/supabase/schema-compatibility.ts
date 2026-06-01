@@ -15,6 +15,11 @@ export const expectedSupabaseMigrations = [
   "20260512120000_create_user_onboarding",
   "20260513120000_clear_user_data_rpc",
   "20260514120000_seed_default_bovine_breeds",
+  "20260515130000_add_lot_sale_live_weight",
+  "20260519120000_farm_collaboration_invites",
+  "20260520120000_farm_invitation_preview",
+  "20260529120000_rate_limits",
+  "20260531120000_fix_expense_owner_uuid_aggregate",
 ] as const
 
 export const expectedLatestSupabaseMigration =

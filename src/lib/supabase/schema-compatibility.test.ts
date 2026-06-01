@@ -9,7 +9,7 @@ import {
 describe("schema compatibility catalog", () => {
   it("mantem a ultima migration esperada explicita", () => {
     expect(expectedLatestSupabaseMigration).toBe(
-      "20260514120000_seed_default_bovine_breeds"
+      "20260531120000_fix_expense_owner_uuid_aggregate"
     )
   })
 

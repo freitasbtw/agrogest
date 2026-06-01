@@ -8,7 +8,7 @@ Este projeto usa as migrations em `supabase/migrations` como fonte de verdade. A
    - Conferir `.env.local` e `supabase/.temp/project-ref`.
    - O ref esperado para este checkout deve ser validado antes de aplicar DDL.
 2. Conferir migrations aplicadas no Supabase remoto.
-   - A ultima migration esperada e `20260513120000_clear_user_data_rpc`.
+   - A ultima migration esperada e `20260531120000_fix_expense_owner_uuid_aggregate`.
    - Todas as entries em `expectedSupabaseMigrations` devem aparecer no historico remoto.
 3. Fazer uma checagem de objeto, nao apenas de arquivo.
    - Tabelas: `animal_lots`, `animals`, `expenses`, `expense_allocations`, `lot_sales`, `activity_logs`, `sale_price_references`, `user_onboarding`.
