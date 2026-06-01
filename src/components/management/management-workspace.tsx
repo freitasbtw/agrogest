@@ -10,6 +10,7 @@ import {
   LayersIcon,
   LayoutListIcon,
   LoaderCircleIcon,
+  PencilIcon,
   PlusIcon,
   ReceiptTextIcon,
   SearchIcon,
@@ -79,9 +80,11 @@ import {
   animalLotCreateResponseSchema,
   animalLotEntryTypeLabels,
   animalLotEntryTypes,
+  animalLotLossMutationResponseSchema,
   animalLotLossResponseSchema,
   animalLotSexLabels,
   animalLotSexes,
+  animalLossMutationResponseSchema,
   animalLossResponseSchema,
   animalResponseSchema,
   animalSpecies,
@@ -141,6 +144,19 @@ type HistoryRow = {
   source: "loss" | "expense" | "sale"
   sublabel: string
 }
+
+type LossEditTarget =
+  | { loss: AnimalLotLoss; source: "lot" }
+  | { loss: AnimalLoss; source: "animal" }
+
+type LossEditResult =
+  | { loss: AnimalLotLoss; lot: AnimalLot; source: "lot" }
+  | {
+      animal?: Animal | null
+      loss: AnimalLoss
+      lot?: AnimalLot | null
+      source: "animal"
+    }
 
 const managementAreas = ["animals", "losses", "expenses", "sales"] as const
 const noFarmValue = "sem-fazenda"
@@ -230,6 +246,9 @@ export function ManagementWorkspace({
   const [statusFilter, setStatusFilter] = useState<LotStatusFilter>("active")
   const [search, setSearch] = useState("")
   const [actionDialog, setActionDialog] = useState<ActionDialog>(null)
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
+  const [editingLoss, setEditingLoss] = useState<LossEditTarget | null>(null)
+  const [editingSale, setEditingSale] = useState<LotSale | null>(null)
   const [fromChoice, setFromChoice] = useState(false)
 
   const readableScopes = useMemo(
@@ -461,6 +480,119 @@ export function ManagementWorkspace({
     toast.success("Venda desfeita com sucesso.")
   }
 
+  function handleExpenseUpdated(payload: {
+    allocations: ExpenseAllocation[]
+    expense: Expense
+  }) {
+    setExpenses((current) => replaceById(current, payload.expense))
+    setAllocations((current) => [
+      ...payload.allocations,
+      ...current.filter(
+        (allocation) => allocation.expense_id !== payload.expense.id
+      ),
+    ])
+    setEditingExpense(null)
+    refreshServerState()
+  }
+
+  async function deleteExpense(expense: Expense) {
+    const response = await fetch(`/api/expenses/${expense.id}`, {
+      method: "DELETE",
+    })
+    const body = await readResponseJson(response)
+
+    if (!response.ok) {
+      toast.error(apiErrorMessage(body, "Nao foi possivel remover a despesa."))
+      return
+    }
+
+    setExpenses((current) => removeById(current, expense.id))
+    setAllocations((current) =>
+      current.filter((allocation) => allocation.expense_id !== expense.id)
+    )
+    if (editingExpense?.id === expense.id) {
+      setEditingExpense(null)
+    }
+    refreshServerState()
+    toast.success("Despesa excluida com sucesso.")
+  }
+
+  function handleLossUpdated(payload: LossEditResult) {
+    if (payload.source === "lot") {
+      setLotLosses((current) => replaceById(current, payload.loss))
+      setLots((current) => replaceById(current, payload.lot))
+    } else {
+      setAnimalLosses((current) => replaceById(current, payload.loss))
+      if (payload.animal) {
+        setAnimals((current) => replaceOrPrepend(current, payload.animal!))
+      }
+      if (payload.lot) {
+        setLots((current) => replaceById(current, payload.lot!))
+      }
+    }
+
+    setEditingLoss(null)
+    refreshServerState()
+  }
+
+  async function deleteLoss(target: LossEditTarget) {
+    const endpoint =
+      target.source === "lot"
+        ? `/api/animal-lot-losses/${target.loss.id}`
+        : `/api/animal-losses/${target.loss.id}`
+    const response = await fetch(endpoint, { method: "DELETE" })
+    const body = await readResponseJson(response)
+
+    if (!response.ok) {
+      toast.error(apiErrorMessage(body, "Nao foi possivel excluir a baixa."))
+      return
+    }
+
+    if (target.source === "lot") {
+      const parsed = animalLotLossMutationResponseSchema.safeParse(body)
+
+      if (!parsed.success) {
+        toast.error("A API retornou uma baixa em formato inesperado.")
+        return
+      }
+
+      setLotLosses((current) => removeById(current, parsed.data.loss.id))
+      setLots((current) => replaceById(current, parsed.data.lot))
+    } else {
+      const parsed = animalLossMutationResponseSchema.safeParse(body)
+
+      if (!parsed.success) {
+        toast.error("A API retornou uma baixa em formato inesperado.")
+        return
+      }
+
+      setAnimalLosses((current) => removeById(current, parsed.data.loss.id))
+      if (parsed.data.animal) {
+        setAnimals((current) => replaceOrPrepend(current, parsed.data.animal!))
+      }
+      if (parsed.data.lot) {
+        setLots((current) => replaceById(current, parsed.data.lot!))
+      }
+    }
+
+    if (
+      editingLoss?.source === target.source &&
+      editingLoss.loss.id === target.loss.id
+    ) {
+      setEditingLoss(null)
+    }
+    refreshServerState()
+    toast.success("Baixa excluida com sucesso.")
+  }
+
+  function handleSaleUpdated(payload: { lot: AnimalLot; sale: LotSale }) {
+    setSales((current) => replaceById(current, payload.sale))
+    setLots((current) => replaceById(current, payload.lot))
+    setSelectedLotId(payload.lot.id)
+    setEditingSale(null)
+    refreshServerState()
+  }
+
   const selectedRow = selectedLotId ? lotRowById.get(selectedLotId) : null
 
   return (
@@ -623,12 +755,18 @@ export function ManagementWorkspace({
           animalLosses={selectedLotLosses.animal}
           breedNameById={breedNameById}
           canRead={canRead}
+          canWrite={canWrite}
+          deleteExpense={deleteExpense}
+          deleteLoss={deleteLoss}
           deleteSale={deleteSale}
           detailTab={detailTab}
           expenseById={expenseById}
           lot={selectedLot}
           lotLosses={selectedLotLosses.lot}
           onAction={openAction}
+          onEditExpense={setEditingExpense}
+          onEditLoss={setEditingLoss}
+          onEditSale={setEditingSale}
           row={selectedRow}
           sales={selectedLotSales}
           setDetailTab={setDetailTab}
@@ -731,6 +869,60 @@ export function ManagementWorkspace({
               }}
               selectedLot={selectedLot?.quantity ? selectedLot : null}
             />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={editingExpense !== null}
+        onOpenChange={(open) => !open && setEditingExpense(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar despesa</DialogTitle>
+            <DialogDescription>
+              Ajuste descricao, data ou valor total da despesa lancada.
+            </DialogDescription>
+          </DialogHeader>
+          {editingExpense && (
+            <ExpenseEditForm
+              expense={editingExpense}
+              onUpdated={handleExpenseUpdated}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={editingLoss !== null}
+        onOpenChange={(open) => !open && setEditingLoss(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar baixa</DialogTitle>
+            <DialogDescription>
+              Atualize o tipo, data, quantidade ou motivo do lancamento.
+            </DialogDescription>
+          </DialogHeader>
+          {editingLoss && (
+            <LossEditForm target={editingLoss} onUpdated={handleLossUpdated} />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={editingSale !== null}
+        onOpenChange={(open) => !open && setEditingSale(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar venda</DialogTitle>
+            <DialogDescription>
+              Atualize comprador, data, quantidade, pesos e valores da venda.
+            </DialogDescription>
+          </DialogHeader>
+          {editingSale && (
+            <SaleEditForm sale={editingSale} onUpdated={handleSaleUpdated} />
           )}
         </DialogContent>
       </Dialog>
@@ -1121,12 +1313,18 @@ function LotDetailPanel({
   animalLosses,
   breedNameById,
   canRead,
+  canWrite,
+  deleteExpense,
+  deleteLoss,
   deleteSale,
   detailTab,
   expenseById,
   lot,
   lotLosses,
   onAction,
+  onEditExpense,
+  onEditLoss,
+  onEditSale,
   row,
   sales,
   setDetailTab,
@@ -1136,12 +1334,18 @@ function LotDetailPanel({
   animalLosses: AnimalLoss[]
   breedNameById: Map<string, string>
   canRead: (scope: FarmPermissionScope) => boolean
+  canWrite: (scope: FarmPermissionScope) => boolean
+  deleteExpense: (expense: Expense) => Promise<void>
+  deleteLoss: (target: LossEditTarget) => Promise<void>
   deleteSale: (sale: LotSale) => Promise<void>
   detailTab: DetailTab
   expenseById: Map<string, Expense>
   lot: AnimalLot | null
   lotLosses: AnimalLotLoss[]
   onAction: (action: Exclude<ActionDialog, null>) => void
+  onEditExpense: (expense: Expense) => void
+  onEditLoss: (target: LossEditTarget) => void
+  onEditSale: (sale: LotSale) => void
   row: ReturnType<typeof buildManagementLotRows>[number] | null | undefined
   sales: LotSale[]
   setDetailTab: (tab: DetailTab) => void
@@ -1219,26 +1423,51 @@ function LotDetailPanel({
           </TabsContent>
 
           <TabsContent value="losses" className="mt-4">
-            <CompactLossList animalLosses={animalLosses} lotLosses={lotLosses} />
-            <Button className="mt-4 w-full" onClick={() => onAction("loss")}>
+            <CompactLossList
+              animalLosses={animalLosses}
+              canWrite={canWrite("losses")}
+              deleteLoss={deleteLoss}
+              lotLosses={lotLosses}
+              onEdit={onEditLoss}
+            />
+            <Button
+              className="mt-4 w-full"
+              disabled={!canWrite("losses")}
+              onClick={() => onAction("loss")}
+            >
               <SkullIcon data-icon="inline-start" />
               Registrar baixa
             </Button>
           </TabsContent>
 
           <TabsContent value="expenses" className="mt-4">
-            <CompactExpenseList allocations={allocations} expenseById={expenseById} />
-            <Button className="mt-4 w-full" onClick={() => onAction("expense")}>
+            <CompactExpenseList
+              allocations={allocations}
+              canWrite={canWrite("expenses")}
+              deleteExpense={deleteExpense}
+              expenseById={expenseById}
+              onEdit={onEditExpense}
+            />
+            <Button
+              className="mt-4 w-full"
+              disabled={!canWrite("expenses")}
+              onClick={() => onAction("expense")}
+            >
               <ReceiptTextIcon data-icon="inline-start" />
               Lancar despesa
             </Button>
           </TabsContent>
 
           <TabsContent value="sales" className="mt-4">
-            <CompactSalesList deleteSale={deleteSale} sales={sales} />
+            <CompactSalesList
+              canWrite={canWrite("sales")}
+              deleteSale={deleteSale}
+              onEdit={onEditSale}
+              sales={sales}
+            />
             <Button
               className="mt-4 w-full"
-              disabled={lot.quantity <= 0}
+              disabled={!canWrite("sales") || lot.quantity <= 0}
               onClick={() => onAction("sale")}
             >
               <CircleDollarSignIcon data-icon="inline-start" />
@@ -1299,10 +1528,16 @@ function CompactAnimalList({ animals }: { animals: Animal[] }) {
 
 function CompactLossList({
   animalLosses,
+  canWrite,
+  deleteLoss,
   lotLosses,
+  onEdit,
 }: {
   animalLosses: AnimalLoss[]
+  canWrite: boolean
+  deleteLoss: (target: LossEditTarget) => Promise<void>
   lotLosses: AnimalLotLoss[]
+  onEdit: (target: LossEditTarget) => void
 }) {
   if (!animalLosses.length && !lotLosses.length) {
     return (
@@ -1318,29 +1553,93 @@ function CompactLossList({
     <div className="flex flex-col divide-y rounded-lg border">
       {lotLosses.map((loss) => (
         <div className="flex items-center justify-between gap-3 p-3" key={loss.id}>
-          <div>
+          <div className="min-w-0">
             <div className="font-medium">{animalLossTypeLabels[loss.loss_type]}</div>
-            <div className="text-xs text-muted-foreground">{loss.reason}</div>
-          </div>
-          <div className="text-right text-sm">
-            <div>{formatNumber(loss.quantity)} cab.</div>
-            <div className="text-xs text-muted-foreground">
-              {formatDate(loss.occurred_on)}
+            <div className="truncate text-xs text-muted-foreground">
+              {loss.reason}
             </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="text-right text-sm">
+              <div>{formatNumber(loss.quantity)} cab.</div>
+              <div className="text-xs text-muted-foreground">
+                {formatDate(loss.occurred_on)}
+              </div>
+            </div>
+            {canWrite && (
+              <div className="flex shrink-0 items-center">
+                <Button
+                  aria-label="Editar baixa"
+                  onClick={() => onEdit({ loss, source: "lot" })}
+                  size="icon"
+                  title="Editar baixa"
+                  variant="ghost"
+                >
+                  <PencilIcon />
+                </Button>
+                <ConfirmAction
+                  confirmLabel="Excluir"
+                  description="A baixa sera removida e o saldo do lote sera recalculado."
+                  onConfirm={() => deleteLoss({ loss, source: "lot" })}
+                  title="Excluir baixa?"
+                >
+                  <Button
+                    aria-label="Excluir baixa"
+                    size="icon"
+                    title="Excluir baixa"
+                    variant="ghost"
+                  >
+                    <Trash2Icon className="text-destructive" />
+                  </Button>
+                </ConfirmAction>
+              </div>
+            )}
           </div>
         </div>
       ))}
       {animalLosses.map((loss) => (
         <div className="flex items-center justify-between gap-3 p-3" key={loss.id}>
-          <div>
+          <div className="min-w-0">
             <div className="font-medium">{displayAnimal(loss)}</div>
-            <div className="text-xs text-muted-foreground">{loss.reason}</div>
-          </div>
-          <div className="text-right text-sm">
-            <div>{animalLossTypeLabels[loss.loss_type]}</div>
-            <div className="text-xs text-muted-foreground">
-              {formatDate(loss.occurred_on)}
+            <div className="truncate text-xs text-muted-foreground">
+              {loss.reason}
             </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="text-right text-sm">
+              <div>{animalLossTypeLabels[loss.loss_type]}</div>
+              <div className="text-xs text-muted-foreground">
+                {formatDate(loss.occurred_on)}
+              </div>
+            </div>
+            {canWrite && (
+              <div className="flex shrink-0 items-center">
+                <Button
+                  aria-label="Editar baixa"
+                  onClick={() => onEdit({ loss, source: "animal" })}
+                  size="icon"
+                  title="Editar baixa"
+                  variant="ghost"
+                >
+                  <PencilIcon />
+                </Button>
+                <ConfirmAction
+                  confirmLabel="Excluir"
+                  description="A baixa individual sera removida e o animal sera restaurado quando aplicavel."
+                  onConfirm={() => deleteLoss({ loss, source: "animal" })}
+                  title="Excluir baixa?"
+                >
+                  <Button
+                    aria-label="Excluir baixa"
+                    size="icon"
+                    title="Excluir baixa"
+                    variant="ghost"
+                  >
+                    <Trash2Icon className="text-destructive" />
+                  </Button>
+                </ConfirmAction>
+              </div>
+            )}
           </div>
         </div>
       ))}
@@ -1350,10 +1649,16 @@ function CompactLossList({
 
 function CompactExpenseList({
   allocations,
+  canWrite,
+  deleteExpense,
   expenseById,
+  onEdit,
 }: {
   allocations: ExpenseAllocation[]
+  canWrite: boolean
+  deleteExpense: (expense: Expense) => Promise<void>
   expenseById: Map<string, Expense>
+  onEdit: (expense: Expense) => void
 }) {
   if (!allocations.length) {
     return (
@@ -1379,8 +1684,38 @@ function CompactExpenseList({
                 {expense ? formatDate(expense.expense_date) : "Sem data"}
               </div>
             </div>
-            <div className="font-medium">
-              {formatCurrency(allocation.allocated_amount)}
+            <div className="flex items-center gap-2">
+              <div className="text-right font-medium">
+                {formatCurrency(allocation.allocated_amount)}
+              </div>
+              {canWrite && expense && (
+                <div className="flex shrink-0 items-center">
+                  <Button
+                    aria-label="Editar despesa"
+                    onClick={() => onEdit(expense)}
+                    size="icon"
+                    title="Editar despesa"
+                    variant="ghost"
+                  >
+                    <PencilIcon />
+                  </Button>
+                  <ConfirmAction
+                    confirmLabel="Excluir"
+                    description={`A despesa "${expense.description}" sera removida e os valores rateados revertidos.`}
+                    onConfirm={() => deleteExpense(expense)}
+                    title="Excluir despesa?"
+                  >
+                    <Button
+                      aria-label="Excluir despesa"
+                      size="icon"
+                      title="Excluir despesa"
+                      variant="ghost"
+                    >
+                      <Trash2Icon className="text-destructive" />
+                    </Button>
+                  </ConfirmAction>
+                </div>
+              )}
             </div>
           </div>
         )
@@ -1390,10 +1725,14 @@ function CompactExpenseList({
 }
 
 function CompactSalesList({
+  canWrite,
   deleteSale,
+  onEdit,
   sales,
 }: {
+  canWrite: boolean
   deleteSale: (sale: LotSale) => Promise<void>
+  onEdit: (sale: LotSale) => void
   sales: LotSale[]
 }) {
   if (!sales.length) {
@@ -1423,20 +1762,536 @@ function CompactSalesList({
                   15
               )}
             </div>
-            <ConfirmAction
-              confirmLabel="Desfazer"
-              description="A venda sera removida e o saldo do lote sera restaurado."
-              onConfirm={() => deleteSale(sale)}
-              title="Desfazer venda?"
-            >
-              <Button size="icon" title="Desfazer venda" variant="ghost">
-                <Trash2Icon className="text-destructive" />
-              </Button>
-            </ConfirmAction>
+            {canWrite && (
+              <div className="flex shrink-0 items-center">
+                <Button
+                  aria-label="Editar venda"
+                  onClick={() => onEdit(sale)}
+                  size="icon"
+                  title="Editar venda"
+                  variant="ghost"
+                >
+                  <PencilIcon />
+                </Button>
+                <ConfirmAction
+                  confirmLabel="Excluir"
+                  description="A venda sera removida e o saldo do lote sera restaurado."
+                  onConfirm={() => deleteSale(sale)}
+                  title="Excluir venda?"
+                >
+                  <Button
+                    aria-label="Excluir venda"
+                    size="icon"
+                    title="Excluir venda"
+                    variant="ghost"
+                  >
+                    <Trash2Icon className="text-destructive" />
+                  </Button>
+                </ConfirmAction>
+              </div>
+            )}
           </div>
         </div>
       ))}
     </div>
+  )
+}
+
+function ExpenseEditForm({
+  expense,
+  onUpdated,
+}: {
+  expense: Expense
+  onUpdated: (payload: { allocations: ExpenseAllocation[]; expense: Expense }) => void
+}) {
+  const [draft, setDraft] = useState({
+    amount: String(expense.amount),
+    description: expense.description,
+    expense_date: expense.expense_date,
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [isPending, setIsPending] = useState(false)
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+    setIsPending(true)
+
+    try {
+      const response = await fetch(`/api/expenses/${expense.id}`, {
+        body: JSON.stringify({
+          amount: Number(draft.amount),
+          description: draft.description,
+          expense_date: draft.expense_date,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        setError(apiErrorMessage(body, "Nao foi possivel atualizar a despesa."))
+        return
+      }
+
+      const parsed = expenseResponseSchema.safeParse(body)
+
+      if (!parsed.success) {
+        setError("A API retornou uma despesa em formato inesperado.")
+        return
+      }
+
+      toast.success("Despesa atualizada com sucesso.")
+      onUpdated(parsed.data)
+    } catch {
+      setError("Nao foi possivel conectar a API de despesas.")
+    } finally {
+      setIsPending(false)
+    }
+  }
+
+  return (
+    <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Erro na despesa</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="edit-management-expense-description">
+            Descricao
+          </FieldLabel>
+          <Input
+            id="edit-management-expense-description"
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                description: event.target.value,
+              }))
+            }
+            required
+            value={draft.description}
+          />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="edit-management-expense-date">Data</FieldLabel>
+            <Input
+              id="edit-management-expense-date"
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  expense_date: event.target.value,
+                }))
+              }
+              required
+              type="date"
+              value={draft.expense_date}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="edit-management-expense-amount">
+              Valor total
+            </FieldLabel>
+            <CurrencyInput
+              id="edit-management-expense-amount"
+              onChange={(value) =>
+                setDraft((current) => ({ ...current, amount: value }))
+              }
+              required
+              value={draft.amount}
+            />
+          </Field>
+        </div>
+      </FieldGroup>
+      <DialogFooter>
+        <DialogClose disabled={isPending}>Cancelar</DialogClose>
+        <Button disabled={isPending} type="submit">
+          {isPending ? (
+            <LoaderCircleIcon data-icon="inline-start" />
+          ) : (
+            <PencilIcon data-icon="inline-start" />
+          )}
+          Salvar alteracoes
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
+
+function LossEditForm({
+  onUpdated,
+  target,
+}: {
+  onUpdated: (payload: LossEditResult) => void
+  target: LossEditTarget
+}) {
+  const [draft, setDraft] = useState({
+    loss_type: target.loss.loss_type,
+    occurred_on: target.loss.occurred_on,
+    quantity: target.source === "lot" ? String(target.loss.quantity) : "1",
+    reason: target.loss.reason,
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [isPending, setIsPending] = useState(false)
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+    setIsPending(true)
+
+    const endpoint =
+      target.source === "lot"
+        ? `/api/animal-lot-losses/${target.loss.id}`
+        : `/api/animal-losses/${target.loss.id}`
+    const payload =
+      target.source === "lot"
+        ? {
+            loss_type: draft.loss_type,
+            occurred_on: draft.occurred_on,
+            quantity: Number(draft.quantity),
+            reason: draft.reason,
+          }
+        : {
+            loss_type: draft.loss_type,
+            occurred_on: draft.occurred_on,
+            reason: draft.reason,
+          }
+
+    try {
+      const response = await fetch(endpoint, {
+        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        setError(apiErrorMessage(body, "Nao foi possivel atualizar a baixa."))
+        return
+      }
+
+      if (target.source === "lot") {
+        const parsed = animalLotLossMutationResponseSchema.safeParse(body)
+
+        if (!parsed.success) {
+          setError("A API retornou uma baixa em formato inesperado.")
+          return
+        }
+
+        toast.success("Baixa atualizada com sucesso.")
+        onUpdated({ ...parsed.data, source: "lot" })
+      } else {
+        const parsed = animalLossMutationResponseSchema.safeParse(body)
+
+        if (!parsed.success) {
+          setError("A API retornou uma baixa em formato inesperado.")
+          return
+        }
+
+        toast.success("Baixa atualizada com sucesso.")
+        onUpdated({ ...parsed.data, source: "animal" })
+      }
+    } catch {
+      setError("Nao foi possivel conectar a API de baixas.")
+    } finally {
+      setIsPending(false)
+    }
+  }
+
+  return (
+    <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Erro na baixa</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <FieldGroup>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField
+            items={optionItems(animalLossTypes, animalLossTypeLabels)}
+            label="Tipo de baixa"
+            onValueChange={(value) =>
+              setDraft((current) => ({ ...current, loss_type: value }))
+            }
+            value={draft.loss_type}
+          />
+          <Field>
+            <FieldLabel htmlFor="edit-management-loss-date">Data</FieldLabel>
+            <Input
+              id="edit-management-loss-date"
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  occurred_on: event.target.value,
+                }))
+              }
+              required
+              type="date"
+              value={draft.occurred_on}
+            />
+          </Field>
+        </div>
+        {target.source === "lot" && (
+          <Field>
+            <FieldLabel htmlFor="edit-management-loss-quantity">
+              Quantidade
+            </FieldLabel>
+            <Input
+              id="edit-management-loss-quantity"
+              min="1"
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  quantity: event.target.value,
+                }))
+              }
+              required
+              step="1"
+              type="number"
+              value={draft.quantity}
+            />
+          </Field>
+        )}
+        <Field>
+          <FieldLabel htmlFor="edit-management-loss-reason">Motivo</FieldLabel>
+          <Textarea
+            id="edit-management-loss-reason"
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, reason: event.target.value }))
+            }
+            required
+            value={draft.reason}
+          />
+        </Field>
+      </FieldGroup>
+      <DialogFooter>
+        <DialogClose disabled={isPending}>Cancelar</DialogClose>
+        <Button disabled={isPending} type="submit">
+          {isPending ? (
+            <LoaderCircleIcon data-icon="inline-start" />
+          ) : (
+            <PencilIcon data-icon="inline-start" />
+          )}
+          Salvar alteracoes
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
+
+function SaleEditForm({
+  onUpdated,
+  sale,
+}: {
+  onUpdated: (payload: { lot: AnimalLot; sale: LotSale }) => void
+  sale: LotSale
+}) {
+  const [draft, setDraft] = useState({
+    average_live_weight_kg: sale.average_live_weight_kg
+      ? String(sale.average_live_weight_kg)
+      : "",
+    average_weight_kg: String(sale.average_weight_kg),
+    buyer_name: sale.buyer_name,
+    disclassification_discount: String(sale.disclassification_discount),
+    price_per_arroba: String(sale.price_per_arroba),
+    quantity_sold: String(sale.quantity_sold),
+    sale_date: sale.sale_date,
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [isPending, setIsPending] = useState(false)
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+    setIsPending(true)
+
+    try {
+      const response = await fetch("/api/lot-sales", {
+        body: JSON.stringify({
+          average_live_weight_kg: draft.average_live_weight_kg
+            ? Number(draft.average_live_weight_kg)
+            : null,
+          average_weight_kg: Number(draft.average_weight_kg),
+          buyer_name: draft.buyer_name,
+          disclassification_discount: Number(
+            draft.disclassification_discount || 0
+          ),
+          price_per_arroba: Number(draft.price_per_arroba),
+          quantity_sold: Number(draft.quantity_sold),
+          sale_date: draft.sale_date,
+          sale_id: sale.id,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      })
+      const body = await readResponseJson(response)
+
+      if (!response.ok) {
+        setError(apiErrorMessage(body, "Nao foi possivel atualizar a venda."))
+        return
+      }
+
+      const parsed = lotSaleMutationResponseSchema.safeParse(body)
+
+      if (!parsed.success) {
+        setError("A API retornou uma venda em formato inesperado.")
+        return
+      }
+
+      toast.success("Venda atualizada com sucesso.")
+      onUpdated(parsed.data)
+    } catch {
+      setError("Nao foi possivel conectar a API de vendas.")
+    } finally {
+      setIsPending(false)
+    }
+  }
+
+  return (
+    <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Erro na venda</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="edit-management-sale-buyer">Comprador</FieldLabel>
+          <Input
+            id="edit-management-sale-buyer"
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                buyer_name: event.target.value,
+              }))
+            }
+            required
+            value={draft.buyer_name}
+          />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="edit-management-sale-date">Data</FieldLabel>
+            <Input
+              id="edit-management-sale-date"
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  sale_date: event.target.value,
+                }))
+              }
+              required
+              type="date"
+              value={draft.sale_date}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="edit-management-sale-quantity">
+              Quantidade vendida
+            </FieldLabel>
+            <Input
+              id="edit-management-sale-quantity"
+              min="1"
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  quantity_sold: event.target.value,
+                }))
+              }
+              required
+              step="1"
+              type="number"
+              value={draft.quantity_sold}
+            />
+          </Field>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="edit-management-sale-average-weight">
+              Peso medio de carcaca
+            </FieldLabel>
+            <Input
+              id="edit-management-sale-average-weight"
+              min="1"
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  average_weight_kg: event.target.value,
+                }))
+              }
+              required
+              step="0.01"
+              type="number"
+              value={draft.average_weight_kg}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="edit-management-sale-live-weight">
+              Peso vivo medio
+            </FieldLabel>
+            <Input
+              id="edit-management-sale-live-weight"
+              min="1"
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  average_live_weight_kg: event.target.value,
+                }))
+              }
+              step="0.01"
+              type="number"
+              value={draft.average_live_weight_kg}
+            />
+          </Field>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="edit-management-sale-price">
+              Preco por @
+            </FieldLabel>
+            <CurrencyInput
+              id="edit-management-sale-price"
+              onChange={(value) =>
+                setDraft((current) => ({ ...current, price_per_arroba: value }))
+              }
+              required
+              value={draft.price_per_arroba}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="edit-management-sale-discount">
+              Desconto por desclassificacao
+            </FieldLabel>
+            <CurrencyInput
+              id="edit-management-sale-discount"
+              onChange={(value) =>
+                setDraft((current) => ({
+                  ...current,
+                  disclassification_discount: value,
+                }))
+              }
+              value={draft.disclassification_discount}
+            />
+          </Field>
+        </div>
+      </FieldGroup>
+      <DialogFooter>
+        <DialogClose disabled={isPending}>Cancelar</DialogClose>
+        <Button disabled={isPending} type="submit">
+          {isPending ? (
+            <LoaderCircleIcon data-icon="inline-start" />
+          ) : (
+            <PencilIcon data-icon="inline-start" />
+          )}
+          Salvar alteracoes
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }
 

@@ -13,7 +13,10 @@ import {
   expenseUpdateSchema,
 } from "@/lib/schemas/agro"
 import { writeLog } from "@/lib/supabase/logger"
-import type { ExpenseUpdate } from "@/lib/supabase/database.types"
+import type {
+  ExpenseAllocationInsert,
+  ExpenseUpdate,
+} from "@/lib/supabase/database.types"
 
 const idSchema = z.string().uuid()
 
@@ -70,6 +73,79 @@ export async function PATCH(
     return jsonError("Sem permissao para editar esta despesa.", 403)
   }
 
+  const shouldReallocate =
+    parsed.data.amount !== undefined &&
+    parsed.data.amount !== currentExpense.amount
+  let nextAllocations = null
+
+  if (shouldReallocate) {
+    const { data: currentAllocations, error: allocationsError } =
+      await auth.supabase
+        .from("expense_allocations")
+        .select("basis_value, lot_id")
+        .eq("expense_id", id.data)
+
+    if (allocationsError) {
+      return jsonError("Nao foi possivel carregar o rateio da despesa.", 500)
+    }
+
+    if (currentAllocations && currentAllocations.length > 0) {
+      const orderedAllocations = [...currentAllocations].sort((a, b) =>
+        a.lot_id.localeCompare(b.lot_id)
+      )
+      const totalBasis = orderedAllocations.reduce(
+        (total, allocation) => total + allocation.basis_value,
+        0
+      )
+
+      if (totalBasis <= 0) {
+        return jsonError("Nao foi possivel recalcular o rateio da despesa.", 422)
+      }
+
+      const amountCents = Math.round(parsed.data.amount! * 100)
+      let allocatedCents = 0
+      const allocationRows: ExpenseAllocationInsert[] = orderedAllocations.map(
+        (allocation, index) => {
+          const cents =
+            index === orderedAllocations.length - 1
+              ? amountCents - allocatedCents
+              : Math.round((amountCents * allocation.basis_value) / totalBasis)
+
+          allocatedCents += cents
+
+          return {
+            allocated_amount: cents / 100,
+            basis_value: allocation.basis_value,
+            expense_id: id.data,
+            lot_id: allocation.lot_id,
+            user_id: access.ownerUserId,
+          }
+        }
+      )
+
+      const { error: deleteAllocationsError } = await auth.supabase
+        .from("expense_allocations")
+        .delete()
+        .eq("expense_id", id.data)
+
+      if (deleteAllocationsError) {
+        return jsonError("Nao foi possivel substituir o rateio da despesa.", 500)
+      }
+
+      const { data: insertedAllocations, error: insertAllocationsError } =
+        await auth.supabase
+          .from("expense_allocations")
+          .insert(allocationRows)
+          .select("*")
+
+      if (insertAllocationsError) {
+        return jsonError("Nao foi possivel recalcular o rateio da despesa.", 500)
+      }
+
+      nextAllocations = insertedAllocations
+    }
+  }
+
   const updatePayload: ExpenseUpdate = { ...parsed.data, user_id: access.ownerUserId }
 
   const { data: updatedExpense, error: updateError } = await auth.supabase
@@ -83,34 +159,13 @@ export async function PATCH(
     return jsonError("Nao foi possivel atualizar a despesa.", 500)
   }
 
-  if (
-    parsed.data.amount !== undefined &&
-    parsed.data.amount !== currentExpense.amount &&
-    currentExpense.amount > 0
-  ) {
-    const ratio = parsed.data.amount / currentExpense.amount
-
-    const { data: allocations } = await auth.supabase
-      .from("expense_allocations")
-      .select("id, allocated_amount")
-      .eq("expense_id", id.data)
-
-    if (allocations && allocations.length > 0) {
-      await Promise.all(
-        allocations.map((alloc) =>
-          auth.supabase
-            .from("expense_allocations")
-            .update({ allocated_amount: Math.round(alloc.allocated_amount * ratio * 100) / 100 })
-            .eq("id", alloc.id)
-        )
-      )
-    }
-  }
-
-  const { data: finalAllocations } = await auth.supabase
-    .from("expense_allocations")
-    .select("*")
-    .eq("expense_id", id.data)
+  const { data: finalAllocations } =
+    nextAllocations === null
+      ? await auth.supabase
+          .from("expense_allocations")
+          .select("*")
+          .eq("expense_id", id.data)
+      : { data: nextAllocations }
 
   const responseData = { expense: updatedExpense, allocations: finalAllocations ?? [] }
   const response = expenseResponseSchema.safeParse(responseData)
