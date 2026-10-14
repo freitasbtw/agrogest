@@ -1,0 +1,27 @@
+# Dependências e builds (em qualquer subpasta)
+node_modules/
+.next/
+.expo/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Sistema e ferramentas
+.DS_Store
+Thumbs.db
+.vercel
+supabase/.temp/
+
+# Memória local do assistente
+/memory/

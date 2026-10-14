@@ -18,11 +18,11 @@ Este documento separa:
 
 | Ativo | Local no repositório | Evidência |
 | --- | --- | --- |
-| Logo principal, PNG | [`old-agrogest/public/agrogest-logo.png`](../../old-agrogest/public/agrogest-logo.png) | Referenciado no componente `BrandMark` com a variante `default`. |
-| Logo de cabeçalho, PNG | [`old-agrogest/public/agrogest-header-logo.png`](../../old-agrogest/public/agrogest-header-logo.png) | Referenciado no componente `BrandMark` com a variante `header`. |
-| Componente que exibe as marcas | [`old-agrogest/src/components/brand-mark.tsx`](../../old-agrogest/src/components/brand-mark.tsx) | Seleciona arquivo por variante e ajusta apresentação em fundo claro/escuro. |
-| Tokens de cores e temas | [`old-agrogest/src/app/globals.css`](../../old-agrogest/src/app/globals.css) | Declara tokens CSS, gráficos, bordas, fundo e variantes para tema escuro. |
-| Tipografia / metadados | [`old-agrogest/src/app/layout.tsx`](../../old-agrogest/src/app/layout.tsx) | Usa `Geist` e `Geist_Mono` via Next Fonts e define título/descrição da aplicação. |
+| Logo principal, PNG | [`old-agrogest/public/agrogest-logo.png`](../../../old-agrogest/public/agrogest-logo.png) | Referenciado no componente `BrandMark` com a variante `default`. |
+| Logo de cabeçalho, PNG | [`old-agrogest/public/agrogest-header-logo.png`](../../../old-agrogest/public/agrogest-header-logo.png) | Referenciado no componente `BrandMark` com a variante `header`. |
+| Componente que exibe as marcas | [`old-agrogest/src/components/brand-mark.tsx`](../../../old-agrogest/src/components/brand-mark.tsx) | Seleciona arquivo por variante e ajusta apresentação em fundo claro/escuro. |
+| Tokens de cores e temas | [`old-agrogest/src/app/globals.css`](../../../old-agrogest/src/app/globals.css) | Declara tokens CSS, gráficos, bordas, fundo e variantes para tema escuro. |
+| Tipografia / metadados | [`old-agrogest/src/app/layout.tsx`](../../../old-agrogest/src/app/layout.tsx) | Usa `Geist` e `Geist_Mono` via Next Fonts e define título/descrição da aplicação. |
 | Ícone de navegador / Apple | `old-agrogest/public/favicon.ico`, `icon.svg`, `apple-icon.png` | Caminhos referenciados no `layout.tsx`. Existência física destes três arquivos **não validada nesta revisão**. |
 
 **Manual de marca em PDF:** não foi localizado nas buscas realizadas anteriormente e os caminhos usuais testados em `old-agrogest/` não o continham. Portanto, **não tratar um PDF como arquivo oficialmente disponível** até sua localização ou produção.
@@ -110,14 +110,14 @@ A marca deve transmitir confiabilidade, clareza operacional e domínio gerencial
 ## 8. Organização sugerida para ativos futuros
 
 ```text
-docs/
-└── branding/
-    └── IDENTIDADE_VISUAL.md     # Inventário e proposta de diretrizes
-
-apps/
-└── mobile/
-    └── assets/
-        └── branding/           # No futuro: logos, ícone e splash aprovados
+agrogest-app/
+├── docs/
+│   └── branding/
+│       └── IDENTIDADE_VISUAL.md     # Inventário e proposta de diretrizes
+└── apps/
+    └── mobile/
+        └── assets/
+            └── branding/           # No futuro: logos, ícone e splash aprovados
 
 old-agrogest/
 └── public/

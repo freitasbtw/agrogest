@@ -289,30 +289,31 @@ Diretrizes detalhadas: [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md).
 Preservar integralmente o sistema anterior em `old-agrogest/`. Não mover ou reaproveitar módulos automaticamente sem revisão técnica e das regras de negócio.
 
 ```text
-agrogest/
-├── apps/
-│   ├── mobile/             # Expo / React Native / TypeScript
-│   ├── api/                # API de negócio
-│   └── web/                # Painel Next.js (futuro)
-├── packages/
-│   ├── domain/             # Regras de negócio puras
-│   ├── contracts/          # Tipos, validações, formatos de comandos
-│   ├── calculations/       # Rateios, rentabilidade, competências
-│   └── ui/                 # Compartilhar só onde fizer sentido
-├── database/
-│   ├── migrations/
-│   ├── seeds/
-│   └── tests/
-├── docs/
-│   ├── ARQUITETURA_TECNICA.md
-│   ├── REQUISITOS_PRODUTO.md
-│   ├── IA_DOCUMENTOS_FISCAIS.md
-│   ├── EXPERIENCIA_USUARIO.md
-│   └── branding/
-│       └── IDENTIDADE_VISUAL.md
-├── old-agrogest/           # Legado preservado
-├── pnpm-workspace.yaml
-└── package.json
+agrogest/                   # Raiz do repositório
+├── agrogest-app/           # Novo AgroGest
+│   ├── apps/
+│   │   ├── mobile/         # Expo / React Native / TypeScript
+│   │   ├── api/            # API de negócio
+│   │   └── web/            # Painel Next.js (futuro)
+│   ├── packages/
+│   │   ├── domain/         # Regras de negócio puras
+│   │   ├── contracts/      # Tipos, validações, formatos de comandos
+│   │   ├── calculations/   # Rateios, rentabilidade, competências
+│   │   └── ui/             # Compartilhar só onde fizer sentido
+│   ├── database/
+│   │   ├── migrations/
+│   │   ├── seeds/
+│   │   └── tests/
+│   ├── docs/
+│   │   ├── ARQUITETURA_TECNICA.md
+│   │   ├── REQUISITOS_PRODUTO.md
+│   │   ├── IA_DOCUMENTOS_FISCAIS.md
+│   │   ├── EXPERIENCIA_USUARIO.md
+│   │   └── branding/
+│   │       └── IDENTIDADE_VISUAL.md
+│   ├── pnpm-workspace.yaml
+│   └── package.json
+└── old-agrogest/           # Legado preservado (somente referência)
 ```
 
 **Diretrizes de compartilhamento:** compartilhar **tipos/contratos e lógica pura**; não compartilhar indiscriminadamente hooks de interface mobile com web, nem enviar lógica privilegiada do servidor ao cliente. Definir regras de dependência entre packages antes de criar apps.
