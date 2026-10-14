@@ -1,8 +1,8 @@
 # AgroGest — Levantamento de Requisitos do Produto
 
 > **Status:** descoberta e especificação inicial (não representa funcionalidades já implementadas).  
-> **Atualizado em:** 14/10/2026 às 07:28 (America/Sao_Paulo, UTC−03:00)  
-> **Versão do levantamento:** 0.2.2  
+> **Atualizado em:** 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00)  
+> **Versão do levantamento:** 0.3.0  
 > **Origem:** entrevistas com produtor de recria e engorda bovina, com foco atual em fêmeas.  
 > **Objetivo:** consolidar decisões, regras de negócio, exemplos e pontos ainda a validar antes de implementar.
 
@@ -328,6 +328,26 @@ Segurança e riscos:
 
 **Proposta de navegação e wireframes:** [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md). A proposta separa menu inferior, telas principais, fluxos guiados e painéis analíticos sem criar backends diferentes por modo.
 
+### RF-20 — Leitura de notas fiscais por IA (funcionalidade central)
+
+**Necessidade confirmada em 14/10/2026:** usuário envia uma **nota fiscal em PDF ou imagem/foto**, a IA extrai os dados e **pré-preenche o lançamento**, permitindo salvar as informações sem transcrição manual.
+
+- Prioridade **alta para o MVP**, sobretudo notas de compra de insumos, despesas e posteriormente compra de animais e outras modalidades.
+- Capturar imagens/fotos e PDFs pelo celular; anexar e conservar documento original associado ao lançamento.
+- Offline: permitir fotografar, selecionar arquivos e guardar em fila local. **A análise por IA remota acontecerá após reconexão**; sem prometer extração offline por modelo cloud.
+- Após envio, extrair tipo de nota, fornecedor/emitente, destinatário, número, série, chave quando presente, emissão, itens/quantidades/unidades, totais, frete/desconto/impostos e vencimentos **se constarem no documento**.
+- Oferecer XML de NF-e como formato adicional recomendado quando disponível, com parsing determinístico preferencial aos campos fiscais; PDF/DANFE não se confunde com XML oficial.
+- Pré-preencher um **rascunho**, com revisão/correção pelo usuário e indicação de campos incertos, ausentes ou inconsistentes. Nunca inventar preço, lote, fazenda, parcela, vencimento ou impostos.
+- Sugerir categoria econômica, associação a fornecedor, fazenda e operação, vinculação a lotes, entrada em estoque ou despesa, e rateio, mas **não efetivar sem confirmação e aprovação**.
+- Compra de insumos deve gerar **entrada em estoque**, quando aplicável; sua apropriação como consumo é lançamento distinto.
+- Aplicar a política **RF-16: segundo aprovador obrigatório**; despesas/financeiro exigem outro sócio autorizado, inclusive nos lançamentos originados por IA.
+- Validar somatórios, datas, identificadores, valores, e detectar duplicatas por chave ou combinação de campos/hash antes da efetivação.
+- Manter auditoria da origem documental, campos extraídos, alterações humanas, modelo/versão técnica e aprovação.
+- Não duplicar lançamento financeiro nem registro de estoque em retransmissões/reprocessamentos; respeitar escopo societário e proteção de dados fiscais.
+- Disponibilizar entrada manual e correção se a extração falhar, para nunca bloquear o trabalho do produtor.
+
+**Especificação detalhada (fluxo, dados, offline, testes, riscos):** [IA_DOCUMENTOS_FISCAIS.md](./IA_DOCUMENTOS_FISCAIS.md). Modelo/provedor, métricas de qualidade, custo e suporte a layouts são decisões de implementação **a validar em prova de conceito**.
+
 ## 4. Regras críticas de consistência
 
 | Código | Invariante |
@@ -348,6 +368,8 @@ Segurança e riscos:
 | RN-14 | Mudança de sócios/percentuais tem vigência e não reescreve automaticamente períodos históricos. |
 | RN-15 | Cargos e permissões são avaliados por escopo de operação/propriedade e versão da política vigente. |
 | RN-16 | O modo Essencial/Gerencial/Analítico modifica a apresentação, **não** a autorização, necessidade de aprovação, precisão, integridade ou o resultado econômico. |
+| RN-17 | Dados extraídos por IA originam **rascunho para conferência**, nunca lançamentos financeiros/pecuários já efetivados; exigir aprovação por segunda pessoa. |
+| RN-18 | Documento armazenado/reenviado ou reprocessado não pode duplicar contas, estoque ou custos; campos ausentes continuam pendentes. |
 
 ## 5. Exemplos de processos ponta a ponta
 
@@ -412,6 +434,8 @@ Esta seção é **sugestão de implementação**, não mudança nos requisitos c
 
 ### Núcleo obrigatório do produto inicial
 
+> **Prioridade atualizada:** a importação de notas fiscais por IA (PDF/foto) é uma **funcionalidade central**, a incluir no primeiro ciclo funcional. Dependências de conexão e qualidade do OCR devem ser testadas.
+
 1. Cadastro de operações, sócios, participações, fazendas, usuários, cargos e permissões.
 2. Captura offline, fila de sincronização, autenticação e controle de conflitos.
 3. Fluxo obrigatório de aprovação por segunda pessoa, com segundo sócio em despesas.
@@ -420,10 +444,11 @@ Esta seção é **sugestão de implementação**, não mudança nos requisitos c
 6. Despesas, compromissos parcelados, pagamentos/recebimentos, consumo de insumos e rateios.
 7. Resultado por lote, operação e fazenda, com comparação real vs. aluguel simbólico.
 8. Relatórios básicos e anexos/documentos associados.
+9. **Importação de nota fiscal por foto/PDF e IA**, com extração, conferência humana, rascunho de lançamento, deduplicação e segundo aprovador.
 
 ### Evoluções candidatas
 
-- Importação assistida de romaneios, planilhas e PDFs.
+- Importação de outros documentos (romaneios, planilhas e PDFs não fiscais), além do núcleo de notas fiscais do MVP.
 - Integrações com serviços fiscais, financeiros, emissão de documentos e rotinas do contador, após validação das obrigações e APIs.
 - Leitura de identificação animal por equipamentos, integração com balanças e captura automatizada.
 - Análises comparativas avançadas, alertas, previsão de caixa e desempenho.
@@ -447,6 +472,8 @@ Esta seção é **sugestão de implementação**, não mudança nos requisitos c
 - [ ] Um lançamento já aprovado só é corrigido por procedimento auditável e nova aprovação.
 - [ ] Modo Essencial permite registrar operações de campo offline com fluxo guiado; modos Gerencial/Analítico oferecem indicadores e rastreio dos cálculos.
 - [ ] Alternar modo não eleva permissões, não dispensa aprovação e não modifica resultados.
+- [ ] Uma nota fiscal por PDF ou imagem pode ser anexada offline; após reconexão, IA extrai os campos disponíveis, usuário confere e submete para aprovação de outra pessoa.
+- [ ] Reenvio/reprocessamento do documento não cria despesa, conta, estoque ou custo duplicado.
 - [ ] Estados de medição/estimativa, aprovação, sincronização e resultado real/ajustado são distinguíveis em todos os modos.
 
 ## 9. Questões em aberto para próxima entrevista
@@ -468,12 +495,13 @@ Estas decisões **ainda não foram confirmadas** pelo produtor:
 13. **Conectividade real:** dispositivos Android/iPhone, quantidade de usuários simultâneos, tempo máximo sem internet e volume de anexos.
 14. **Rateio de despesas pagas por um sócio em benefício da operação:** distinguir adiantamento, reembolso e custo da operação.
 15. **Participação e remuneração:** sociedade por operação, por lote ou por período; condições de distribuição de lucros e aportes.
+16. **Notas fiscais e IA:** tipos de notas predominantes, exemplos reais autorizados, disponibilidade de XML, condições de pagamento, qualidade esperada, custos e provedor de extração.
 
 ## 10. Referência de escopo e andamento
 
-**Confirmado com o produtor até 14/10/2026:** foco em recria/engorda (especialmente fêmeas); compras com comissão/frete; lotes de origem; mistura/divisão/venda parcial; apropriação proporcional e manual; critérios por cabeça ou peso; identificação individual opcional; pesagens reais e visuais; múltiplas fazendas e operações com sócios diferentes, com **sociedade normalmente fixa por fazenda**; comercialização por arroba de carcaça; despesas e caixa em datas diferentes, com parcelas; resultado real e ajustado por aluguel simbólico; app offline-first; equipe multiusuário; aprovação obrigatória por outra pessoa para todos os lançamentos e outro sócio para despesas; necessidade de uma experiência intuitiva para usuários operacionais sem sacrificar a profundidade dos dados gerenciais.
+**Confirmado com o produtor até 14/10/2026:** foco em recria/engorda (especialmente fêmeas); compras com comissão/frete; lotes de origem; mistura/divisão/venda parcial; apropriação proporcional e manual; critérios por cabeça ou peso; identificação individual opcional; pesagens reais e visuais; múltiplas fazendas e operações com sócios diferentes, com **sociedade normalmente fixa por fazenda**; comercialização por arroba de carcaça; despesas e caixa em datas diferentes, com parcelas; resultado real e ajustado por aluguel simbólico; app offline-first; equipe multiusuário; aprovação obrigatória por outra pessoa para todos os lançamentos e outro sócio para despesas; necessidade de uma experiência intuitiva para usuários operacionais sem sacrificar a profundidade dos dados gerenciais; **leitura de notas fiscais por IA a partir de PDF/foto, pré-preenchimento e salvamento após revisão/aprovação**.
 
-**Propostas a validar:** modos Essencial/Gerencial/Analítico, navegação e wireframes; custo médio por cabeça na baixa parcial; cabeça-dia no aluguel simbólico; estados detalhados de aprovação; aprovações de rateios multioperação; integração e prova de conceito do PowerSync, framework/hospedagem da API, metas de performance; priorização das entregas e regras contábeis/fiscais.
+**Propostas a validar:** modos Essencial/Gerencial/Analítico, navegação e wireframes; custo médio por cabeça na baixa parcial; cabeça-dia no aluguel simbólico; estados detalhados de aprovação; aprovações de rateios multioperação; integração e prova de conceito do PowerSync, provedor/modelo multimodal e acurácia das notas fiscais, framework/hospedagem da API, metas de performance; priorização das entregas e regras contábeis/fiscais.
 
 **Observação:** este documento é uma especificação funcional de descoberta, não uma demonstração de conformidade contábil, fiscal ou sanitária e não implica que as funcionalidades estejam implementadas.
 
@@ -489,6 +517,7 @@ O Git registra o histórico técnico de commits; este quadro registra **decisõe
 
 | Data e hora (Brasília) | Requisito/escopo | Alteração | Status |
 | --- | --- | --- | --- |
+| 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | RF-20; RN-17/RN-18; IA fiscal | Inclusão de leitura e extração de nota fiscal PDF/foto com IA, preenchimento assistido, revisão humana, proteção offline e aprovação obrigatória; documentação técnica dedicada | **Necessidade confirmada / implementação proposta** |
 | 14/10/2026 às 07:28 (America/Sao_Paulo, UTC−03:00) | ADR-001; arquitetura mobile/offline-first | Formalizada direção React Native + Expo + TypeScript, SQLite, PostgreSQL/Supabase, Supabase Auth e API TypeScript; PowerSync pendente de POC; Next.js para futuro painel web | **Stack-base definida / sincronização em avaliação** |
 | 14/10/2026 às 06:44 (registro; resposta recebida às 04:33, horário de Brasília) | RF-01; modelo fazenda ↔ operação; questão aberta 1 | Produtor confirma que **normalmente cada fazenda trabalha com uma sociedade fixa**. Cadastro e UX terão operação padrão por fazenda, preservando suporte estrutural a exceções. | **Prática confirmada**; exceções **pendentes** |
 | 13/10/2026 (horário original não registrado) | RF-01 a RF-18; RN-01 a RN-15 | Consolidação inicial das entrevistas sobre pecuária, operações, sociedades, custos, financeiro, aprovações e offline-first | Requisitos confirmados e propostas distinguidos por seção |
@@ -498,3 +527,4 @@ O Git registra o histórico técnico de commits; este quadro registra **decisõe
 
 - [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md) — arquitetura de informação, modos de interface, fluxos, wireframes textuais e critérios de UX.
 - [ARQUITETURA_TECNICA.md](./ARQUITETURA_TECNICA.md) — ADR-001, stack tecnológica, operação offline, sincronização, segurança, POC e implementação.
+- [IA_DOCUMENTOS_FISCAIS.md](./IA_DOCUMENTOS_FISCAIS.md) — upload PDF/foto, extração, revisão, aprovação, deduplicação, privacidade e critérios de aceite.
