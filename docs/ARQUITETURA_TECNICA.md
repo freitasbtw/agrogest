@@ -2,10 +2,10 @@
 
 > **ADR-001 — Decisão arquitetural inicial**  
 > **Status:** **direção tecnológica aprovada**; integração, sincronização e desempenho dependem de prova de conceito.  
-> **Versão:** 1.0.0  
+> **Versão:** 1.1.0  
 > **Registro:** 14/10/2026, 07:28 (America/Sao_Paulo, UTC−03:00).  
 > **Escopo:** novo AgroGest; **não** é documentação da implementação de `old-agrogest/`.  
-> **Documentos relacionados:** [Requisitos do Produto](./REQUISITOS_PRODUTO.md) · [Experiência e Navegação](./EXPERIENCIA_USUARIO.md) · [Identidade Visual](./branding/IDENTIDADE_VISUAL.md).
+> **Documentos relacionados:** [Requisitos do Produto](./REQUISITOS_PRODUTO.md) · [Experiência e Navegação](./EXPERIENCIA_USUARIO.md) · [Identidade Visual](./branding/IDENTIDADE_VISUAL.md) · [IA para Notas Fiscais](./IA_DOCUMENTOS_FISCAIS.md).
 
 ## 1. Resumo da decisão
 
@@ -171,6 +171,7 @@ Agrupar por domínios, mesmo que os dados residam inicialmente no mesmo Postgres
 | Gestão | indicadores, resultados real/ajustado, aluguel simbólico | Aluguel simbólico não gera caixa |
 | Aprovações | proposta, política, decisão, histórico | Aprovador diferente do criador; financeiro por outro sócio |
 | Documentos | anexos, vínculos, versões | Isolamento/autorização e integridade dos arquivos |
+| IA fiscal | tarefas de extração, versões de resposta, rascunhos e evidências por campo | Extração não efetiva lançamento; revisão e aprovação obrigatórias |
 
 **Separar operações de dados calculados:** o saldo atual de cabeças e o resultado por lote são **projeções/materializações derivadas** de eventos e lançamentos aprovados. Não permitir edição arbitrária desses saldos pelo aplicativo.
 
@@ -206,7 +207,54 @@ Esses nomes são **esboços**, não contratos implementados. Contratos finais te
 - Auditoria imutável/logical-append de decisões e efeitos financeiros; backup e recuperação testados.
 - **Não** criar atalho de `service_role` no cliente ou `security definer` indiscriminado para contornar RLS.
 
-## 7. UX, performance e acessibilidade
+## 7. IA documental para importação de notas fiscais
+
+**Requisito prioritário RF-20:** usuário fotografa ou anexa **PDF/imagem de nota fiscal** e a IA extrai os dados necessários para **pré-preencher um rascunho**, inclusive produtos, fornecedor, datas, totais, parcelas presentes e possíveis categorias. O usuário confere/corrige, seleciona operação/fazenda/lotes e submete; outro aprovador autorizado efetiva a operação.
+
+**A IA é uma camada de entrada de dados, não uma exceção às regras transacionais.** O fluxo deve preservar todos os controles de segregação societária, rateio, estoque, caixa e aprovação.
+
+### Arquitetura sugerida
+
+```text
+Mobile offline (React Native + Expo)
+  └─ Capturar PDF/foto → salvar arquivo e tarefa na outbox local (SQLite)
+                         ↓ quando houver conexão
+API protegida → upload validado / Storage privado → job de extração
+                         ↓
+   XML fornecido: parser determinístico; PDF/texto/foto: OCR/visão multimodal
+                         ↓
+   Schema tipado / normalização / somatórios / checagem de duplicidade
+                         ↓
+   Rascunho com evidências, campos ausentes e possíveis classificações
+                         ↓
+   Conferência/correção humana → submissão → segundo aprovador
+                         ↓
+   Efetivação transacional de despesas, parcelas, estoque, lotes e custos
+```
+
+- **Entrada offline:** guardar binário local, metadados, checksum e tarefa de upload com ID persistente; preservar até upload confirmado. Nenhuma IA cloud precisa rodar sem internet.
+- **Processamento na nuvem:** API/job controlados no backend, nunca chave do modelo no app. Provedor multimodal e modelo **a selecionar após POC** (acurácia, custo, latência, privacidade e qualidade em PDFs/fotos reais).
+- **Fontes:** quando o usuário fornecer **XML de NF-e**, preferir dados parseados deterministicamente; para PDF e imagem, extração de texto e visão multimodal, mantendo indicação de campos incertos e fonte documental.
+- **Schema de dados:** validação com tipos e regras determinísticas para CPF/CNPJ e chave quando presentes, valores, somas, itens, frete, descontos e parcelas; saída estruturada não assegura exatidão factual.
+- **Deduplicação:** idempotência de upload/extração/submissão; checagem de chave de acesso e hashes/composição dos dados no escopo do cliente/operação. Duplicata suspeita deve ser apresentada, não lançada silenciosamente.
+- **Separar compra de estoque e consumo:** a IA pode propor entrada de sal/proteinado, mas a apropriação do consumo em lotes é um fato distinto.
+- **Proteção:** bucket privado, URLs com validade curta, escopo RLS/tenant, LGPD, retenção controlada de arquivos e extrações, sem dados fiscais brutos nos logs.
+- **Auditabilidade:** manter versão do modelo, schema e campos extraídos, correções humanas e links à nota. Reprocessar não altera lançamentos aprovados sem procedimento auditável.
+- **Resiliência:** limites de arquivo/páginas, validação de MIME/conteúdo, recuperação de falhas, revisão manual e métricas de taxa de correção.
+
+### POC e critérios antes de escalar
+
+Testar um conjunto autorizado de notas reais (fotografias, PDF digital e escaneado) das categorias mais comuns, medindo:
+- acerto em **fornecedor, valor total, número/chave, itens/quantidades, datas e parcelas**;
+- incidência de campos ausentes ou inventados;
+- tempo e custo por documento;
+- qualidade do fluxo offline → reconexão → revisão → aprovação;
+- reenvios/duplicatas e segregação de dados por sociedade;
+- taxa de correção humana e comportamento quando imagem estiver ilegível.
+
+**Implementação prioritária**, porém **nenhum provedor de IA nem motor OCR foi decidido**. A integração fica atrás de uma interface substituível e testável. Fonte funcional: [IA_DOCUMENTOS_FISCAIS.md](./IA_DOCUMENTOS_FISCAIS.md).
+
+## 8. UX, performance e acessibilidade
 
 Diretrizes detalhadas: [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md).
 
@@ -228,7 +276,7 @@ Diretrizes detalhadas: [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md).
 5. Testar 0% rede, rede intermitente e 4G lento, com anexos e fila extensa.
 6. Definir metas quantitativas com uso real do produtor **antes** de aprovar a POC; não inventar resultados de benchmark.
 
-## 8. Estrutura de repositório proposta
+## 9. Estrutura de repositório proposta
 
 Preservar integralmente o sistema anterior em `old-agrogest/`. Não mover ou reaproveitar módulos automaticamente sem revisão técnica e das regras de negócio.
 
@@ -250,6 +298,7 @@ agrogest/
 ├── docs/
 │   ├── ARQUITETURA_TECNICA.md
 │   ├── REQUISITOS_PRODUTO.md
+│   ├── IA_DOCUMENTOS_FISCAIS.md
 │   ├── EXPERIENCIA_USUARIO.md
 │   └── branding/
 │       └── IDENTIDADE_VISUAL.md
@@ -260,7 +309,7 @@ agrogest/
 
 **Diretrizes de compartilhamento:** compartilhar **tipos/contratos e lógica pura**; não compartilhar indiscriminadamente hooks de interface mobile com web, nem enviar lógica privilegiada do servidor ao cliente. Definir regras de dependência entre packages antes de criar apps.
 
-## 9. Etapas de implementação e gates
+## 10. Etapas de implementação e gates
 
 ### Gate 0 — Modelagem e critérios
 
@@ -302,10 +351,11 @@ agrogest/
 - Validar componentes, ícones, animações de ajuda e legibilidade no campo.
 - Criar painel web administrativo apenas após validar prioridades e APIs.
 
-## 10. Critérios arquiteturais de aceite
+## 11. Critérios arquiteturais de aceite
 
 - [ ] Android e iOS possuem binários instaláveis gerados a partir do mesmo projeto Expo.
 - [ ] App registra dados offline, preserva-os após encerrar/reabrir e sincroniza sem duplicação.
+- [ ] PDF/foto de nota fiscal capturado offline é enviado após reconexão, extraído, revisado, submetido e aprovado antes de afetar custos/estoque/financeiro.
 - [ ] Venda concorrente offline não produz saldo negativo após consolidação.
 - [ ] Despesa offline não impacta contas/resultado consolidados antes de aprovação válida.
 - [ ] Autor nunca aprova lançamento próprio, incluindo alteração ou estorno.
@@ -318,11 +368,12 @@ agrogest/
 - [ ] Prova de conceito registra medições de performance em Android e iPhone físicos.
 - [ ] Plano de backup/recuperação e observabilidade permite diagnosticar perdas e conflitos.
 
-## 11. Riscos e pendências técnicas
+## 12. Riscos e pendências técnicas
 
 | Tema | Risco/decisão pendente | Próxima ação |
 | --- | --- | --- |
 | PowerSync | Compatibilidade exata com React Native/Expo, autorização e custos | POC comparativa antes de fechar fornecedor |
+| IA de notas fiscais | OCR/visão multimodal para PDF/foto, integridade, LGPD, custo e documentos variados | POC com notas reais e mecanismo de extração substituível |
 | API | Hospedagem, framework, escalabilidade e política de transações | Escolher após primeiros contratos de comando |
 | SQLite | Compatibilidade do driver usado por sync, criptografia e migrações | Validar development build Android/iOS |
 | Auth offline | Expiração de sessão, aparelhos compartilhados e revogação tardia | Política de cache, expiração e revalidação |
@@ -333,7 +384,7 @@ agrogest/
 | Observabilidade | Incidentes de sincronização sem diagnóstico | Logs estruturados, IDs correlacionados e alertas |
 | Distribuição | Apple Developer, Google Play, certificados, releases | Definir ambientes de teste e distribuição |
 
-## 12. Fontes técnicas oficiais consultadas
+## 13. Fontes técnicas oficiais consultadas
 
 - [Expo — SQLite (persistência local, iOS/Android e SQLCipher)](https://docs.expo.dev/versions/latest/sdk/sqlite/)
 - [Expo — EAS Build (builds Android e iOS na nuvem)](https://docs.expo.dev/build/introduction/)
@@ -345,10 +396,11 @@ agrogest/
 
 **Observação de manutenção:** antes de implementar, conferir versões compatíveis e changelogs dos SDKs. Em 12/10/2026 o Supabase publicou mudança futura de compatibilidade de cifras TLS 1.2; não adotar aparelhos/sistemas muito antigos sem validar a conexão segura. Verificar atualizações posteriores antes de fechar mínimo de Android/iOS.
 
-## 13. Histórico de decisão
+## 14. Histórico de decisão
 
 | Data e hora (Brasília) | Versão | Mudança | Classificação |
 | --- | --- | --- | --- |
+| 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | 1.1.0 | Adicionada arquitetura da IA fiscal como parte central da entrada de documentos, com processamento online após captura offline, revisão humana e aprovação obrigatória | **Requisito confirmado / implementação proposta** |
 | 14/10/2026, 07:28 (UTC−03:00) | 1.0.0 | Aprovação da direção React Native + Expo + TypeScript, SQLite local, PostgreSQL/Supabase e API de comandos; mobile primeiro, Next.js futuro; PowerSync condicionado à POC | **Stack-base definida; detalhes condicionais** |
 
 > **Critério de governança:** registrar toda substituição de tecnologia como nova ADR ou revisão versionada, com motivação, trade-offs, testes e data. Não confundir **decisão arquitetural** com software já implementado.
