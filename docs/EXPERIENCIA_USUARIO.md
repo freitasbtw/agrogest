@@ -1,9 +1,9 @@
 # AgroGest — Experiência do Usuário, Navegação e Telas
 
 > **Tipo:** proposta de UX/UI e arquitetura de informação. **Status:** proposta para validação; não implica implementação.  
-> **Versão:** 0.1.1  
+> **Versão:** 0.2.0  
 > **Criado em:** 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00)  
-> **Relacionados:** [Requisitos do produto](./REQUISITOS_PRODUTO.md) — RF-19 e regras de negócio já confirmadas · [Identidade visual e diretrizes de marca](./branding/IDENTIDADE_VISUAL.md).
+> **Relacionados:** [Requisitos do produto](./REQUISITOS_PRODUTO.md) — RF-19 e regras de negócio já confirmadas · [Identidade visual e diretrizes de marca](./branding/IDENTIDADE_VISUAL.md) · [Leitura de notas fiscais por IA](./IA_DOCUMENTOS_FISCAIS.md).
 
 ## 1. Objetivo
 
@@ -90,6 +90,7 @@ AgroGest
 │   ├── Pesagens / estimativas
 │   └── Movimentações / transferências / mortalidade
 ├── Registrar (+)
+│   ├── Importar nota fiscal (IA: foto/PDF)
 │   ├── Compra de animais
 │   ├── Despesa / receita / pagamento / recebimento
 │   ├── Consumo de insumo
@@ -267,6 +268,41 @@ Passo 5/5: Revisão
 - Estados semanticamente distintos: **rascunho, salvo localmente, aguardando envio, pendente de aprovação, aprovado, rejeitado, conflito**.
 - Em caso de conflito, exibir resolução orientada, nunca substituir dados silenciosamente.
 
+### Tela G — Importar nota fiscal com IA
+
+```text
+┌────────────────────────────────┐
+│ Importar nota fiscal           │
+│ Operação X · Fazenda A         │
+│ [ Fotografar ] [ PDF / Imagem ]│
+│                                │
+│ [Miniatura ou prévia da nota]  │
+│                                │
+│ Status: Aguardando conexão     │
+│       (quando offline)         │
+│          ↓ online              │
+│ Status: Analisando documento   │
+│          ↓                     │
+│ Revise as informações sugeridas│
+│ Fornecedor       [Preenchido]  │
+│ Data de emissão  [Preenchido]  │
+│ Itens e valores  [Preenchido]  │
+│ Parcelas         [Revisar]     │
+│ Fazenda/lotes    [Selecionar] │
+│ [Salvar] [Enviar p/ aprovação] │
+└────────────────────────────────┘
+```
+
+- **Entrada obrigatória:** foto, imagem ou PDF, inclusive seleção/captura offline.
+- Destacar campos não encontrados ou incertos; o usuário pode tocar num campo e localizar evidências na nota original.
+- Separar o botão **Salvar rascunho** do botão **Enviar para aprovação**.
+- Captura offline significa arquivo salvo e **aguardando internet para extração**; jamais anunciar "analisado" antes da resposta.
+- O destino proposto pela IA (insumo/estoque, despesa, compra de animais ou documento sem efeito financeiro) deve ser confirmado.
+- Permitir vincular o anexo a lançamento existente sem criar duplicata.
+- A aprovação do outro sócio é obrigatória para despesas, mantendo a regra para todos os demais lançamentos.
+- O modo Essencial usa etapas guiadas; Gerencial/Analítico mostram detalhes da extração e possíveis inconsistências.
+- Fluxo e validações completos: [IA_DOCUMENTOS_FISCAIS.md](./IA_DOCUMENTOS_FISCAIS.md).
+
 ## 5. Microinterações, ilustrações e movimento
 
 ### Aplicar onde há ganho real
@@ -274,6 +310,7 @@ Passo 5/5: Revisão
 | Situação | Tratamento sugerido | Observação |
 | --- | --- | --- |
 | Primeiro uso | Tutorial contextual curto / ilustrações estáticas | Pulável; sem bloquear trabalho |
+| Importar nota fiscal por IA | Câmera/PDF, análise quando online, formulário pré-preenchido e conferência com original | Não transformar extração em aprovação automática |
 | Sem lotes cadastrados | Ilustração + botão "Cadastrar primeiro lote" | Explica próximo passo |
 | Pesagem registrada localmente | Feedback visual discreto + texto "Salvo no aparelho" | Não equivale a aprovação |
 | Lançamento enviado | Transição curta e status "Aguardando aprovação" | Não sugerir efetivação |
@@ -345,6 +382,8 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 - [ ] Offline: o usuário diferencia registro salvo localmente, aguardando envio e aprovado.
 - [ ] Aprovação exibe impacto e impede autoaprovação e aprovação financeira por não sócio.
 - [ ] Uma estimativa de peso é identificável em cards, gráficos, detalhes e relatórios.
+- [ ] A importação PDF/foto por IA pré-preenche um rascunho; o usuário identifica campos ausentes, confere o original e envia a um segundo aprovador.
+- [ ] Em modo offline, a captura fica pendente e a interface não promete análise imediata sem conexão.
 - [ ] As telas principais funcionam sem exigir animação, conexão ou recursos remotos.
 - [ ] Animações respeitam movimento reduzido e não prejudicam interação em Android intermediário.
 - [ ] Textos, botões e indicadores são legíveis em condições de uso no campo.
@@ -357,6 +396,7 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 3. **Aprovar lançamentos**: seleção de escopo → ver impacto → autor ≠ aprovador → decisão → sincronização.
 4. **Consultar lote e resultado**: origem → peso → custos → venda parcial → resultado real/ajustado.
 5. **Trocar modo**: Essencial ↔ Gerencial ↔ Analítico, mantendo contexto de operação/fazenda e permissões.
+6. **Importar nota fiscal com IA**: foto/PDF → aguardar conexão quando offline → pré-preencher → corrigir → classificar/ratear → salvar rascunho → aprovar.
 
 ## 11. Decisões a validar
 
@@ -372,6 +412,7 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 | Data e hora (Brasília) | Versão | Alteração | Situação |
 | --- | --- | --- | --- |
+| 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | 0.2.0 | Nova tela de importação de notas fiscais por IA, estados offline, pré-preenchimento e revisão antes de aprovação | **Necessidade confirmada / UX proposta** |
 | 13/10/2026 às 21:51 (America/Sao_Paulo, UTC−03:00) | 0.1.1 | Adicionada referência à documentação de identidade visual legada e proposta para o app | **Referência confirmada / aplicação proposta** |
 | 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00) | 0.1.0 | Proposta inicial de modos de experiência, arquitetura de navegação, wireframes, animações e critérios de UX, com base no levantamento com o produtor | **Proposto** |
 
