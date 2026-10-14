@@ -1,0 +1,88 @@
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+import { formatDateShort } from '@/domain/dates';
+import { formatCents, formatNumber } from '@/domain/format';
+import type { LotSummary } from '@/domain/lot-metrics';
+import type { Entry } from '@/domain/types';
+import { useApp } from '@/state/app-state';
+
+import { EntryStatusText, KIND_META } from './status';
+import { StatusText } from './ui/controls';
+import { ListRow } from './ui/layout';
+import { AppText } from './ui/text';
+
+export function formatGmd(summary: LotSummary): string {
+  if (summary.gmdKg === null) return '—';
+  return `${summary.gmdEstimated ? '≈' : ''}${formatNumber(summary.gmdKg, 2)} kg/dia`;
+}
+
+export function weightLabel(summary: LotSummary): string {
+  const w = summary.lastWeighing;
+  return `${w.method === 'estimado' ? '≈' : ''}${formatNumber(w.kg)} kg ${w.method === 'estimado' ? 'estimado' : 'medido'}`;
+}
+
+export function EntryRow({ entry }: { entry: Entry }) {
+  const app = useApp();
+  const showAmount =
+    entry.amountCents !== null && (app.canSeeFinance(entry.operationId) || entry.authorId === app.user.id);
+  return (
+    <ListRow
+      icon={KIND_META[entry.kind].icon}
+      accessibilityLabel={`${KIND_META[entry.kind].label}: ${entry.title}`}
+      title={
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {entry.title}
+        </AppText>
+      }
+      subtitle={
+        <View style={styles.sub}>
+          <AppText variant="caption" tone="muted" numberOfLines={1}>
+            {app.userName(entry.authorId).split(' ')[0]} · {formatDateShort(entry.occurredAt)}
+          </AppText>
+          {entry.pendingDecision ? (
+            <StatusText label="Decisão offline" tone="info" />
+          ) : (
+            <EntryStatusText status={entry.status} />
+          )}
+        </View>
+      }
+      right={
+        showAmount ? (
+          <AppText variant="bodyStrong" numeric>
+            {formatCents(entry.amountCents ?? 0)}
+          </AppText>
+        ) : undefined
+      }
+      onPress={() => router.push({ pathname: '/lancamento/[id]', params: { id: entry.id } })}
+    />
+  );
+}
+
+export function LotRow({ summary }: { summary: LotSummary }) {
+  const { lot } = summary;
+  return (
+    <ListRow
+      icon="cow"
+      accessibilityLabel={`Origem ${lot.code}, ${summary.headsCurrent} cabeças`}
+      title={`Origem ${lot.code}`}
+      subtitle={`${lot.managementGroup} · ${weightLabel(summary)} · ${formatGmd(summary)}`}
+      right={
+        <View style={styles.right}>
+          <AppText variant="bodyStrong" numeric>
+            {summary.headsCurrent}
+          </AppText>
+          <AppText variant="caption" tone="faint">
+            cab.
+          </AppText>
+        </View>
+      }
+      onPress={() => router.push({ pathname: '/lote/[id]', params: { id: lot.id } })}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  sub: { gap: 3, marginTop: 1 },
+  right: { alignItems: 'flex-end' },
+});

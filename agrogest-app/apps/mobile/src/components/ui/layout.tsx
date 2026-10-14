@@ -1,0 +1,267 @@
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { radius, space, usePalette, type Tone } from '@/theme';
+
+import { haptics } from './motion';
+import { AppText, Icon, IconTile, type IconName } from './text';
+
+/** Tela rolável. `tab`: tela de aba (sem cabeçalho nativo, respeita o topo). */
+export function Screen({
+  children,
+  header,
+  footer,
+  tab = false,
+}: {
+  children: ReactNode;
+  header?: ReactNode;
+  footer?: ReactNode;
+  tab?: boolean;
+}) {
+  const p = usePalette();
+  return (
+    <SafeAreaView edges={tab ? ['top'] : ['bottom']} style={[styles.flex, { backgroundColor: p.background }]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          {header}
+          {children}
+        </ScrollView>
+        {footer ? (
+          <View style={[styles.footer, { backgroundColor: p.background, borderTopColor: p.border }]}>
+            <View style={styles.footerInner}>{footer}</View>
+          </View>
+        ) : null}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+/** Bloco com rótulo discreto. */
+export function Section({
+  title,
+  action,
+  children,
+}: {
+  title?: string;
+  action?: { label: string; onPress: () => void };
+  children: ReactNode;
+}) {
+  const p = usePalette();
+  return (
+    <View style={styles.section}>
+      {title || action ? (
+        <View style={styles.sectionHeader}>
+          {title ? (
+            <AppText variant="label" tone="muted" accessibilityRole="header">
+              {title}
+            </AppText>
+          ) : (
+            <View />
+          )}
+          {action ? (
+            <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={10}>
+              <AppText variant="label" style={{ color: p.accent }}>
+                {action.label}
+              </AppText>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+/** Lista agrupada: um contêiner arredondado com separadores finos. */
+export function Group({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const p = usePalette();
+  const items = Children.toArray(children).filter(isValidElement);
+  return (
+    <View style={[styles.group, { backgroundColor: p.surface, borderColor: p.border }, style]}>
+      {items.map((child, i) => (
+        <Fragment key={child.key ?? i}>
+          {i > 0 ? <View style={[styles.separator, { backgroundColor: p.border }]} /> : null}
+          {child}
+        </Fragment>
+      ))}
+    </View>
+  );
+}
+
+/** Contêiner simples com borda fina, para conteúdo livre. */
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const p = usePalette();
+  return <View style={[styles.card, { backgroundColor: p.surface, borderColor: p.border }, style]}>{children}</View>;
+}
+
+export function ListRow({
+  icon,
+  iconTone = 'neutral',
+  title,
+  subtitle,
+  right,
+  onPress,
+  selected,
+  chevron,
+  accessibilityLabel,
+}: {
+  icon?: IconName;
+  iconTone?: Tone;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  right?: ReactNode;
+  onPress?: () => void;
+  /** Mostra um check à direita (lista de seleção). */
+  selected?: boolean;
+  chevron?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const p = usePalette();
+  const content = (pressed: boolean) => (
+    <View style={[styles.row, pressed && { backgroundColor: p.fill }]}>
+      {icon ? <IconTile name={icon} tone={iconTone} size={34} /> : null}
+      <View style={styles.rowText}>
+        {typeof title === 'string' ? <AppText variant="bodyStrong">{title}</AppText> : title}
+        {typeof subtitle === 'string' ? (
+          <AppText variant="caption" tone="muted">
+            {subtitle}
+          </AppText>
+        ) : (
+          subtitle
+        )}
+      </View>
+      {right}
+      {selected !== undefined ? (
+        <Icon name={selected ? 'check-circle' : 'circle-outline'} size={22} color={selected ? p.accent : p.textFaint} />
+      ) : (chevron ?? !!onPress) ? (
+        <Icon name="chevron-right" size={20} color={p.textFaint} />
+      ) : null}
+    </View>
+  );
+  if (!onPress) return content(false);
+  return (
+    <Pressable
+      accessibilityRole={selected !== undefined ? 'radio' : 'button'}
+      accessibilityState={selected !== undefined ? { selected } : undefined}
+      accessibilityLabel={accessibilityLabel}
+      onPress={() => {
+        haptics.tap();
+        onPress();
+      }}>
+      {({ pressed }) => content(pressed)}
+    </Pressable>
+  );
+}
+
+export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.inline, style]}>{children}</View>;
+}
+
+export function Divider() {
+  const p = usePalette();
+  return <View style={[styles.divider, { backgroundColor: p.border }]} />;
+}
+
+/** Linha rótulo/valor. */
+export function KV({ label, value, strong, hint }: { label: string; value: ReactNode; strong?: boolean; hint?: string }) {
+  return (
+    <View style={styles.kv}>
+      <View style={styles.kvLabel}>
+        <AppText tone="muted">{label}</AppText>
+        {hint ? (
+          <AppText variant="caption" tone="faint">
+            {hint}
+          </AppText>
+        ) : null}
+      </View>
+      {typeof value === 'string' ? (
+        <AppText variant={strong ? 'bodyStrong' : 'body'} numeric style={styles.kvValue}>
+          {value}
+        </AppText>
+      ) : (
+        value
+      )}
+    </View>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  message,
+  children,
+}: {
+  icon: IconName;
+  title: string;
+  message?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <View style={styles.empty}>
+      <IconTile name={icon} size={52} />
+      <AppText variant="heading" style={styles.center}>
+        {title}
+      </AppText>
+      {message ? (
+        <AppText tone="muted" style={styles.center}>
+          {message}
+        </AppText>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  content: {
+    paddingHorizontal: space.lg + 4,
+    paddingTop: space.md,
+    paddingBottom: space.xxl + space.lg,
+    gap: space.xl,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+  },
+  footer: { borderTopWidth: StyleSheet.hairlineWidth },
+  footerInner: {
+    flexDirection: 'row',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+  },
+  section: { gap: space.sm + 2 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 },
+  group: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, overflow: 'hidden' },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: space.lg },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, padding: space.lg, gap: space.md },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    minHeight: 56,
+  },
+  rowText: { flex: 1, gap: 1 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  divider: { height: StyleSheet.hairlineWidth },
+  kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.md },
+  kvLabel: { flexShrink: 1 },
+  kvValue: { textAlign: 'right', flexShrink: 1 },
+  empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl, paddingHorizontal: space.lg },
+  center: { textAlign: 'center' },
+});

@@ -27,7 +27,15 @@ Este documento separa:
 
 **Manual de marca em PDF:** não foi localizado nas buscas realizadas anteriormente e os caminhos usuais testados em `old-agrogest/` não o continham. Portanto, **não tratar um PDF como arquivo oficialmente disponível** até sua localização ou produção.
 
-**Preservação:** por enquanto os arquivos de logo continuam dentro de `old-agrogest/`; **não foram copiados, modificados ou redesenhados**. Os links acima são as fontes históricas de referência. Para uso no app, posteriormente será necessário criar uma área de assets próprios com arquivos aprovados.
+**Preservação:** os originais continuam intactos em `old-agrogest/` como fonte histórica. **Protótipo mobile (14/10/2026):** a pedido do responsável, `apps/mobile/assets/branding/` passou a ter variantes derivadas do logo horizontal: a original (branco + laranja, para fundo escuro), uma clara com o branco trocado pelo verde da marca (mesmas cores do logo empilhado), e a vaca e o nome separados, para o splash animado. O ícone do app é a vaca sobre o verde `#0C502F`. Tudo é gerado por `apps/mobile/scripts/brand.py` e ainda **não substitui uma versão vetorial aprovada**.
+
+### Conjunto V2 aplicado no novo app (14/10/2026)
+
+O responsável escolheu o boi do logo principal empilhado (`agrogest-logo.png`) para substituir o símbolo anterior no novo app. A cópia original está em `apps/mobile/assets/branding/v2/reference-logo.png`. Foram criados seis arquivos de marca e sete arquivos de plataforma V2, preservando as versões V1. As primeiras propostas do ImageGen foram arquivadas em `imagegen-drafts/` devido a defeitos na transparência.
+
+Com autorização do responsável, `apps/mobile/scripts/brand_v2.py` finaliza os assets por script a partir da referência local: mantém o verde #0C502F e laranja #FF6F1E no tema claro e troca o verde por branco no escuro. O cabeçalho, splash animado e a configuração de ícones/splash nativo passam a usar o conjunto V2. A prancha de inspeção está em `apps/mobile/assets/branding/v2/preview-v2.jpg`; as proporções são registradas em `dimensions.json`.
+
+Os arquivos finais são derivados de um raster de 299x274, sem alegação de vetorização ou aumento de detalhe original. A configuração nativa precisa de novo build para validação em dispositivo.
 
 ## 3. Paleta encontrada no projeto legado
 

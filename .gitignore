@@ -25,3 +25,7 @@ supabase/.temp/
 
 # Memória local do assistente
 /memory/
+
+# Rascunhos do ImageGen e anexos de ferramentas
+imagegen-drafts/
+.codex-remote-attachments/

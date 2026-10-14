@@ -1,0 +1,194 @@
+export type Mode = 'essencial' | 'gerencial' | 'analitico';
+export type MemberRole = 'socio' | 'funcionario';
+export type EntryKind = 'pesagem' | 'despesa' | 'mortalidade' | 'venda' | 'nota_fiscal';
+export type EntryStatus =
+  | 'rascunho'
+  | 'aguardando_envio'
+  | 'aguardando_aprovacao'
+  | 'aprovado'
+  | 'rejeitado'
+  | 'conflito';
+export type WeightMethod = 'medido' | 'estimado';
+export type AllocationCriterion = 'cabeca' | 'peso' | 'manual';
+export type Decision = 'aprovar' | 'recusar';
+
+export interface User {
+  id: string;
+  name: string;
+}
+
+export interface Operation {
+  id: string;
+  name: string;
+}
+
+export interface Membership {
+  operationId: string;
+  userId: string;
+  role: MemberRole;
+  sharePct: number | null;
+}
+
+export interface Farm {
+  id: string;
+  name: string;
+  /** Operação padrão da fazenda (na prática, uma sociedade fixa por fazenda). */
+  operationId: string;
+  /** Aluguel simbólico da pastagem, em centavos por cabeça/mês. */
+  pastureRentCents: number;
+}
+
+/** Lote de origem: grupo comprado de um fornecedor, que preserva o custo de entrada. */
+export interface Lot {
+  id: string;
+  code: string;
+  operationId: string;
+  farmId: string;
+  /** Lote de manejo (pasto) onde os animais estão hoje. */
+  managementGroup: string;
+  supplier: string;
+  category: string;
+  purchasedAt: string;
+  headsPurchased: number;
+  entryWeightKg: number;
+  purchaseCents: number;
+  commissionCents: number;
+  freightCents: number;
+}
+
+/** Parte de um custo apropriada a um lote. `basis` guarda a base usada: cabeças, kg ou %. */
+export interface Allocation {
+  lotId: string;
+  cents: number;
+  basis: number;
+}
+
+export interface Installment {
+  dueDate: string;
+  cents: number;
+}
+
+export interface PesagemPayload {
+  lotId: string;
+  method: WeightMethod;
+  avgWeightKg: number;
+  headsWeighed: number;
+  notes: string;
+}
+
+export interface DespesaPayload {
+  category: string;
+  description: string;
+  supplier: string;
+  document: string;
+  installments: Installment[];
+  criterion: AllocationCriterion;
+  allocations: Allocation[];
+}
+
+export interface MortalidadePayload {
+  lotId: string;
+  heads: number;
+  cause: string;
+  notes: string;
+}
+
+export interface VendaPayload {
+  lotId: string;
+  buyer: string;
+  heads: number;
+  carcassKg: number;
+  pricePerArrobaCents: number;
+  deductionsCents: number;
+}
+
+export type FieldConfidence = 'alta' | 'baixa' | 'ausente';
+export type NfField = 'supplier' | 'number' | 'issuedAt' | 'items' | 'total' | 'installments' | 'farm';
+
+export interface NfItem {
+  description: string;
+  quantity: number;
+  unit: string;
+  unitPriceCents: number;
+  totalCents: number;
+}
+
+export interface NfExtraction {
+  supplier: string;
+  supplierDoc: string;
+  number: string;
+  series: string;
+  issuedAt: string;
+  items: NfItem[];
+  totalCents: number;
+  paymentHint: string | null;
+  confidence: Record<NfField, FieldConfidence>;
+  /** Trecho da nota que sustenta o campo, para conferência. */
+  evidence: Partial<Record<NfField, string>>;
+}
+
+export type NfDestination = 'estoque' | 'despesa';
+
+export interface NotaFiscalPayload {
+  stage: 'aguardando_conexao' | 'pronta_para_revisao' | 'revisada';
+  fileName: string;
+  fileKind: 'imagem' | 'pdf' | 'exemplo';
+  extraction: NfExtraction | null;
+  edited: NfField[];
+  destination: NfDestination;
+  installments: Installment[];
+  criterion: AllocationCriterion;
+  allocations: Allocation[];
+}
+
+export type HistoryAction =
+  | 'criado'
+  | 'enviado'
+  | 'recebido'
+  | 'ia_extraiu'
+  | 'revisado'
+  | 'intencao_aprovar'
+  | 'intencao_recusar'
+  | 'intencao_descartada'
+  | 'aprovado'
+  | 'recusado'
+  | 'conflito';
+
+export interface HistoryItem {
+  at: string;
+  by: string;
+  action: HistoryAction;
+  note?: string;
+}
+
+interface EntryBase {
+  id: string;
+  status: EntryStatus;
+  operationId: string;
+  farmId: string;
+  authorId: string;
+  title: string;
+  amountCents: number | null;
+  /** Data da ocorrência (competência), diferente da captura e da aprovação. */
+  occurredAt: string;
+  createdAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  /** Decisão tomada offline: só vale depois de validada na sincronização. */
+  pendingDecision: Decision | null;
+  pendingDecisionBy: string | null;
+  pendingDecisionNote: string | null;
+  conflictReason: string | null;
+  history: HistoryItem[];
+}
+
+export type EntryContent =
+  | { kind: 'pesagem'; payload: PesagemPayload }
+  | { kind: 'despesa'; payload: DespesaPayload }
+  | { kind: 'mortalidade'; payload: MortalidadePayload }
+  | { kind: 'venda'; payload: VendaPayload }
+  | { kind: 'nota_fiscal'; payload: NotaFiscalPayload };
+
+/** Lançamento: fato de negócio sujeito a aprovação por segunda pessoa. */
+export type Entry = EntryBase & EntryContent;
