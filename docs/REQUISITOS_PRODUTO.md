@@ -1,8 +1,8 @@
 # AgroGest — Levantamento de Requisitos do Produto
 
 > **Status:** descoberta e especificação inicial (não representa funcionalidades já implementadas).  
-> **Atualizado em:** 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00)  
-> **Versão do levantamento:** 0.2.0  
+> **Atualizado em:** 14/10/2026 às 06:44 (America/Sao_Paulo, UTC−03:00)  
+> **Versão do levantamento:** 0.2.1  
 > **Origem:** entrevistas com produtor de recria e engorda bovina, com foco atual em fêmeas.  
 > **Objetivo:** consolidar decisões, regras de negócio, exemplos e pontos ainda a validar antes de implementar.
 
@@ -46,7 +46,7 @@ O produtor usa planilhas para registrar compras de animais e insumos, despesas, 
 
 **Relacionamentos esperados:**
 - Uma operação tem um ou vários sócios; um sócio pode participar de várias operações, em percentuais diferentes.
-- Uma operação utiliza uma ou várias propriedades; uma propriedade pode atender várias operações.
+- Uma operação utiliza uma ou várias propriedades; uma propriedade pode atender várias operações **como exceção suportada**, mas **a prática atual do produtor é manter normalmente uma sociedade/operação fixa por fazenda**.
 - Uma compra gera lote(s) de origem vinculados a uma operação; um lote de manejo pode conter origens diferentes.
 - Toda movimentação de rebanho e apropriação preserva operação, lote de origem, propriedade, período e autoria, quando pertinentes.
 - Uma despesa pode atingir múltiplas fazendas, operações e lotes; seus rateios devem somar o valor apropriado, sem multiplicar o financeiro.
@@ -60,6 +60,8 @@ O produtor usa planilhas para registrar compras de animais e insumos, despesas, 
 
 - Cadastrar múltiplas fazendas, informações básicas, localização e áreas/pastos de manejo.
 - Vincular uma ou mais operações a uma fazenda, conforme vigência e condições de utilização.
+- **Padrão operacional confirmado em 14/10/2026:** normalmente **uma sociedade/operação por fazenda**, com a operação padrão sugerida/preenchida automaticamente nos lançamentos, sempre visível para conferência.
+- Preservar a possibilidade de **múltiplas operações numa mesma fazenda** como caso excepcional/futuro, sem impor essa complexidade na experiência cotidiana.
 - Localizar lotes/animais e estoques por fazenda/pasto.
 - Registrar transferências entre pastos, fazendas e operações, preservando o histórico físico, econômico e documental.
 - Apresentar visões **por fazenda**, **por operação** e **consolidadas**, conforme permissão.
@@ -451,7 +453,7 @@ Esta seção é **sugestão de implementação**, não mudança nos requisitos c
 
 Estas decisões **ainda não foram confirmadas** pelo produtor:
 
-1. **Mesma fazenda, várias sociedades:** lotes de operações diferentes permanecem juntos? Como separar insumos e custos de pastagem compartilhados?
+1. **Mesma fazenda, várias sociedades — parcialmente respondida em 14/10/2026:** o produtor informou que **normalmente a sociedade é fixa por fazenda**. Pendente esclarecer se existem exceções atuais e, quando ocorrerem, como separar insumos, animais e custos de pastagem compartilhados.
 2. **Aprovações cruzadas:** quando uma despesa afeta duas operações com quadros societários distintos, basta um sócio aprovador por operação? E quando o autor é sócio de ambas?
 3. **Fluxo financeiro:** quem efetua pagamentos e como tratar autorização bancária distinta da aprovação do lançamento?
 4. **Composição dos custos indiretos:** mão de obra fixa, combustível, manutenção geral, impostos da propriedade e administração são rateados a todos os lotes ou mantidos em despesa geral?
@@ -469,7 +471,7 @@ Estas decisões **ainda não foram confirmadas** pelo produtor:
 
 ## 10. Referência de escopo e andamento
 
-**Confirmado com o produtor até 13/10/2026:** foco em recria/engorda (especialmente fêmeas); compras com comissão/frete; lotes de origem; mistura/divisão/venda parcial; apropriação proporcional e manual; critérios por cabeça ou peso; identificação individual opcional; pesagens reais e visuais; múltiplas fazendas e operações com sócios diferentes; comercialização por arroba de carcaça; despesas e caixa em datas diferentes, com parcelas; resultado real e ajustado por aluguel simbólico; app offline-first; equipe multiusuário; aprovação obrigatória por outra pessoa para todos os lançamentos e outro sócio para despesas; necessidade de uma experiência intuitiva para usuários operacionais sem sacrificar a profundidade dos dados gerenciais.
+**Confirmado com o produtor até 14/10/2026:** foco em recria/engorda (especialmente fêmeas); compras com comissão/frete; lotes de origem; mistura/divisão/venda parcial; apropriação proporcional e manual; critérios por cabeça ou peso; identificação individual opcional; pesagens reais e visuais; múltiplas fazendas e operações com sócios diferentes, com **sociedade normalmente fixa por fazenda**; comercialização por arroba de carcaça; despesas e caixa em datas diferentes, com parcelas; resultado real e ajustado por aluguel simbólico; app offline-first; equipe multiusuário; aprovação obrigatória por outra pessoa para todos os lançamentos e outro sócio para despesas; necessidade de uma experiência intuitiva para usuários operacionais sem sacrificar a profundidade dos dados gerenciais.
 
 **Propostas a validar:** modos Essencial/Gerencial/Analítico, navegação e wireframes; custo médio por cabeça na baixa parcial; cabeça-dia no aluguel simbólico; estados detalhados de aprovação; aprovações de rateios multioperação; arquitetura React Native/Expo + SQLite + PostgreSQL; priorização das entregas e regras contábeis/fiscais.
 
@@ -487,6 +489,7 @@ O Git registra o histórico técnico de commits; este quadro registra **decisõe
 
 | Data e hora (Brasília) | Requisito/escopo | Alteração | Status |
 | --- | --- | --- | --- |
+| 14/10/2026 às 06:44 (registro; resposta recebida às 04:33, horário de Brasília) | RF-01; modelo fazenda ↔ operação; questão aberta 1 | Produtor confirma que **normalmente cada fazenda trabalha com uma sociedade fixa**. Cadastro e UX terão operação padrão por fazenda, preservando suporte estrutural a exceções. | **Prática confirmada**; exceções **pendentes** |
 | 13/10/2026 (horário original não registrado) | RF-01 a RF-18; RN-01 a RN-15 | Consolidação inicial das entrevistas sobre pecuária, operações, sociedades, custos, financeiro, aprovações e offline-first | Requisitos confirmados e propostas distinguidos por seção |
 | 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00) | RF-19; RN-16; UX/UI | Registrada exigência de experiência intuitiva para perfis diversos e criada proposta de três modos, navegação e animações leves em documento dedicado | Necessidade **confirmada**; solução **proposta** |
 
