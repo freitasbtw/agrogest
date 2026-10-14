@@ -1,0 +1,377 @@
+# AgroGest — Experiência do Usuário, Navegação e Telas
+
+> **Tipo:** proposta de UX/UI e arquitetura de informação. **Status:** proposta para validação; não implica implementação.  
+> **Versão:** 0.1.0  
+> **Criado em:** 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00)  
+> **Relacionado:** [Requisitos do produto](./REQUISITOS_PRODUTO.md) — RF-19 e regras de negócio já confirmadas.
+
+## 1. Objetivo
+
+Oferecer um produto que seja **fácil para quem opera e profundo para quem gere**. O mesmo sistema atende ao funcionário no pasto, ao sócio que confere aprovações, ao administrador e ao produtor analítico que deseja compreender lotes, arrobas, caixa, custos e rentabilidade.
+
+A complexidade de apresentação **não pode eliminar controles, distorcer números ou mudar permissões**. Os dados, as regras e a exigência de segunda aprovação são idênticos em todos os modos.
+
+### Princípios de design
+
+1. **Progressive disclosure:** mostrar o mínimo suficiente para concluir uma tarefa; oferecer "Ver detalhes" sem esconder informações obrigatórias.
+2. **Prioridade por contexto:** a fazenda e a operação atual aparecem em todas as telas críticas; evitar lançar na sociedade errada.
+3. **Ação primeiro no campo:** cadastrar com poucos toques, offline, com botões legíveis e confirmação do estado de envio.
+4. **Análise sem perder profundidade:** dashboards, indicadores, tendências, filtros, tabelas e critérios dos rateios para o usuário analítico.
+5. **Uma verdade, visões diferentes:** modos de interface não criam resultados distintos; apenas mudam apresentação, densidade e atalhos.
+6. **Clareza da confiança dos dados:** indicar medido vs. estimado, real vs. ajustado, confirmado vs. provisório e atualizado vs. pendente de sincronização.
+7. **Animações com propósito:** explicar processos e confirmar ações, nunca substituir textos importantes nem atrasar a operação.
+8. **Acessibilidade:** textos claros, alvos de toque adequados, contraste, uso sem gestos ocultos, suporte a leitor de tela e redução de movimento.
+
+## 2. Conceitos independentes: cargo, acesso, experiência
+
+| Conceito | Controla | Exemplo |
+| --- | --- | --- |
+| **Cargo/vínculo** | Papel da pessoa numa operação | Sócio, funcionário, gerente, consultor |
+| **Permissões** | Ações e dados autorizados por operação/fazenda | Pode lançar pesagem; não pode consultar bancos |
+| **Modo de experiência** | Densidade e forma de apresentação | Essencial, Gerencial ou Analítico |
+| **Preferências pessoais** | Personalização por usuário | Home, atalhos, filtros, animações reduzidas |
+
+**Regra:** selecionar "Analítico" não concede acesso a finanças. Selecionar "Essencial" não dispensa os campos legais, financeiros ou de auditoria obrigatórios.
+
+### Modos de experiência (proposta)
+
+| Modo | Enfoque | Componentes típicos |
+| --- | --- | --- |
+| **Essencial** | Registrar, conferir e concluir tarefas sem distração | Atalhos grandes, textos diretos, formulários guiados, indicadores sintéticos |
+| **Gerencial** | Gerir a operação e acompanhar resultados | KPIs, gráficos, comparação por fazenda/lote, pendências, caixa |
+| **Analítico** | Auditar, investigar e cruzar dados | Tabelas densas, filtros avançados, detalhamento de rateios, séries históricas, exportações |
+
+- No primeiro acesso, **sugerir** modo a partir das tarefas do usuário, mas permitir escolha e troca posterior sem recriar conta.
+- Salvar a preferência **por usuário**, podendo personalizar por dispositivo caso seja útil.
+- Permitir alternar **Simples / Detalhado** em relatórios específicos sem trocar o modo global.
+- O modo deve adaptar **ordem de módulos e densidade**, não manter três sistemas paralelos.
+- Usuários com acesso financeiro limitado verão atalhos diferentes, independentemente do modo.
+- Incluir opção explícita **"Reduzir animações"**, respeitando preferências de acessibilidade do sistema operacional quando possível.
+
+## 3. Arquitetura de navegação proposta
+
+### Menu inferior do aplicativo (quatro áreas + ação central)
+
+| Entrada | Conteúdo |
+| --- | --- |
+| **Início** | Home contextual, tarefas e indicadores |
+| **Rebanho** | Lotes, animais, pesagens, movimentações e fazendas |
+| **Registrar (+)** | Ações rápidas e assistentes para novos lançamentos |
+| **Pendências** | Aprovações, itens em revisão, conflitos e sincronização |
+| **Mais** | Financeiro, resultados, insumos, documentos, sócios, usuários, configurações |
+
+O menu exibe **somente itens para os quais o usuário tem acesso**. Funções frequentes podem ganhar atalhos na home; módulos profundos ficam em "Mais". Para usuários gerenciais, relatórios financeiros podem ocupar um atalho de home em destaque.
+
+### Seletor de contexto persistente
+
+No topo das telas críticas:
+- **Operação:** ex.: "Parceria Recria 2026".
+- **Fazenda:** ex.: "Fazenda Santa Rita" ou "Todas" em relatórios.
+- **Estado da conexão:** Online, Offline, Sincronizando ou Conflito.
+- **Pendências:** quantidade de lançamentos aguardando envio ou aprovação.
+
+**Atenção:** uma fazenda pode abrigar duas operações com diferentes sócios; a navegação e cada formulário devem mostrar explicitamente **qual operação** é a responsável pelo lançamento.
+
+### Árvore de navegação
+
+```text
+AgroGest
+├── Início
+│   ├── Minha operação / Minha fazenda (seletor)
+│   ├── Minhas tarefas / Aprovações
+│   ├── Indicadores resumidos ou analíticos
+│   └── Atalhos para registros frequentes
+├── Rebanho
+│   ├── Lotes de origem
+│   │   └── Detalhe: histórico, custo, pesos, vendas, saldo
+│   ├── Lotes de manejo
+│   │   └── Detalhe: pasto, origens presentes, movimentações
+│   ├── Animais identificados (opcional)
+│   ├── Pesagens / estimativas
+│   └── Movimentações / transferências / mortalidade
+├── Registrar (+)
+│   ├── Compra de animais
+│   ├── Despesa / receita / pagamento / recebimento
+│   ├── Consumo de insumo
+│   ├── Pesagem / estimativa
+│   ├── Mortalidade / transferência
+│   └── Venda / abate
+├── Pendências
+│   ├── Para minha aprovação
+│   ├── Meus lançamentos
+│   ├── Aguardando sincronização
+│   └── Conflitos / rejeições / correções
+└── Mais
+    ├── Financeiro e fluxo de caixa
+    ├── Custos e rateios
+    ├── Resultados e indicadores
+    ├── Fazendas e pastos
+    ├── Operações e sócios
+    ├── Insumos e estoques
+    ├── Documentos
+    ├── Usuários, vínculos e cargos
+    └── Configurações / modo de experiência
+```
+
+## 4. Wireframes textuais (primeiro desenho da experiência)
+
+> São esquemas de conteúdo e hierarquia, **não telas finais nem imagens geradas**.
+
+### Tela A — Home Essencial: funcionário de campo
+
+```text
+┌────────────────────────────────┐
+│ AgroGest           ◉ Offline  │
+│ Operação X · Fazenda Santa Rita│
+│                                │
+│ O que deseja registrar?        │
+│ ┌─────────────┐ ┌────────────┐ │
+│ │ ⚖ Pesagem  │ │ + Despesa  │ │
+│ └─────────────┘ └────────────┘ │
+│ ┌─────────────┐ ┌────────────┐ │
+│ │ ♧ Consumo  │ │ ↓ Morte    │ │
+│ └─────────────┘ └────────────┘ │
+│                                │
+│ Meus lançamentos               │
+│ · 2 aguardando sincronização   │
+│ · 1 aguardando aprovação       │
+│                                │
+│ Início  Rebanho   +  Pend. Mais│
+└────────────────────────────────┘
+```
+
+- Maior parte do espaço para ações frequentes.
+- Sem gráficos obrigatórios.
+- Linguagem cotidiana, sem esconder descrições/valores antes da submissão.
+
+### Tela B — Home Gerencial: produtor e sócio
+
+```text
+┌────────────────────────────────┐
+│ AgroGest               Online  │
+│ Operação X · Todas as fazendas  │
+│                                │
+│ Resultado real [Mês ▼]         │
+│ R$ 48.500  [Ver detalhamento]  │
+│ Resultado c/ pastagem: 36.500  │
+│                                │
+│ [Custo/cabeça] [Fluxo de caixa]│
+│ [Lotes ativos] [Vendas/@]      │
+│                                │
+│ Evolução de resultados [Gráfico]│
+│                                │
+│ Aprovações pendentes: 4 [Abrir]│
+│ Lotes com maior custo [Ver]    │
+│                                │
+│ Início  Rebanho   +  Pend. Mais│
+└────────────────────────────────┘
+```
+
+- Filtros por período, operação e fazenda.
+- Card de resultado mostra **real** e **gerencial ajustado** sem confundi-los.
+- Clique num KPI leva aos lotes, rateios e lançamentos que o originaram.
+
+### Tela C — Análise detalhada de lote
+
+```text
+┌────────────────────────────────┐
+│ < Rebanho / Lote de origem 023 │
+│ Operação X · Fazenda B         │
+│ 40 na compra · 28 remanescentes│
+│                                │
+│ [Resumo] [Custos] [Peso] [Venda]│
+│ Peso: medido 220 → estim. 310  │
+│ Custo acumulado: R$ ...        │
+│ Receita realizada: R$ ...      │
+│ Resultado real: R$ ...         │
+│ Resultado c/ pastagem: R$ ...  │
+│                                │
+│ Ver composição dos custos ▾    │
+│ - Compra / comissão / frete    │
+│ - Insumos e mão de obra        │
+│ - Rateios e critérios          │
+│ - Histórico e aprovações       │
+└────────────────────────────────┘
+```
+
+- O sinalizador **medido / estimado** acompanha o peso e quaisquer indicadores derivados.
+- Permitir alternar entre custo total, custo/cabeça e custo por kg ganho.
+- Venda parcial não encerra automaticamente o lote nem ignora remanescentes.
+
+### Tela D — Central de aprovações
+
+```text
+┌────────────────────────────────┐
+│ Aprovações       [Operação ▼]  │
+│ [Todas] [Despesas] [Rebanho]   │
+│                                │
+│ Despesa de proteinado          │
+│ R$ 5.000 · Operação X          │
+│ Criada por: Funcionário A      │
+│ 2 lotes impactados             │
+│ [Ver impacto] [Aprovar] [Recusar]│
+│                                │
+│ Transferência de 20 animais    │
+│ Fazenda A → Fazenda B          │
+│ [Ver detalhes]                 │
+└────────────────────────────────┘
+```
+
+- Confirmar operação/valores/alterações antes de aprovar.
+- Se o usuário for o autor, **não permitir a aprovação**, mesmo com permissões elevadas.
+- Em despesas, apenas **outro sócio** habilitado na operação correspondente pode aprovar.
+- Offline: botão pode **registrar intenção pendente**, sem afirmar "Aprovado" até confirmação central.
+
+### Tela E — Novo lançamento de despesa (fluxo guiado)
+
+```text
+Passo 1/5: O que aconteceu?
+  Natureza · Valor · Descrição · Data da ocorrência
+      ↓
+Passo 2/5: Onde?
+  Operação · Fazenda · Fornecedor · Documento
+      ↓
+Passo 3/5: Como pagar?
+  À vista / Parcelado · Vencimentos
+      ↓
+Passo 4/5: Apropriar custo
+  Lotes · Por cabeça / Por peso / Manual
+      ↓
+Passo 5/5: Revisão
+  Impacto no resultado + obrigação financeira
+  [Salvar rascunho] [Enviar para aprovação]
+```
+
+- Entrada progressiva: campos avançados ficam acessíveis, não desaparecem permanentemente.
+- Autosave de rascunho no aparelho; envio posterior se offline.
+- **Não** confundir "Despesa salva no aparelho" com "Despesa aprovada/efetivada".
+- Exibir totais de rateio e diferença de arredondamento; não permitir valores inconsistentes.
+
+### Tela F — Situação offline / sincronização
+
+```text
+┌────────────────────────────────┐
+│ Sem internet — pode continuar  │
+│ Dados no dispositivo          │
+│ Última sincronização: 08:30    │
+│                                │
+│ 3 registros não enviados       │
+│ 1 aprovação aguardando envio   │
+│ 0 conflitos conhecidos         │
+│                                │
+│ [Ver pendências]               │
+│ [Tentar sincronizar]           │
+└────────────────────────────────┘
+```
+
+- Estados semanticamente distintos: **rascunho, salvo localmente, aguardando envio, pendente de aprovação, aprovado, rejeitado, conflito**.
+- Em caso de conflito, exibir resolução orientada, nunca substituir dados silenciosamente.
+
+## 5. Microinterações, ilustrações e movimento
+
+### Aplicar onde há ganho real
+
+| Situação | Tratamento sugerido | Observação |
+| --- | --- | --- |
+| Primeiro uso | Tutorial contextual curto / ilustrações estáticas | Pulável; sem bloquear trabalho |
+| Sem lotes cadastrados | Ilustração + botão "Cadastrar primeiro lote" | Explica próximo passo |
+| Pesagem registrada localmente | Feedback visual discreto + texto "Salvo no aparelho" | Não equivale a aprovação |
+| Lançamento enviado | Transição curta e status "Aguardando aprovação" | Não sugerir efetivação |
+| Sincronização | Ícone de estado + contagem de pendências | Não bloquear a navegação |
+| Conflito de saldos | Alerta visual e ação de revisão | Sem animação celebratória |
+| Relatórios | Transições moderadas e gráficos responsivos | Priorizar leitura e desempenho |
+
+### Tecnologia visual sugerida
+
+- Ícones vetoriais (SVG ou biblioteca de ícones compatível).
+- Animações leves em **Lottie** ou **Rive** para ilustrações e instruções, somente se a implementação suportar com boa performance.
+- **React Native Reanimated** para microinterações de interface (a validar em protótipo).
+- Evitar GIFs pesados como padrão; preferir formatos vetoriais e animações controláveis.
+- Animações não podem ser necessárias para compreender uma tarefa; manter texto acessível equivalente.
+- Respeitar configuração de **movimento reduzido**, modo economia de bateria e desempenho do aparelho.
+- Não depender de streaming de animações ou imagens remotas em telas offline essenciais.
+
+## 6. Sistema de componentes de interface
+
+**Componentes reutilizáveis prioritários:**
+- Seletor de operação e fazenda.
+- Card de lote/cabeças, card de receita/resultado e card de aprovação.
+- Indicador de conexão e fila de sincronização.
+- Campo numérico monetário, quantidade de cabeças, kg e arrobas com unidades explícitas.
+- Seletor de rateio com simulação antes da confirmação.
+- Etiquetas de origem do dado (**medido**, **estimado**, **apropriado manualmente**).
+- Etiquetas de estado (**provisório**, **aguardando aprovação**, **consolidado**).
+- Gráficos de peso, custos, caixa e rentabilidade com acesso aos dados subjacentes.
+- Formulário em etapas, prévia de impacto financeiro e confirmação de ação.
+- Estados vazios, erros recuperáveis, conflito e histórico auditável.
+
+**Diretrizes de linguagem:**
+- "Registrar pesagem" em vez de "Criar apontamento zootécnico".
+- "Despesas para aprovar" em vez de depender somente do termo "workflow".
+- "Resultado com aluguel de pastagem" acompanhado de explicação breve sobre custo de oportunidade.
+- Não chamar peso visualmente estimado de "peso aferido".
+- Em listas, sempre evidenciar unidade: **kg vivo**, **kg carcaça** ou **@ carcaça**.
+
+## 7. UX por papel sem sobrepor segurança
+
+| Papel / atividade | Home sugerida | Ações em destaque |
+| --- | --- | --- |
+| Funcionário de campo | Essencial | Pesagem, consumo, intercorrências, despesas |
+| Gerente de fazenda | Essencial ou Gerencial | Lotes, transferências, rebanho, lançamentos pendentes |
+| Sócio / produtor analítico | Gerencial | Resultado real/ajustado, fluxo de caixa, aprovações, lotes |
+| Financeiro | Gerencial | Contas, parcelas, documentos, despesas aguardando aprovação |
+| Consultor | Gerencial ou Analítico | Indicadores autorizados, histórico e análise |
+| Contador | Analítico ou web futura | Documentos e relatórios fiscal-financeiros autorizados |
+
+O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão libera**.
+
+## 8. Onboarding e personalização
+
+1. Autenticar e sincronizar os escopos permitidos.
+2. Escolher ou confirmar a **operação e fazenda** de referência.
+3. Perguntar "Como prefere utilizar o AgroGest?" com explicação curta dos três modos e opção de mudar depois.
+4. Sugerir atalhos com base nas ações autorizadas (não com base em esterótipos sobre idade/cargo).
+5. Demonstrar **um lançamento** e **o que significa aprovação pendente**.
+6. Explicar o indicador offline, o que fica somente no celular e quando passa a estar consolidado.
+7. Permitir pular tutorial e reabri-lo em Ajuda.
+
+## 9. Critérios de aceite de UX e testes
+
+- [ ] Um usuário Essencial cadastra pesagem/estimativa e submete em sequência guiada sem abrir tela analítica.
+- [ ] Um sócio Gerencial visualiza resultado real e com aluguel simbólico sem confundi-los.
+- [ ] Um usuário Analítico consulta critério e origem de um rateio e abre o histórico do lançamento.
+- [ ] Trocar de modo **não** altera permissões, dados, aprovação obrigatória ou valor de resultados.
+- [ ] No fluxo de despesa, informação de operação/fazenda e impacto de custo fica explícita antes do envio.
+- [ ] Offline: o usuário diferencia registro salvo localmente, aguardando envio e aprovado.
+- [ ] Aprovação exibe impacto e impede autoaprovação e aprovação financeira por não sócio.
+- [ ] Uma estimativa de peso é identificável em cards, gráficos, detalhes e relatórios.
+- [ ] As telas principais funcionam sem exigir animação, conexão ou recursos remotos.
+- [ ] Animações respeitam movimento reduzido e não prejudicam interação em Android intermediário.
+- [ ] Textos, botões e indicadores são legíveis em condições de uso no campo.
+- [ ] Protótipo é validado com, no mínimo, um usuário gerencial e um operacional antes do fechamento do design.
+
+## 10. Fluxos a prototipar primeiro
+
+1. **Registrar pesagem offline**: seleção de operação/fazenda/lote → peso medido ou estimado → revisão → salvo localmente → enviado → aprovação.
+2. **Registrar despesa parcelada com rateio**: dados → parcelas → lotes/cabeças → revisão → aprovação por outro sócio.
+3. **Aprovar lançamentos**: seleção de escopo → ver impacto → autor ≠ aprovador → decisão → sincronização.
+4. **Consultar lote e resultado**: origem → peso → custos → venda parcial → resultado real/ajustado.
+5. **Trocar modo**: Essencial ↔ Gerencial ↔ Analítico, mantendo contexto de operação/fazenda e permissões.
+
+## 11. Decisões a validar
+
+- Rótulos finais dos três modos: **Essencial, Gerencial e Analítico** são proposta.
+- Se "Financeiro" e "Resultados" devem aparecer em abas próprias para perfis gerenciais, em vez de somente "Mais".
+- Padrões de gráficos e paleta acessível.
+- Quais tarefas de campo exigem cinco etapas e quais permitem formulário único.
+- Biblioteca final de ilustrações/animações e orçamento de performance.
+- Suporte a tablet, orientação horizontal e modos de alto contraste.
+- Validação de usabilidade real com funcionários, familiares, sócios e consultores.
+
+## 12. Histórico de alterações
+
+| Data e hora (Brasília) | Versão | Alteração | Situação |
+| --- | --- | --- | --- |
+| 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00) | 0.1.0 | Proposta inicial de modos de experiência, arquitetura de navegação, wireframes, animações e critérios de UX, com base no levantamento com o produtor | **Proposto** |
+
+> **Nota sobre auditoria:** timestamps deste documento registram o momento em que a decisão foi documentada. A história exata de edições também fica no Git. Não inventar horário para requisitos discutidos antes do início deste registro estruturado.
