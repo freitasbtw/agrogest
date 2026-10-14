@@ -1,9 +1,9 @@
 # AgroGest — Experiência do Usuário, Navegação e Telas
 
 > **Tipo:** proposta de UX/UI e arquitetura de informação. **Status:** proposta para validação; não implica implementação.  
-> **Versão:** 0.1.0  
+> **Versão:** 0.1.1  
 > **Criado em:** 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00)  
-> **Relacionado:** [Requisitos do produto](./REQUISITOS_PRODUTO.md) — RF-19 e regras de negócio já confirmadas.
+> **Relacionados:** [Requisitos do produto](./REQUISITOS_PRODUTO.md) — RF-19 e regras de negócio já confirmadas · [Identidade visual e diretrizes de marca](./branding/IDENTIDADE_VISUAL.md).
 
 ## 1. Objetivo
 
@@ -372,6 +372,7 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 | Data e hora (Brasília) | Versão | Alteração | Situação |
 | --- | --- | --- | --- |
+| 13/10/2026 às 21:51 (America/Sao_Paulo, UTC−03:00) | 0.1.1 | Adicionada referência à documentação de identidade visual legada e proposta para o app | **Referência confirmada / aplicação proposta** |
 | 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00) | 0.1.0 | Proposta inicial de modos de experiência, arquitetura de navegação, wireframes, animações e critérios de UX, com base no levantamento com o produtor | **Proposto** |
 
 > **Nota sobre auditoria:** timestamps deste documento registram o momento em que a decisão foi documentada. A história exata de edições também fica no Git. Não inventar horário para requisitos discutidos antes do início deste registro estruturado.
