@@ -1,29 +1,30 @@
-import { AppHeader } from '@/components/header';
+import { HomeHeader } from '@/components/header';
 import { AnalyticHome } from '@/components/home/analytic-home';
 import { EssentialHome } from '@/components/home/essential-home';
+import { FirstSteps, StartWithFarm, useFirstSteps } from '@/components/home/getting-started';
 import { ManagerHome } from '@/components/home/manager-home';
 import { Screen } from '@/components/ui/layout';
-import { FadeIn } from '@/components/ui/motion';
-import { AppText } from '@/components/ui/text';
 import { useApp } from '@/state/app-state';
 
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Bom dia';
-  if (hour < 18) return 'Boa tarde';
-  return 'Boa noite';
-}
-
+/** Início em três momentos: sem fazenda, primeiros passos e o dia a dia (por modo). */
 export default function HomeScreen() {
   const app = useApp();
+  const firstSteps = useFirstSteps();
+  const hasFarm = app.visibleFarms.length > 0;
+
   return (
-    <Screen tab header={<AppHeader />}>
-      <FadeIn index={0}>
-        <AppText variant="title">
-          {greeting()}, {app.user.name.split(' ')[0]}
-        </AppText>
-      </FadeIn>
-      {app.mode === 'essencial' ? <EssentialHome /> : app.mode === 'gerencial' ? <ManagerHome /> : <AnalyticHome />}
+    <Screen tab header={<HomeHeader />}>
+      {!hasFarm ? <StartWithFarm /> : null}
+      {hasFarm && firstSteps.visible ? <FirstSteps /> : null}
+      {hasFarm && firstSteps.hasLots ? (
+        app.mode === 'essencial' ? (
+          <EssentialHome />
+        ) : app.mode === 'gerencial' ? (
+          <ManagerHome />
+        ) : (
+          <AnalyticHome />
+        )
+      ) : null}
     </Screen>
   );
 }

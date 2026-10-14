@@ -21,19 +21,28 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 
 ## O que dá para testar
 
-- **5 abas** (Início, Rebanho, Registrar, Pendências, Mais) e o **seletor de fazenda/operação** no topo.
-- **Modos Essencial, Gerencial e Analítico** (em *Mais*) — mudam só a apresentação da home.
-- **Marca V1/V2:** em *Mais › Marca do aplicativo*, alterne entre o símbolo anterior e o boi do logo
-  principal escolhido. A troca vale na hora no app e fica salva no aparelho. Use os temas Claro/Escuro
-  para comparar e *Ver tela de abertura* para reproduzir a animação da versão escolhida.
+- **Conta:** boas-vindas, *Criar conta* e *Entrar*. Ainda não há login de verdade: a conta fica só no aparelho,
+  qualquer senha entra e um e-mail novo em *Entrar* cria a conta na hora. Senha não é guardada.
+- **Começo vazio:** depois de entrar, não há dados fictícios. O Início pede a primeira fazenda e depois mostra
+  *Primeiros passos* (fazenda → lote → pesagem; convite opcional) até o essencial estar feito.
+- **Fazendas, lotes e pessoas:** criar e editar fazenda, cadastrar lote (entrada de animais) e convidar sócio ou
+  funcionário em *Mais › Pessoas*. O convite fica pendente; no protótipo dá para *simular o aceite*.
+- **Sozinho, tudo entra direto:** sem outra pessoa habilitada a aprovar na operação, o envio vira *Registrar* e o
+  lançamento já conta nos números (aparece como "Registrado"). Com um sócio ou funcionário aceito, volta a regra
+  de segunda aprovação (veja a observação abaixo).
+- **Dados de exemplo:** *Mais › Carregar dados de exemplo* (ou o atalho no Início vazio) acrescenta duas fazendas
+  fictícias, com você como sócio, ao lado do que já foi cadastrado. *Remover dados de exemplo* tira só elas.
 - **Registrar:** pesagem (medida × estimada), despesa em 5 passos com parcelas e rateio (por cabeça, peso ou
   manual), mortalidade, venda por arroba de carcaça e **importação de nota fiscal com IA simulada**.
-- **Aprovação por segunda pessoa:** em *Mais › Entrar como*, troque de usuário. Quem cria não aprova;
-  despesas só por outro sócio.
-- **Offline:** toque no indicador *Online/Offline* no topo. Sem internet, lançamentos ficam "salvos no
-  aparelho" e aprovações viram "intenção"; ao reconectar, a fila sincroniza e valida tudo.
-- **Conflito de saldo:** já existe uma venda de 30 cabeças num lote com 28 (cenário de dois celulares).
-- *Mais › Restaurar dados de exemplo* volta ao estado inicial.
+- **Pendências:** só o que pede ação (aprovar, conflitos, recusados, rascunhos, fila sem internet). O resto fica
+  em *Histórico*.
+- **Ferramentas do protótipo** (em *Mais*): internet ligada/desligada, *Ver como outra pessoa* para testar
+  aprovações, marca V1/V2 com prévia da abertura e *Apagar tudo deste aparelho*.
+- **Modos Essencial, Gerencial e Analítico** e tema claro/escuro em *Mais › Preferências*.
+
+> **Divergência dos requisitos:** o RF-16 de `docs/REQUISITOS_PRODUTO.md` pede segunda aprovação sempre, "mesmo no
+> caso de um único usuário". O protótipo, por pedido do produto, efetiva direto quando não existe ninguém que possa
+> aprovar (`requiresApproval` em `src/domain/approval.ts`). A validação de saldo continua valendo.
 
 ## Visual
 
@@ -47,14 +56,30 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 - **Splash:** o nativo mostra só a vaca; `src/components/splash.tsx` completa com o nome e uma linha de
   carregamento. No Expo Go aparece o ícone do app no lugar do splash nativo.
 - **Animações:** Lottie locais em `assets/animations/` (envio, aguardando, leitura da nota) e Reanimated nas
-  entradas de tela e nos toques. *Mais › Reduzir animações* e a configuração do sistema desligam tudo.
+  entradas de tela e nos toques. *Mais › Preferências › Reduzir animações* e a configuração do sistema desligam tudo.
 
 ## O que é simulado
 
 - **Sincronização:** `src/domain/workflow.ts` faz o papel do servidor (recebe, valida saldo, aplica decisões).
 - **Leitura de nota por IA:** `src/services/nf-extraction.ts` devolve uma nota fictícia. No produto, a extração
   roda no backend (OpenRouter), nunca com chave no app.
-- **Usuários e dados:** fictícios, criados em `src/db/seed.ts`.
+- **Login:** local (`signUp`/`signIn` em `src/state/app-state.tsx`); no produto será o Supabase Auth.
+- **Convites:** ficam pendentes; o aceite é simulado na tela do convite.
+- **Dados de exemplo:** fictícios, em `src/db/seed.ts`, carregados só quando você pede.
+
+## Decisões de UX
+
+- **Uma ação principal por tela** e textos de botão que dizem o resultado ("Criar fazenda", "Registrar").
+- **Estados vazios que ensinam e levam ao próximo passo** (Nielsen Norman Group), com a opção de explorar com dados
+  de exemplo, em vez de tutorial em carrossel, que não melhora o desempenho e torna a tarefa mais difícil de perceber.
+- **Listas em vez de cartões** para o que se compara ou percorre (lotes, lançamentos); cartões só para conteúdo livre.
+- **Pendências como caixa de entrada:** cada grupo só aparece quando tem itens.
+- **Conexão só quando importa:** online é o normal e não aparece; sem internet é neutro (não é erro) e diz que dá
+  para continuar trabalhando.
+- **Uso no campo:** contraste alto nos textos secundários, alvos de toque de 40 a 52 pt e textos de apoio de 14 pt.
+- **Formulários:** rótulo sempre visível, "(opcional)" no rótulo, validação ao sair do campo, senha com botão de
+  mostrar em vez de digitar duas vezes, teclado certo para e-mail e números.
+- **O que é só do protótipo fica fora do caminho**, em *Ferramentas do protótipo*.
 
 ## Estrutura
 

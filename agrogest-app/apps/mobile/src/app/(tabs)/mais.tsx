@@ -1,144 +1,138 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { BrandPreview } from '@/components/brand';
 import { AppHeader } from '@/components/header';
-import { AnimatedSplash } from '@/components/splash';
-import { Button, Segmented, SwitchRow } from '@/components/ui/controls';
-import { Card, Divider, Group, ListRow, Screen, Section } from '@/components/ui/layout';
-import { AppText } from '@/components/ui/text';
+import { Note } from '@/components/ui/controls';
+import { Group, ListRow, Screen, Section } from '@/components/ui/layout';
+import { FadeIn } from '@/components/ui/motion';
+import { AppText, Avatar } from '@/components/ui/text';
+import { plural } from '@/domain/format';
 import type { Mode } from '@/domain/types';
-import { useApp } from '@/state/app-state';
-import { useBrandPreference, type BrandVersion } from '@/state/brand-preference';
+import { firstName, useApp } from '@/state/app-state';
 import { useThemePreference } from '@/state/theme-preference';
-import type { ThemePreference } from '@/theme';
+import { space } from '@/theme';
 
-const MODES: { value: Mode; label: string; description: string }[] = [
-  { value: 'essencial', label: 'Essencial', description: 'Atalhos grandes para registrar no campo' },
-  { value: 'gerencial', label: 'Gerencial', description: 'Resultado, custos e aprovações' },
-  { value: 'analitico', label: 'Analítico', description: 'Tabelas, rateios e auditoria' },
-];
-
-const THEMES: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'Automático' },
-  { value: 'light', label: 'Claro' },
-  { value: 'dark', label: 'Escuro' },
-];
-
-const BRANDS: { value: BrandVersion; label: string }[] = [
-  { value: 'v1', label: 'V1' },
-  { value: 'v2', label: 'V2' },
-];
+const MODE_LABEL: Record<Mode, string> = { essencial: 'Essencial', gerencial: 'Gerencial', analitico: 'Analítico' };
+const THEME_LABEL = { system: 'tema automático', light: 'tema claro', dark: 'tema escuro' } as const;
 
 export default function MaisScreen() {
   const app = useApp();
   const theme = useThemePreference();
-  const brand = useBrandPreference();
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [previewSplash, setPreviewSplash] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const account = app.account;
+  const actingAsOther = account !== null && app.user.id !== account.id;
 
-  const describe = (userId: string) =>
-    app
-      .membershipsOf(userId)
-      .map((m) => `${m.role === 'socio' ? 'Sócio' : 'Funcionário'} · ${m.operation.name}${m.sharePct ? ` ${m.sharePct}%` : ''}`)
-      .join('\n');
+  const others = new Set(
+    app.visibleFarms.flatMap((f) => app.peopleIn(f.operationId).map((m) => m.user.id)).filter((id) => id !== app.user.id),
+  ).size;
+  const peopleLabel =
+    others > 0 ? String(others + 1) : app.invites.length > 0 ? plural(app.invites.length, 'convite', 'convites') : 'Só você';
 
   return (
     <Screen tab header={<AppHeader title="Mais" />}>
-      <Group>
-        <ListRow icon="account-outline" title={app.user.name} subtitle={describe(app.user.id)} />
-      </Group>
+      <FadeIn index={0}>
+        <View style={styles.account}>
+          <Avatar name={app.user.name} size={52} tone="accent" />
+          <View style={styles.flex}>
+            <AppText variant="heading">{app.user.name}</AppText>
+            <AppText variant="caption" tone="muted" numberOfLines={1}>
+              {actingAsOther ? 'Pessoa simulada' : (account?.email ?? '')}
+            </AppText>
+          </View>
+        </View>
+        {actingAsOther && account ? (
+          <Note boxed tone="info" icon="account-switch-outline" title={`Vendo como ${firstName(app.user.name)}`}>
+            {`Para testar aprovações. Volte para ${firstName(account.name)} em Ferramentas do protótipo.`}
+          </Note>
+        ) : null}
+      </FadeIn>
 
-      <Section title="Aparência">
-        <Segmented accessibilityLabel="Tema" options={THEMES} value={theme.preference} onChange={theme.setPreference} />
-        <AppText variant="caption" tone="faint">
-          Automático segue o tema do celular.
-        </AppText>
-      </Section>
-
-      <Section title="Marca do aplicativo">
-        <Segmented accessibilityLabel="Versão da marca" options={BRANDS} value={brand.version} onChange={brand.setVersion} />
-        <Card>
-          <BrandPreview />
-        </Card>
-        <AppText variant="caption" tone="faint">
-          Alterne entre V1 e V2 e teste também nos temas claro e escuro. A escolha fica salva neste aparelho.
-        </AppText>
-        <Button title="Ver tela de abertura" variant="secondary" onPress={() => setPreviewSplash(true)} />
-      </Section>
-
-      <Section title="Modo de uso">
+      <FadeIn index={1}>
         <Group>
-          {MODES.map((mode) => (
-            <ListRow
-              key={mode.value}
-              title={mode.label}
-              subtitle={mode.description}
-              selected={app.mode === mode.value}
-              onPress={() => app.setMode(mode.value)}
-            />
-          ))}
-        </Group>
-        <AppText variant="caption" tone="faint">
-          Muda só a apresentação. Permissões e aprovações continuam iguais.
-        </AppText>
-      </Section>
-
-      <Section title="Simulação">
-        <Card>
-          <SwitchRow
-            label="Internet"
-            description="Desligue para testar o uso offline."
-            value={app.online}
-            onValueChange={(value) => app.setOnline(value)}
+          <ListRow
+            icon="barn"
+            title="Fazendas"
+            right={<RightText>{String(app.visibleFarms.length)}</RightText>}
+            onPress={() => router.push('/fazendas')}
           />
-          <Divider />
-          <SwitchRow label="Reduzir animações" value={app.reduceMotion} onValueChange={(value) => app.setReduceMotion(value)} />
-        </Card>
-      </Section>
-
-      <Section title="Entrar como">
-        <Group>
-          {app.users.map((u) => (
-            <ListRow
-              key={u.id}
-              title={u.name}
-              subtitle={describe(u.id)}
-              selected={u.id === app.user.id}
-              onPress={() => app.switchUser(u.id)}
-            />
-          ))}
+          <ListRow
+            icon="account-multiple-outline"
+            title="Pessoas"
+            right={<RightText>{peopleLabel}</RightText>}
+            onPress={() => router.push('/pessoas')}
+          />
         </Group>
-        <AppText variant="caption" tone="faint">
-          Quem cria não aprova. Despesas só com outro sócio da operação.
-        </AppText>
-      </Section>
+        <Group>
+          <ListRow
+            icon="tune-variant"
+            title="Preferências"
+            subtitle={`Modo ${MODE_LABEL[app.mode]} · ${THEME_LABEL[theme.preference]}`}
+            onPress={() => router.push('/preferencias')}
+          />
+          <ListRow
+            icon="flask-outline"
+            title="Ferramentas do protótipo"
+            subtitle="Internet, ver como outra pessoa, marca"
+            onPress={() => router.push('/prototipo')}
+          />
+        </Group>
+      </FadeIn>
 
-      <Section title="Em breve">
-        <AppText tone="faint">Financeiro, custos e rateios, estoques, documentos, sócios e usuários.</AppText>
-      </Section>
+      <FadeIn index={2}>
+        <Section title="Dados de exemplo">
+          <Group>
+            {app.hasSampleData ? (
+              <ListRow
+                icon={confirmRemove ? 'alert-outline' : 'database-remove-outline'}
+                iconTone={confirmRemove ? 'danger' : 'neutral'}
+                title={confirmRemove ? 'Toque de novo para remover' : 'Remover dados de exemplo'}
+                subtitle="Suas fazendas e registros continuam."
+                chevron={false}
+                onPress={async () => {
+                  if (!confirmRemove) {
+                    setConfirmRemove(true);
+                    return;
+                  }
+                  setConfirmRemove(false);
+                  await app.removeSampleData();
+                }}
+              />
+            ) : (
+              <ListRow
+                icon="database-import-outline"
+                title="Carregar dados de exemplo"
+                subtitle="Duas fazendas fictícias com lotes, despesas e aprovações, ao lado dos seus dados."
+                chevron={false}
+                onPress={() => app.loadSampleData()}
+              />
+            )}
+          </Group>
+        </Section>
+      </FadeIn>
 
-      <Section title="Dados de exemplo">
-        <Button
-          title={confirmReset ? 'Toque de novo para restaurar' : 'Restaurar dados de exemplo'}
-          variant={confirmReset ? 'danger' : 'secondary'}
-          icon="restore"
-          onPress={async () => {
-            if (!confirmReset) {
-              setConfirmReset(true);
-              return;
-            }
-            await app.resetDemo();
-            setConfirmReset(false);
-          }}
-        />
-        <AppText variant="caption" tone="faint">
-          Protótipo 0.2 · tudo fica neste aparelho. Sincronização e IA são simuladas.
+      <FadeIn index={3}>
+        <Group>
+          <ListRow icon="logout" title="Sair" chevron={false} onPress={() => app.signOut()} />
+        </Group>
+        <AppText variant="caption" tone="muted" style={styles.center}>
+          Protótipo 0.3 · tudo fica neste aparelho. Sincronização e IA são simuladas.
         </AppText>
-      </Section>
-      <Modal visible={previewSplash} transparent animationType="none" onRequestClose={() => setPreviewSplash(false)}>
-        {previewSplash ? <AnimatedSplash ready onDone={() => setPreviewSplash(false)} /> : null}
-      </Modal>
+      </FadeIn>
     </Screen>
   );
 }
+
+function RightText({ children }: { children: string }) {
+  return (
+    <AppText tone="muted" numeric>
+      {children}
+    </AppText>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  account: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  center: { textAlign: 'center' },
+});

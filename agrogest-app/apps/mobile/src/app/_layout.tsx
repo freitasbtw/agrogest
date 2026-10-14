@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ContextTransition } from '@/components/context-transition';
 import { AnimatedSplash } from '@/components/splash';
 import { migrate } from '@/db/schema';
-import { AppStateProvider } from '@/state/app-state';
+import { AppStateProvider, useApp } from '@/state/app-state';
 import { BrandPreferenceProvider } from '@/state/brand-preference';
 import { ThemePreferenceProvider } from '@/state/theme-preference';
 import { useIsDark, usePalette } from '@/theme';
@@ -49,30 +49,55 @@ function AppShell() {
       <StatusBar style={dark ? 'light' : 'dark'} />
       <SQLiteProvider databaseName="agrogest-prototipo.db" onInit={migrate}>
         <AppStateProvider onReady={markReady}>
-          <Stack
-            screenOptions={{
-              headerTintColor: p.text,
-              headerTitleStyle: { color: p.text, fontWeight: '600' },
-              headerStyle: { backgroundColor: p.background },
-              headerShadowVisible: false,
-              headerBackButtonDisplayMode: 'minimal',
-              contentStyle: { backgroundColor: p.background },
-              animation: 'slide_from_right',
-            }}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="contexto" options={{ presentation: 'modal', title: 'Onde você está' }} />
-            <Stack.Screen name="lote/[id]" options={{ title: '' }} />
-            <Stack.Screen name="lancamento/[id]" options={{ title: '' }} />
-            <Stack.Screen name="novo/pesagem" options={{ title: 'Pesagem' }} />
-            <Stack.Screen name="novo/despesa" options={{ title: 'Despesa' }} />
-            <Stack.Screen name="novo/mortalidade" options={{ title: 'Mortalidade' }} />
-            <Stack.Screen name="novo/venda" options={{ title: 'Venda' }} />
-            <Stack.Screen name="novo/nota-fiscal" options={{ title: 'Nota fiscal' }} />
-          </Stack>
+          <RootStack />
           <ContextTransition />
         </AppStateProvider>
       </SQLiteProvider>
       {splashDone ? null : <AnimatedSplash ready={ready} onDone={finishSplash} />}
     </ThemeProvider>
+  );
+}
+
+/** Sem sessão, só as telas de entrada; com sessão, o app. A troca acontece sob a transição. */
+function RootStack() {
+  const { signedIn } = useApp();
+  const p = usePalette();
+  return (
+    <Stack
+      screenOptions={{
+        headerTintColor: p.text,
+        headerTitleStyle: { color: p.text, fontWeight: '600' },
+        headerStyle: { backgroundColor: p.background },
+        headerShadowVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
+        contentStyle: { backgroundColor: p.background },
+        animation: 'slide_from_right',
+      }}>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="boas-vindas" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="entrar" options={{ title: '' }} />
+        <Stack.Screen name="cadastro" options={{ title: '' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="contexto" options={{ presentation: 'modal', title: 'Onde você está' }} />
+        <Stack.Screen name="fazendas" options={{ title: 'Fazendas' }} />
+        <Stack.Screen name="fazenda/nova" options={{ presentation: 'modal', title: 'Fazenda' }} />
+        <Stack.Screen name="pessoas/index" options={{ title: 'Pessoas' }} />
+        <Stack.Screen name="pessoas/nova" options={{ presentation: 'modal', title: 'Convidar pessoa' }} />
+        <Stack.Screen name="pessoas/convite/[id]" options={{ title: 'Convite' }} />
+        <Stack.Screen name="preferencias" options={{ title: 'Preferências' }} />
+        <Stack.Screen name="prototipo" options={{ title: 'Ferramentas do protótipo' }} />
+        <Stack.Screen name="historico" options={{ title: 'Histórico' }} />
+        <Stack.Screen name="lote/novo" options={{ title: 'Novo lote' }} />
+        <Stack.Screen name="lote/[id]" options={{ title: '' }} />
+        <Stack.Screen name="lancamento/[id]" options={{ title: '' }} />
+        <Stack.Screen name="novo/pesagem" options={{ title: 'Pesagem' }} />
+        <Stack.Screen name="novo/despesa" options={{ title: 'Despesa' }} />
+        <Stack.Screen name="novo/mortalidade" options={{ title: 'Mortalidade' }} />
+        <Stack.Screen name="novo/venda" options={{ title: 'Venda' }} />
+        <Stack.Screen name="novo/nota-fiscal" options={{ title: 'Nota fiscal' }} />
+      </Stack.Protected>
+    </Stack>
   );
 }

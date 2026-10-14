@@ -58,6 +58,26 @@ export function monthLabel(iso: string): string {
   return MONTHS[Number(iso.slice(5, 7)) - 1];
 }
 
+const MONTH_NAMES = [
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro',
+];
+
+/** "2026-10-14" → "Outubro de 2026". */
+export function monthTitle(iso: string): string {
+  return `${MONTH_NAMES[Number(iso.slice(5, 7)) - 1]} de ${iso.slice(0, 4)}`;
+}
+
 /** "dd/mm/aaaa" → ISO; null se a data não existir. */
 export function parseBRDate(text: string): string | null {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim());

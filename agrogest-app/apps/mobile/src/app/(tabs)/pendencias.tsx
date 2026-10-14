@@ -1,81 +1,93 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 
 import { AppHeader } from '@/components/header';
 import { EntryRow } from '@/components/rows';
 import { SyncBar } from '@/components/sync-bar';
-import { Chip, ChipRow } from '@/components/ui/controls';
-import { EmptyState, Group, Screen } from '@/components/ui/layout';
+import { Button } from '@/components/ui/controls';
+import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
-import { AppText, type IconName } from '@/components/ui/text';
-import { plural } from '@/domain/format';
+import { AppText } from '@/components/ui/text';
 import type { Entry } from '@/domain/types';
 import { useApp } from '@/state/app-state';
 
-const TABS = [
-  { value: 'aprovar', label: 'Para aprovar' },
-  { value: 'meus', label: 'Meus' },
-  { value: 'envio', label: 'Na fila' },
-  { value: 'conflitos', label: 'Conflitos' },
-] as const;
-
-type Tab = (typeof TABS)[number]['value'];
-
-const EMPTY: Record<Tab, { icon: IconName; title: string; message: string }> = {
-  aprovar: { icon: 'check-all', title: 'Nada para aprovar', message: 'O que outras pessoas enviarem para você aparece aqui.' },
-  meus: { icon: 'file-outline', title: 'Nenhum lançamento seu', message: 'O que você registrar aparece aqui.' },
-  envio: { icon: 'cloud-check-outline', title: 'Fila vazia', message: 'Nada esperando internet.' },
-  conflitos: { icon: 'shield-check-outline', title: 'Sem conflitos', message: 'Nenhum lançamento passou do saldo.' },
-};
-
-function isTab(value: unknown): value is Tab {
-  return TABS.some((t) => t.value === value);
-}
-
+/**
+ * Caixa de entrada do que pede ação: cada grupo só aparece quando tem itens.
+ * O que já foi resolvido fica no Histórico.
+ */
 export default function PendenciasScreen() {
   const app = useApp();
-  const params = useLocalSearchParams<{ aba?: string }>();
-  const tab: Tab = isTab(params.aba) ? params.aba : 'aprovar';
   const entries = app.visibleEntries;
+  const mine = entries.filter((e) => e.authorId === app.user.id);
 
-  const lists: Record<Tab, Entry[]> = {
-    aprovar: entries.filter((e) => e.status === 'aguardando_aprovacao' && app.blockReason(e) === null),
-    meus: entries.filter((e) => e.authorId === app.user.id),
-    envio: entries.filter((e) => e.status === 'aguardando_envio' || e.pendingDecision !== null),
-    conflitos: entries.filter((e) => e.status === 'conflito'),
-  };
-  const waitingOthers = entries.filter((e) => e.status === 'aguardando_aprovacao' && app.blockReason(e) !== null).length;
-  const list = lists[tab];
+  const sections: { key: string; title: string; hint?: string; items: Entry[] }[] = [
+    {
+      key: 'aprovar',
+      title: 'Para você aprovar',
+      items: entries.filter((e) => e.status === 'aguardando_aprovacao' && !e.pendingDecision && app.blockReason(e) === null),
+    },
+    {
+      key: 'conflitos',
+      title: 'Conflitos',
+      hint: 'Não couberam no saldo confirmado. Nada foi sobrescrito.',
+      items: entries.filter((e) => e.status === 'conflito'),
+    },
+    { key: 'recusados', title: 'Recusados', hint: 'Corrija e envie de novo.', items: mine.filter((e) => e.status === 'rejeitado') },
+    { key: 'rascunhos', title: 'Rascunhos', items: mine.filter((e) => e.status === 'rascunho') },
+    {
+      key: 'fila',
+      title: 'Esperando internet',
+      items: entries.filter((e) => e.status === 'aguardando_envio' || e.pendingDecision !== null),
+    },
+    {
+      key: 'outros',
+      title: 'Com outra pessoa',
+      hint: 'Aguardando a aprovação de quem pode aprovar.',
+      items: entries.filter((e) => e.status === 'aguardando_aprovacao' && !e.pendingDecision && app.blockReason(e) !== null),
+    },
+  ];
+  const visible = sections.filter((s) => s.items.length > 0);
+  const queue = app.counts.unsent + app.counts.intents > 0 || !app.online;
 
   return (
     <Screen tab header={<AppHeader title="Pendências" />}>
-      <SyncBar />
-      <ChipRow>
-        {TABS.map((t) => (
-          <Chip
-            key={t.value}
-            label={t.label}
-            count={lists[t.value].length}
-            selected={tab === t.value}
-            onPress={() => router.setParams({ aba: t.value })}
-          />
-        ))}
-      </ChipRow>
-      {list.length === 0 ? (
-        <EmptyState {...EMPTY[tab]} />
-      ) : (
-        <FadeIn key={tab}>
-          <Group>
-            {list.map((entry) => (
-              <EntryRow key={entry.id} entry={entry} />
-            ))}
-          </Group>
+      {queue ? <SyncBar /> : null}
+      {visible.length === 0 ? (
+        <FadeIn>
+          <EmptyState
+            icon="check-all"
+            title="Tudo em dia"
+            message={
+              app.visibleEntries.length > 0
+                ? 'Nada esperando por você. O que foi registrado fica no histórico.'
+                : 'Rascunhos, conflitos e aprovações aparecem aqui quando houver.'
+            }>
+            {app.visibleEntries.length > 0 ? (
+              <Button title="Ver histórico" variant="secondary" onPress={() => router.push('/historico')} />
+            ) : null}
+          </EmptyState>
         </FadeIn>
+      ) : (
+        visible.map((section, i) => (
+          <FadeIn key={section.key} index={i}>
+            <Section title={`${section.title} · ${section.items.length}`}>
+              <Group>
+                {section.items.map((entry) => (
+                  <EntryRow key={entry.id} entry={entry} />
+                ))}
+              </Group>
+              {section.hint ? (
+                <AppText variant="caption" tone="muted">
+                  {section.hint}
+                </AppText>
+              ) : null}
+            </Section>
+          </FadeIn>
+        ))
       )}
-      {tab === 'aprovar' && waitingOthers > 0 ? (
-        <AppText variant="caption" tone="faint">
-          {plural(waitingOthers, 'lançamento espera', 'lançamentos esperam')} outra pessoa: você é o autor ou não pode
-          aprovar.
-        </AppText>
+      {visible.length > 0 ? (
+        <Group>
+          <ListRow icon="history" title="Histórico" subtitle="Tudo o que já foi registrado" onPress={() => router.push('/historico')} />
+        </Group>
       ) : null}
     </Screen>
   );

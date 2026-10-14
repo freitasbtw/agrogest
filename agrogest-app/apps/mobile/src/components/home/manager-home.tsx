@@ -1,16 +1,17 @@
-import { router } from 'expo-router';
 import { Fragment } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BarChart } from '@/components/bar-chart';
 import { Note } from '@/components/ui/controls';
-import { Card, Group, ListRow, Section } from '@/components/ui/layout';
+import { Card, Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { AppText } from '@/components/ui/text';
 import { formatCents, formatCentsCompact, formatCentsShort, formatNumber } from '@/domain/format';
 import { monthlyCosts, summarizePortfolio } from '@/domain/lot-metrics';
 import { useApp } from '@/state/app-state';
 import { space, usePalette } from '@/theme';
+
+import { AttentionRows } from './attention';
 
 /** Faixa de indicadores separados por linhas finas. */
 export function StatsStrip({ items }: { items: { label: string; value: string }[] }) {
@@ -94,25 +95,7 @@ export function ManagerHome() {
       ) : null}
 
       <FadeIn index={4}>
-        <Group>
-          <ListRow
-            icon="checkbox-multiple-blank-outline"
-            iconTone={app.counts.toApprove > 0 ? 'highlight' : 'neutral'}
-            title="Para aprovar"
-            right={
-              <AppText variant="bodyStrong" numeric tone={app.counts.toApprove > 0 ? 'default' : 'faint'}>
-                {app.counts.toApprove}
-              </AppText>
-            }
-            onPress={() => router.navigate({ pathname: '/pendencias', params: { aba: 'aprovar' } })}
-          />
-          <ListRow
-            icon="cow"
-            title="Rebanho"
-            subtitle={hasFinance && finance.arrobasSold > 0 ? `${formatNumber(finance.arrobasSold, 1)} @ vendidas` : undefined}
-            onPress={() => router.navigate('/rebanho')}
-          />
-        </Group>
+        <AttentionRows />
       </FadeIn>
     </>
   );

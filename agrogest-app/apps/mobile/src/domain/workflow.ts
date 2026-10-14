@@ -1,4 +1,4 @@
-import { approvalBlockReason } from './approval';
+import { approvalBlockReason, requiresApproval } from './approval';
 import { summarizeLot } from './lot-metrics';
 import type {
   Decision,
@@ -29,6 +29,11 @@ export function withHistory<T extends Entry>(entry: T, item: HistoryItem): T {
 
 export function submittedStatus(online: boolean): EntryStatus {
   return online ? 'aguardando_aprovacao' : 'aguardando_envio';
+}
+
+/** Efetivado sem segunda aprovação porque ninguém mais na operação podia aprovar. */
+export function isDirect(entry: Pick<Entry, 'status' | 'decidedBy'>): boolean {
+  return entry.status === 'aprovado' && entry.decidedBy === SYSTEM_USER;
 }
 
 function headsRequested(entry: Entry): { lotId: string; heads: number } | null {
@@ -127,13 +132,22 @@ export function decide(
   );
 }
 
-/** Lançamento enviado com conexão: o servidor recebe e valida na hora. */
+/**
+ * Lançamento enviado com conexão: o servidor recebe e valida na hora. Sem outra pessoa
+ * habilitada a aprovar, já é efetivado (veja `requiresApproval`).
+ */
 export function receive(ctx: WorkflowContext, entry: Entry): Entry {
   const conflict = receiveConflict(ctx, entry);
   if (conflict) {
     return withHistory(
       { ...entry, status: 'conflito', conflictReason: conflict },
       { at: ctx.now, by: SYSTEM_USER, action: 'conflito', note: conflict },
+    );
+  }
+  if (!requiresApproval(entry, ctx.memberships)) {
+    return withHistory(
+      { ...entry, status: 'aprovado', conflictReason: null, decidedBy: SYSTEM_USER, decidedAt: ctx.now },
+      { at: ctx.now, by: SYSTEM_USER, action: 'efetivado' },
     );
   }
   return withHistory(

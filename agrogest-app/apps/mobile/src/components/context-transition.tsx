@@ -20,6 +20,7 @@ const ICON: Record<TransitionInfo['kind'], IconName> = {
   farm: 'barn',
   overview: 'view-grid-outline',
   user: 'account-outline',
+  data: 'database-outline',
 };
 
 /** "Entrando na Fazenda Santa Rita": cobre a tela enquanto o contexto troca por baixo. */

@@ -49,6 +49,31 @@ export function Button({
   );
 }
 
+/** Botão redondo só com ícone (ações de cabeçalho). Alvo de toque de 44 pt. */
+export function IconButton({
+  icon,
+  accessibilityLabel,
+  onPress,
+  tone = 'neutral',
+}: {
+  icon: IconName;
+  accessibilityLabel: string;
+  onPress: () => void;
+  tone?: 'neutral' | 'accent';
+}) {
+  const p = usePalette();
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={6}
+      onPress={onPress}
+      style={[styles.iconButton, { backgroundColor: tone === 'accent' ? p.accent : p.fill }]}>
+      <Icon name={icon} size={22} color={tone === 'accent' ? p.onAccent : p.text} />
+    </PressableScale>
+  );
+}
+
 /** Chip neutro: selecionado fica invertido (preto no claro, branco no escuro). */
 export function Chip({
   label,
@@ -277,7 +302,7 @@ const styles = StyleSheet.create({
   flexShrink: { flexShrink: 1 },
   buttonContainer: { flexGrow: 1, flexShrink: 1 },
   button: {
-    minHeight: 50,
+    minHeight: 52,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
     borderRadius: radius.lg,
@@ -287,13 +312,14 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   buttonLg: { minHeight: 56 },
+  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   buttonText: { textAlign: 'center', flexShrink: 1 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: space.md + 2,
-    minHeight: 36,
+    minHeight: 40,
     borderRadius: radius.pill,
   },
   chipRow: { gap: space.sm, paddingRight: space.lg },
@@ -301,7 +327,7 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', padding: 3, borderRadius: radius.md, gap: 2 },
   segment: {
     flex: 1,
-    minHeight: 34,
+    minHeight: 38,
     borderRadius: radius.sm + 1,
     alignItems: 'center',
     justifyContent: 'center',

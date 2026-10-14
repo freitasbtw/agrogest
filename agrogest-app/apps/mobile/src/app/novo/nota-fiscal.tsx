@@ -61,7 +61,9 @@ export default function NotaFiscalScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
   const existing = params.id ? app.entry(params.id) : undefined;
   const draft = existing?.kind === 'nota_fiscal' && existing.payload.extraction ? existing : undefined;
-  const confirmedFarm = draft && draft.payload.stage === 'revisada' ? draft.farmId : null;
+  // Com uma fazenda só, ela já vem escolhida; com várias, a pessoa confirma.
+  const onlyFarm = app.visibleFarms.length === 1 ? app.visibleFarms[0].id : null;
+  const confirmedFarm = draft && draft.payload.stage === 'revisada' ? draft.farmId : onlyFarm;
   const lotsOf = (farmId: string | null) => (farmId ? app.farmLotSummaries(farmId).filter((s) => s.headsCurrent > 0) : []);
 
   const [phase, setPhase] = useState<Phase>(draft ? 'revisao' : 'captura');
@@ -179,7 +181,7 @@ export default function NotaFiscalScreen() {
         }>
         <FadeIn index={0} style={styles.intro}>
           <AppText variant="title">Envie a nota</AppText>
-          <AppText tone="muted">A IA preenche os dados e você só confere antes de mandar para aprovação.</AppText>
+          <AppText tone="muted">A IA preenche os dados e você só confere antes de lançar.</AppText>
         </FadeIn>
         <FadeIn index={1} style={styles.row}>
           <CaptureOption icon="camera-outline" label="Fotografar" onPress={takePhoto} />
@@ -282,10 +284,19 @@ export default function NotaFiscalScreen() {
   };
 
   return (
-    <Screen footer={<SubmitButtons disabled={missing.length > 0} draftDisabled={false} busy={busy} onSave={saveReview} />}>
+    <Screen
+      footer={
+        <SubmitButtons
+          disabled={missing.length > 0}
+          draftDisabled={false}
+          busy={busy}
+          onSave={saveReview}
+          scope={farm ? { operationId: farm.operationId, kind: 'nota_fiscal' } : undefined}
+        />
+      }>
       <FadeIn index={0} style={styles.intro}>
         <AppText variant="title">Confira os dados</AppText>
-        <AppText tone="muted">A IA pode errar. Compare com a nota; nada é lançado sem outro sócio aprovar.</AppText>
+        <AppText tone="muted">A IA pode errar. Compare com a nota antes de lançar.</AppText>
       </FadeIn>
 
       <FadeIn index={1}>
@@ -367,13 +378,13 @@ export default function NotaFiscalScreen() {
           </Card>
         </Section>
 
-        <Section title="Fazenda e operação">
+        <Section title="Fazenda">
           <Group>
             {app.visibleFarms.map((f) => (
               <ListRow
                 key={f.id}
                 title={f.name}
-                subtitle={app.operation(f.operationId)?.name}
+                subtitle={app.farmCaption(f)}
                 selected={farmId === f.id}
                 onPress={() => {
                   setFarmId(f.id);

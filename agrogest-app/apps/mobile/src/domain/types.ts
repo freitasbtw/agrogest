@@ -15,6 +15,8 @@ export type Decision = 'aprovar' | 'recusar';
 export interface User {
   id: string;
   name: string;
+  /** Conta de acesso; pessoas só simuladas (dados de exemplo) não têm e-mail. */
+  email: string | null;
 }
 
 export interface Operation {
@@ -36,6 +38,19 @@ export interface Farm {
   operationId: string;
   /** Aluguel simbólico da pastagem, em centavos por cabeça/mês. */
   pastureRentCents: number;
+  city: string | null;
+}
+
+/** Convite para entrar numa operação. Só vira vínculo (e passa a aprovar) quando aceito. */
+export interface Invite {
+  id: string;
+  operationId: string;
+  name: string;
+  contact: string;
+  role: MemberRole;
+  sharePct: number | null;
+  createdAt: string;
+  createdBy: string;
 }
 
 /** Lote de origem: grupo comprado de um fornecedor, que preserva o custo de entrada. */
@@ -152,6 +167,7 @@ export type HistoryAction =
   | 'intencao_descartada'
   | 'aprovado'
   | 'recusado'
+  | 'efetivado'
   | 'conflito';
 
 export interface HistoryItem {
@@ -190,5 +206,5 @@ export type EntryContent =
   | { kind: 'venda'; payload: VendaPayload }
   | { kind: 'nota_fiscal'; payload: NotaFiscalPayload };
 
-/** Lançamento: fato de negócio sujeito a aprovação por segunda pessoa. */
+/** Lançamento: fato de negócio sujeito a aprovação por segunda pessoa, quando houver quem aprove. */
 export type Entry = EntryBase & EntryContent;

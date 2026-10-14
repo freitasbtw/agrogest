@@ -48,6 +48,9 @@ export default function LoteScreen() {
 
   const { lot } = s;
   const finance = app.canSeeFinance(lot.operationId);
+  const operationName = app.operation(lot.operationId)?.name;
+  // A operação criada junto com a fazenda tem o mesmo nome dela: não repete.
+  const operationLabel = operationName !== app.farm(lot.farmId)?.name ? operationName : null;
 
   return (
     <Screen
@@ -55,26 +58,27 @@ export default function LoteScreen() {
         s.headsCurrent > 0 ? (
           <>
             <Button
-              title="Pesagem"
-              variant="secondary"
-              icon="scale-balance"
-              onPress={() => router.push({ pathname: '/novo/pesagem', params: { lote: lot.id } })}
-            />
-            <Button
               title="Venda"
+              variant="secondary"
               icon="truck-outline"
               onPress={() => router.push({ pathname: '/novo/venda', params: { lote: lot.id } })}
+            />
+            <Button
+              title="Pesagem"
+              icon="scale-balance"
+              onPress={() => router.push({ pathname: '/novo/pesagem', params: { lote: lot.id } })}
             />
           </>
         ) : undefined
       }>
       <FadeIn index={0} style={styles.header}>
         <AppText variant="caption" tone="muted">
-          Lote de origem · {lot.category.toLowerCase()} de {lot.supplier}
+          Lote de origem · {lot.category.toLowerCase()}
+          {lot.supplier ? ` de ${lot.supplier}` : ''}
         </AppText>
         <AppText variant="largeTitle">Origem {lot.code}</AppText>
         <AppText variant="caption" tone="muted">
-          {app.operation(lot.operationId)?.name} · {app.farm(lot.farmId)?.name} · {lot.managementGroup}
+          {[app.farm(lot.farmId)?.name, operationLabel, lot.managementGroup].filter(Boolean).join(' · ')}
         </AppText>
       </FadeIn>
 

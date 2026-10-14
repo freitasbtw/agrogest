@@ -120,7 +120,18 @@ export default function DespesaScreen() {
   };
 
   return (
-    <Screen footer={<WizardNav step={step} last={STEPS.length - 1} canNext={canNext} onStep={setStep} busy={busy} onSave={save} />}>
+    <Screen
+      footer={
+        <WizardNav
+          step={step}
+          last={STEPS.length - 1}
+          canNext={canNext}
+          onStep={setStep}
+          busy={busy}
+          onSave={save}
+          scope={farm ? { operationId: farm.operationId, kind: 'despesa' } : undefined}
+        />
+      }>
       <StepHeader steps={STEPS} current={step} />
 
       <FadeIn key={step}>
@@ -236,7 +247,7 @@ export default function DespesaScreen() {
             <Note icon="account-check-outline">
               {approvers.length > 0
                 ? `Precisa da aprovação de outro sócio: ${approvers.map((u) => u.name).join(', ')}.`
-                : 'Nenhum outro sócio pode aprovar agora. Fica pendente.'}
+                : 'Não há outro sócio para aprovar: entra direto.'}
             </Note>
           </>
         ) : null}

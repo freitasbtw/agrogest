@@ -15,9 +15,12 @@ import type {
 } from '@/domain/types';
 import { SYSTEM_USER } from '@/domain/workflow';
 
-import { saveEntry } from './repo';
+import { insertLot, insertMembership, insertOperation, saveEntry, saveFarm, setSetting } from './repo';
 
-/** Dados fictícios de demonstração. Nomes, empresas e valores são ilustrativos. */
+/**
+ * Dados fictícios de demonstração. Nomes, empresas e valores são ilustrativos.
+ * "Ana" é um marcador: ao carregar, vira a pessoa logada, que passa a ser sócia das duas operações.
+ */
 const ANA = 'u-ana';
 const PAULO = 'u-paulo';
 const MARCOS = 'u-marcos';
@@ -28,10 +31,9 @@ const SANTA_RITA = 'farm-santa-rita';
 const BOA_VISTA = 'farm-boa-vista';
 
 const users: User[] = [
-  { id: ANA, name: 'Ana Souza' },
-  { id: PAULO, name: 'Paulo Lima' },
-  { id: MARCOS, name: 'Marcos Reis' },
-  { id: JOAO, name: 'João Pereira' },
+  { id: PAULO, name: 'Paulo Lima', email: null },
+  { id: MARCOS, name: 'Marcos Reis', email: null },
+  { id: JOAO, name: 'João Pereira', email: null },
 ];
 
 const operations: Operation[] = [
@@ -49,8 +51,8 @@ const memberships: Membership[] = [
 ];
 
 const farms: Farm[] = [
-  { id: SANTA_RITA, name: 'Fazenda Santa Rita', operationId: RECRIA, pastureRentCents: 5_000 },
-  { id: BOA_VISTA, name: 'Fazenda Boa Vista', operationId: BOAVISTA, pastureRentCents: 4_500 },
+  { id: SANTA_RITA, name: 'Fazenda Santa Rita', operationId: RECRIA, pastureRentCents: 5_000, city: 'Uberaba, MG' },
+  { id: BOA_VISTA, name: 'Fazenda Boa Vista', operationId: BOAVISTA, pastureRentCents: 4_500, city: 'Araguaína, TO' },
 ];
 
 const lots: Lot[] = [
@@ -466,59 +468,51 @@ const entries: Entry[] = [
   }),
 ];
 
-const settings: Record<string, string> = {
-  currentUserId: ANA,
+export const SAMPLE_OPERATION_IDS = [RECRIA, BOAVISTA];
+
+const sampleSettings: Record<string, string> = {
   contextFarmId: SANTA_RITA,
+  // O cenário começa sem internet para mostrar a fila e a nota esperando conexão.
   online: '0',
   lastSyncAt: '2026-10-14T11:30:00.000Z',
-  reduceMotion: '0',
-  [`mode:${ANA}`]: 'gerencial',
   [`mode:${PAULO}`]: 'analitico',
   [`mode:${MARCOS}`]: 'gerencial',
   [`mode:${JOAO}`]: 'essencial',
 };
 
-export async function seedDatabase(db: SQLiteDatabase): Promise<void> {
+/** Carrega o cenário de exemplo ao lado do que a pessoa já cadastrou. */
+export async function loadSampleData(db: SQLiteDatabase, meId: string): Promise<void> {
+  const me = (id: string) => (id === ANA ? meId : id);
   await db.withTransactionAsync(async () => {
-    for (const u of users) await db.runAsync('INSERT INTO users (id, name) VALUES (?, ?)', [u.id, u.name]);
-    for (const o of operations) await db.runAsync('INSERT INTO operations (id, name) VALUES (?, ?)', [o.id, o.name]);
-    for (const m of memberships) {
-      await db.runAsync(
-        'INSERT INTO memberships (operation_id, user_id, role, share_pct) VALUES (?, ?, ?, ?)',
-        [m.operationId, m.userId, m.role, m.sharePct],
-      );
+    for (const u of users) await db.runAsync('INSERT OR IGNORE INTO users (id, name, email) VALUES (?, ?, ?)', [u.id, u.name, u.email]);
+    for (const o of operations) await insertOperation(db, o);
+    for (const m of memberships) await insertMembership(db, { ...m, userId: me(m.userId) });
+    for (const f of farms) await saveFarm(db, f);
+    for (const l of lots) await insertLot(db, l);
+    for (const e of entries) {
+      await saveEntry(db, {
+        ...e,
+        authorId: me(e.authorId),
+        decidedBy: e.decidedBy ? me(e.decidedBy) : null,
+        history: e.history.map((h) => ({ ...h, by: me(h.by) })),
+      });
     }
-    for (const f of farms) {
-      await db.runAsync(
-        'INSERT INTO farms (id, name, operation_id, pasture_rent_cents) VALUES (?, ?, ?, ?)',
-        [f.id, f.name, f.operationId, f.pastureRentCents],
-      );
+    for (const [key, value] of Object.entries(sampleSettings)) await setSetting(db, key, value);
+  });
+}
+
+/** Remove só o cenário de exemplo; fazendas e lançamentos da pessoa ficam. */
+export async function removeSampleData(db: SQLiteDatabase): Promise<void> {
+  const ops = SAMPLE_OPERATION_IDS.map(() => '?').join(', ');
+  await db.withTransactionAsync(async () => {
+    for (const table of ['entries', 'lots', 'farms', 'memberships', 'invites']) {
+      await db.runAsync(`DELETE FROM ${table} WHERE operation_id IN (${ops})`, SAMPLE_OPERATION_IDS);
     }
-    for (const l of lots) {
-      await db.runAsync(
-        `INSERT INTO lots (id, code, operation_id, farm_id, management_group, supplier, category, purchased_at,
-           heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          l.id,
-          l.code,
-          l.operationId,
-          l.farmId,
-          l.managementGroup,
-          l.supplier,
-          l.category,
-          l.purchasedAt,
-          l.headsPurchased,
-          l.entryWeightKg,
-          l.purchaseCents,
-          l.commissionCents,
-          l.freightCents,
-        ],
-      );
-    }
-    for (const e of entries) await saveEntry(db, e);
-    for (const [key, value] of Object.entries(settings)) {
-      await db.runAsync('INSERT INTO settings (key, value) VALUES (?, ?)', [key, value]);
-    }
+    await db.runAsync(`DELETE FROM operations WHERE id IN (${ops})`, SAMPLE_OPERATION_IDS);
+    await db.runAsync(
+      `DELETE FROM users WHERE id IN (${users.map(() => '?').join(', ')})
+         AND id NOT IN (SELECT user_id FROM memberships)`,
+      users.map((u) => u.id),
+    );
   });
 }

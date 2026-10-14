@@ -4,6 +4,7 @@ import { useColorScheme } from 'react-native';
 /**
  * Base neutra (branco no claro, preto no escuro). As cores da marca
  * (verde #0C502F / #00BF63 e laranja #FF6F1E) entram só como realce.
+ * Textos secundários com contraste alto (uso ao sol): muted ≥ 6:1; faint só para o que é acessório.
  */
 const light = {
   background: '#FFFFFF',
@@ -12,8 +13,8 @@ const light = {
   fillStrong: '#E9E9EC',
   border: '#ECECEF',
   text: '#0A0A0B',
-  textMuted: '#6B6B72',
-  textFaint: '#A4A4AB',
+  textMuted: '#5E5E66',
+  textFaint: '#8C8C94',
   accent: '#0C502F',
   onAccent: '#FFFFFF',
   accentSoft: '#EDF5F0',
@@ -36,8 +37,8 @@ const dark: Palette = {
   fillStrong: '#222225',
   border: '#1D1D20',
   text: '#F4F4F5',
-  textMuted: '#9B9BA3',
-  textFaint: '#5E5E66',
+  textMuted: '#A1A1AA',
+  textFaint: '#71717A',
   accent: '#00BF63',
   onAccent: '#00160B',
   accentSoft: '#0B2417',

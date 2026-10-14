@@ -1,30 +1,35 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { seedDatabase } from './seed';
+/** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
+const SCHEMA_VERSION = 2;
 
-const SCHEMA_VERSION = 1;
+const TABLES = ['users', 'operations', 'memberships', 'farms', 'lots', 'entries', 'invites', 'settings'];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   if ((row?.user_version ?? 0) >= SCHEMA_VERSION) return;
 
+  // Protótipo: em vez de migrar a v1 (com dados fictícios), recomeça do zero.
+  await db.execAsync(TABLES.map((t) => `DROP TABLE IF EXISTS ${t};`).join('\n'));
   await db.execAsync(`
-    CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS operations (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS memberships (
+    CREATE TABLE users (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, email TEXT);
+    CREATE UNIQUE INDEX users_email ON users (email);
+    CREATE TABLE operations (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);
+    CREATE TABLE memberships (
       operation_id TEXT NOT NULL,
       user_id TEXT NOT NULL,
       role TEXT NOT NULL,
       share_pct REAL,
       PRIMARY KEY (operation_id, user_id)
     );
-    CREATE TABLE IF NOT EXISTS farms (
+    CREATE TABLE farms (
       id TEXT PRIMARY KEY NOT NULL,
       name TEXT NOT NULL,
       operation_id TEXT NOT NULL,
-      pasture_rent_cents INTEGER NOT NULL
+      pasture_rent_cents INTEGER NOT NULL,
+      city TEXT
     );
-    CREATE TABLE IF NOT EXISTS lots (
+    CREATE TABLE lots (
       id TEXT PRIMARY KEY NOT NULL,
       code TEXT NOT NULL,
       operation_id TEXT NOT NULL,
@@ -39,7 +44,7 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       commission_cents INTEGER NOT NULL,
       freight_cents INTEGER NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS entries (
+    CREATE TABLE entries (
       id TEXT PRIMARY KEY NOT NULL,
       kind TEXT NOT NULL,
       status TEXT NOT NULL,
@@ -60,17 +65,23 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       conflict_reason TEXT,
       history TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS entries_status ON entries (status);
-    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+    CREATE INDEX entries_status ON entries (status);
+    CREATE TABLE invites (
+      id TEXT PRIMARY KEY NOT NULL,
+      operation_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      contact TEXT NOT NULL,
+      role TEXT NOT NULL,
+      share_pct REAL,
+      created_at TEXT NOT NULL,
+      created_by TEXT NOT NULL
+    );
+    CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
   `);
-  await seedDatabase(db);
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
-export async function resetDatabase(db: SQLiteDatabase): Promise<void> {
-  await db.execAsync(`
-    DELETE FROM users; DELETE FROM operations; DELETE FROM memberships; DELETE FROM farms;
-    DELETE FROM lots; DELETE FROM entries; DELETE FROM settings;
-  `);
-  await seedDatabase(db);
+/** Apaga tudo deste aparelho, inclusive a conta: volta para a tela de boas-vindas. */
+export async function wipeDatabase(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(TABLES.map((t) => `DELETE FROM ${t};`).join('\n'));
 }

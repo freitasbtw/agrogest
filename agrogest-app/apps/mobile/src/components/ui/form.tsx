@@ -1,12 +1,13 @@
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useState, type ReactNode, type Ref } from 'react';
+import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { addDays, formatDate, parseBRDate, todayISO } from '@/domain/dates';
 import { formatCents } from '@/domain/format';
 import { radius, space, usePalette } from '@/theme';
 
 import { Chip } from './controls';
-import { AppText } from './text';
+import { haptics } from './motion';
+import { AppText, Icon } from './text';
 
 export function Field({
   label,
@@ -35,7 +36,7 @@ export function Field({
           {error}
         </AppText>
       ) : hint ? (
-        <AppText variant="caption" tone="faint">
+        <AppText variant="caption" tone="muted">
           {hint}
         </AppText>
       ) : null}
@@ -43,12 +44,23 @@ export function Field({
   );
 }
 
-export function TextField({ suffix, style, onFocus, onBlur, ...props }: TextInputProps & { suffix?: string }) {
+export function TextField({
+  suffix,
+  right,
+  invalid,
+  style,
+  onFocus,
+  onBlur,
+  ref,
+  ...props
+}: TextInputProps & { suffix?: string; right?: ReactNode; invalid?: boolean; ref?: Ref<TextInput> }) {
   const p = usePalette();
   const [focused, setFocused] = useState(false);
+  const border = invalid ? p.danger : focused ? p.accent : 'transparent';
   return (
-    <View style={[styles.inputBox, { backgroundColor: p.fill, borderColor: focused ? p.accent : 'transparent' }]}>
+    <View style={[styles.inputBox, { backgroundColor: p.fill, borderColor: border }]}>
       <TextInput
+        ref={ref}
         placeholderTextColor={p.textFaint}
         selectionColor={p.accent}
         {...props}
@@ -67,7 +79,35 @@ export function TextField({ suffix, style, onFocus, onBlur, ...props }: TextInpu
           {suffix}
         </AppText>
       ) : null}
+      {right}
     </View>
+  );
+}
+
+/** Senha com botão de mostrar/ocultar (em vez de pedir para digitar duas vezes). */
+export function PasswordField(props: Omit<TextInputProps, 'secureTextEntry'> & { invalid?: boolean; ref?: Ref<TextInput> }) {
+  const p = usePalette();
+  const [visible, setVisible] = useState(false);
+  return (
+    <TextField
+      autoCapitalize="none"
+      autoCorrect={false}
+      {...props}
+      secureTextEntry={!visible}
+      right={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={visible ? 'Ocultar senha' : 'Mostrar senha'}
+          hitSlop={8}
+          onPress={() => {
+            haptics.tap();
+            setVisible((v) => !v);
+          }}
+          style={styles.eye}>
+          <Icon name={visible ? 'eye-off-outline' : 'eye-outline'} size={22} color={p.textMuted} />
+        </Pressable>
+      }
+    />
   );
 }
 
@@ -157,10 +197,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: radius.md,
     borderWidth: 1.5,
-    minHeight: 50,
+    minHeight: 52,
   },
   input: { flex: 1, fontSize: 16, paddingHorizontal: space.md + 2, paddingVertical: space.md, minWidth: 0 },
   multiline: { minHeight: 84, textAlignVertical: 'top' },
   suffix: { paddingRight: space.md + 2 },
+  eye: { paddingHorizontal: space.md, alignSelf: 'stretch', justifyContent: 'center' },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

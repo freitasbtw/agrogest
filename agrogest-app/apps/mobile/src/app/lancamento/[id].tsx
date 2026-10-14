@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { EntryDetails } from '@/components/entry-details';
-import { EntryStatusText, HISTORY_LABEL, KIND_META, STATUS_META } from '@/components/status';
+import { EntryStatusText, HISTORY_LABEL, KIND_META, statusMeta } from '@/components/status';
 import { Button, Note } from '@/components/ui/controls';
 import { Field, TextField } from '@/components/ui/form';
 import { Card, EmptyState, KV, Screen, Section } from '@/components/ui/layout';
@@ -124,9 +124,9 @@ export default function LancamentoScreen() {
           </AppText>
         </View>
         <AppText variant="title">{entry.title}</AppText>
-        <EntryStatusText status={entry.status} />
+        <EntryStatusText entry={entry} />
         <AppText variant="caption" tone="muted">
-          {STATUS_META[entry.status].help}
+          {statusMeta(entry).help}
         </AppText>
       </FadeIn>
 
@@ -167,7 +167,7 @@ export default function LancamentoScreen() {
         <Note icon="account-check-outline">
           {approvers.length > 0
             ? `Pode aprovar: ${approvers.map((u) => u.name).join(', ')}.${isFinancial(entry.kind) ? ' Financeiro exige outro sócio.' : ''}`
-            : 'Ninguém além do autor pode aprovar. Fica pendente, sem aprovação automática.'}
+            : 'Ninguém mais na operação pode aprovar: entra direto ao sincronizar, depois de conferir o saldo.'}
         </Note>
       ) : null}
       {entry.status === 'aguardando_aprovacao' && blockReason && !entry.pendingDecision ? (

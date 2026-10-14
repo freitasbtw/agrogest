@@ -1,21 +1,35 @@
+import { router } from 'expo-router';
+
 import { formatNumber } from '@/domain/format';
 import { useApp } from '@/state/app-state';
 
+import { Button } from './ui/controls';
 import { EmptyState, Group, ListRow, Section } from './ui/layout';
 
-/** Fazenda com a operação responsável sempre visível. */
+/**
+ * Fazenda com a operação responsável sempre visível. Com uma fazenda só, vira uma linha
+ * informativa (sem escolha a fazer).
+ */
 export function FarmPicker({ value, onChange }: { value: string | null; onChange: (farmId: string) => void }) {
   const app = useApp();
+  if (app.visibleFarms.length === 1) {
+    const farm = app.visibleFarms[0];
+    return (
+      <Group>
+        <ListRow icon="barn" title={farm.name} subtitle={app.farmCaption(farm)} />
+      </Group>
+    );
+  }
   return (
-    <Section title="Fazenda e operação">
+    <Section title="Fazenda">
       <Group>
         {app.visibleFarms.map((farm) => (
           <ListRow
             key={farm.id}
             title={farm.name}
-            subtitle={app.operation(farm.operationId)?.name}
+            subtitle={app.farmCaption(farm)}
             selected={farm.id === value}
-            onPress={app.visibleFarms.length > 1 || farm.id !== value ? () => onChange(farm.id) : undefined}
+            onPress={() => onChange(farm.id)}
           />
         ))}
       </Group>
@@ -36,7 +50,13 @@ export function LotPicker({
   const lots = app.farmLotSummaries(farmId).filter((s) => s.headsCurrent > 0);
   if (lots.length === 0) {
     return (
-      <EmptyState icon="cow-off" title="Nenhum lote ativo" message="Esta fazenda ainda não tem animais cadastrados." />
+      <EmptyState icon="cow" title="Nenhum lote com animais" message="Cadastre o lote antes de registrar no rebanho.">
+        <Button
+          title="Cadastrar lote"
+          icon="plus"
+          onPress={() => router.push({ pathname: '/lote/novo', params: farmId ? { fazenda: farmId } : {} })}
+        />
+      </EmptyState>
     );
   }
   return (

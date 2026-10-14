@@ -2,23 +2,35 @@ import { router, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { AppHeader } from '@/components/header';
-import { Badge } from '@/components/ui/controls';
-import { Group, ListRow, Screen, Section } from '@/components/ui/layout';
+import { Badge, Button } from '@/components/ui/controls';
+import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { FadeIn, PressableScale } from '@/components/ui/motion';
 import { AppText, Icon, type IconName } from '@/components/ui/text';
+import { useApp } from '@/state/app-state';
 import { radius, soft, space, usePalette } from '@/theme';
 
-const ACTIONS: { icon: IconName; label: string; hint: string; href: Href }[] = [
+const LOT_ACTIONS: { icon: IconName; label: string; hint: string; href: Href }[] = [
   { icon: 'scale-balance', label: 'Pesagem', hint: 'Balança ou estimativa', href: '/novo/pesagem' },
-  { icon: 'receipt-text-outline', label: 'Despesa', hint: 'Com parcelas e rateio', href: '/novo/despesa' },
   { icon: 'heart-broken-outline', label: 'Mortalidade', hint: 'Baixa de animais', href: '/novo/mortalidade' },
   { icon: 'truck-outline', label: 'Venda', hint: 'Por arroba de carcaça', href: '/novo/venda' },
 ];
 
-const SOON = ['Compra de animais', 'Consumo de insumo', 'Transferência', 'Pagamentos e recebimentos'];
-
 export default function RegistrarScreen() {
+  const app = useApp();
   const p = usePalette();
+  const hasLots = app.visibleFarms.some((f) => app.farmLotSummaries(f.id).some((s) => s.headsCurrent > 0));
+  const newLot = () => router.push({ pathname: '/lote/novo', params: app.contextFarm ? { fazenda: app.contextFarm.id } : {} });
+
+  if (app.visibleFarms.length === 0) {
+    return (
+      <Screen tab header={<AppHeader title="Registrar" />}>
+        <EmptyState icon="barn" title="Crie uma fazenda primeiro" message="Todo registro pertence a uma fazenda.">
+          <Button title="Criar fazenda" icon="plus" onPress={() => router.push('/fazenda/nova')} />
+        </EmptyState>
+      </Screen>
+    );
+  }
+
   return (
     <Screen tab header={<AppHeader title="Registrar" />}>
       <FadeIn index={0}>
@@ -40,21 +52,33 @@ export default function RegistrarScreen() {
 
       <FadeIn index={1}>
         <Group>
-          {ACTIONS.map((action) => (
-            <ListRow
-              key={action.label}
-              icon={action.icon}
-              title={action.label}
-              subtitle={action.hint}
-              onPress={() => router.push(action.href)}
-            />
-          ))}
+          <ListRow
+            icon="receipt-text-outline"
+            title="Despesa"
+            subtitle="Com parcelas e rateio"
+            onPress={() => router.push('/novo/despesa')}
+          />
+          <ListRow icon="cow" title="Novo lote" subtitle="Entrada ou compra de animais" onPress={newLot} />
         </Group>
       </FadeIn>
 
       <FadeIn index={2}>
-        <Section title="Em breve">
-          <AppText tone="faint">{SOON.join(' · ')}</AppText>
+        <Section title="No lote">
+          {hasLots ? (
+            <Group>
+              {LOT_ACTIONS.map((action) => (
+                <ListRow
+                  key={action.label}
+                  icon={action.icon}
+                  title={action.label}
+                  subtitle={action.hint}
+                  onPress={() => router.push(action.href)}
+                />
+              ))}
+            </Group>
+          ) : (
+            <AppText tone="muted">Pesagem, mortalidade e venda aparecem quando houver um lote com animais.</AppText>
+          )}
         </Section>
       </FadeIn>
     </Screen>

@@ -106,6 +106,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 
 export function ListRow({
   icon,
+  leading,
   iconTone = 'neutral',
   title,
   subtitle,
@@ -116,6 +117,8 @@ export function ListRow({
   accessibilityLabel,
 }: {
   icon?: IconName;
+  /** Elemento à esquerda no lugar do ícone (ex.: avatar). */
+  leading?: ReactNode;
   iconTone?: Tone;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -129,7 +132,7 @@ export function ListRow({
   const p = usePalette();
   const content = (pressed: boolean) => (
     <View style={[styles.row, pressed && { backgroundColor: p.fill }]}>
-      {icon ? <IconTile name={icon} tone={iconTone} size={34} /> : null}
+      {leading ?? (icon ? <IconTile name={icon} tone={iconTone} size={34} /> : null)}
       <View style={styles.rowText}>
         {typeof title === 'string' ? <AppText variant="bodyStrong">{title}</AppText> : title}
         {typeof subtitle === 'string' ? (
@@ -195,29 +198,37 @@ export function KV({ label, value, strong, hint }: { label: string; value: React
   );
 }
 
+/**
+ * Estado vazio que diz o que falta, ensina o que vai aparecer ali e já oferece o caminho
+ * (ação principal e, se houver, uma secundária).
+ */
 export function EmptyState({
   icon,
+  tone = 'neutral',
   title,
   message,
   children,
 }: {
   icon: IconName;
+  tone?: Tone;
   title: string;
   message?: string;
   children?: ReactNode;
 }) {
   return (
     <View style={styles.empty}>
-      <IconTile name={icon} size={52} />
-      <AppText variant="heading" style={styles.center}>
-        {title}
-      </AppText>
-      {message ? (
-        <AppText tone="muted" style={styles.center}>
-          {message}
+      <IconTile name={icon} size={56} tone={tone} />
+      <View style={styles.emptyText}>
+        <AppText variant="heading" style={styles.center}>
+          {title}
         </AppText>
-      ) : null}
-      {children}
+        {message ? (
+          <AppText tone="muted" style={styles.center}>
+            {message}
+          </AppText>
+        ) : null}
+      </View>
+      {children ? <View style={styles.emptyActions}>{children}</View> : null}
     </View>
   );
 }
@@ -262,6 +273,8 @@ const styles = StyleSheet.create({
   kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.md },
   kvLabel: { flexShrink: 1 },
   kvValue: { textAlign: 'right', flexShrink: 1 },
-  empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl, paddingHorizontal: space.lg },
+  empty: { alignItems: 'center', gap: space.lg, paddingVertical: space.xl, paddingHorizontal: space.md },
+  emptyText: { alignItems: 'center', gap: space.xs, maxWidth: 360 },
+  emptyActions: { alignSelf: 'stretch', gap: space.sm, marginTop: space.xs },
   center: { textAlign: 'center' },
 });

@@ -83,7 +83,18 @@ export default function PesagemScreen() {
   const gmdPreview = summary && weight !== null && days > 0 ? (weight - summary.lot.entryWeightKg) / days : null;
 
   return (
-    <Screen footer={<WizardNav step={step} last={STEPS.length - 1} canNext={canNext} onStep={setStep} busy={busy} onSave={save} />}>
+    <Screen
+      footer={
+        <WizardNav
+          step={step}
+          last={STEPS.length - 1}
+          canNext={canNext}
+          onStep={setStep}
+          busy={busy}
+          onSave={save}
+          scope={summary ? { operationId: summary.lot.operationId, kind: 'pesagem' } : undefined}
+        />
+      }>
       <StepHeader steps={STEPS} current={step} />
 
       <FadeIn key={step}>
@@ -163,9 +174,11 @@ export default function PesagemScreen() {
               />
             </Card>
             <Note icon={app.online ? 'account-check-outline' : 'cloud-off-outline'}>
-              {app.online
-                ? 'Outra pessoa da operação aprova antes de entrar nos indicadores.'
-                : 'Sem internet: fica no aparelho e é enviado sozinho depois.'}
+              {!app.online
+                ? 'Sem internet: fica no aparelho e é enviado sozinho depois.'
+                : app.needsApproval({ authorId: app.user.id, operationId: summary.lot.operationId, kind: 'pesagem' })
+                  ? 'Outra pessoa da operação aprova antes de entrar nos indicadores.'
+                  : 'Entra direto nos indicadores: não há outra pessoa para aprovar.'}
             </Note>
           </>
         ) : null}

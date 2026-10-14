@@ -84,7 +84,15 @@ export default function VendaScreen() {
   };
 
   return (
-    <Screen footer={<SubmitButtons disabled={!valid} busy={busy} onSave={save} />}>
+    <Screen
+      footer={
+        <SubmitButtons
+          disabled={!valid}
+          busy={busy}
+          onSave={save}
+          scope={summary ? { operationId: summary.lot.operationId, kind: 'venda' } : undefined}
+        />
+      }>
       {initial?.status === 'conflito' && initial.conflictReason ? (
         <Note boxed tone="conflict" icon="alert-outline" title="Revisando um conflito">
           {initial.conflictReason}
@@ -136,7 +144,7 @@ export default function VendaScreen() {
                     label="Resultado previsto"
                     value={formatCents(gross - deductionsCents - soldCostEstimate)}
                     strong
-                    hint="provisório até a aprovação"
+                    hint={app.needsApproval({ authorId: app.user.id, operationId: summary.lot.operationId, kind: 'venda' }) ? 'provisório até a aprovação' : 'estimativa'}
                   />
                 </>
               ) : null}

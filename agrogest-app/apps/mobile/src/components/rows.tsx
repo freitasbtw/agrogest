@@ -26,33 +26,30 @@ export function EntryRow({ entry }: { entry: Entry }) {
   const app = useApp();
   const showAmount =
     entry.amountCents !== null && (app.canSeeFinance(entry.operationId) || entry.authorId === app.user.id);
+  // Valor na linha do título: o status ganha a largura toda e não quebra.
   return (
     <ListRow
       icon={KIND_META[entry.kind].icon}
       accessibilityLabel={`${KIND_META[entry.kind].label}: ${entry.title}`}
       title={
-        <AppText variant="bodyStrong" numberOfLines={1}>
-          {entry.title}
-        </AppText>
+        <View style={styles.titleRow}>
+          <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
+            {entry.title}
+          </AppText>
+          {showAmount ? (
+            <AppText variant="bodyStrong" numeric>
+              {formatCents(entry.amountCents ?? 0)}
+            </AppText>
+          ) : null}
+        </View>
       }
       subtitle={
         <View style={styles.sub}>
           <AppText variant="caption" tone="muted" numberOfLines={1}>
             {app.userName(entry.authorId).split(' ')[0]} · {formatDateShort(entry.occurredAt)}
           </AppText>
-          {entry.pendingDecision ? (
-            <StatusText label="Decisão offline" tone="info" />
-          ) : (
-            <EntryStatusText status={entry.status} />
-          )}
+          {entry.pendingDecision ? <StatusText label="Decisão offline" tone="info" /> : <EntryStatusText entry={entry} />}
         </View>
-      }
-      right={
-        showAmount ? (
-          <AppText variant="bodyStrong" numeric>
-            {formatCents(entry.amountCents ?? 0)}
-          </AppText>
-        ) : undefined
       }
       onPress={() => router.push({ pathname: '/lancamento/[id]', params: { id: entry.id } })}
     />
@@ -83,6 +80,8 @@ export function LotRow({ summary }: { summary: LotSummary }) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sub: { gap: 3, marginTop: 1 },
   right: { alignItems: 'flex-end' },
 });

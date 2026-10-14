@@ -4,11 +4,12 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import type { Entry, EntryKind } from '@/domain/types';
+import { isDirect } from '@/domain/workflow';
 import { useApp } from '@/state/app-state';
 import { space, usePalette } from '@/theme';
 
 import { AppLottie } from './animation';
-import { STATUS_META } from './status';
+import { statusMeta } from './status';
 import { Button } from './ui/controls';
 import { haptics, useMotion } from './ui/motion';
 import { AppText, IconTile } from './ui/text';
@@ -36,26 +37,39 @@ export function StepHeader({ steps, current }: { steps: string[]; current: numbe
   );
 }
 
-/** Rascunho e envio ficam separados; offline, "enviar" vira fila. */
+/** Operação e tipo do lançamento, para saber se alguém precisa aprovar. */
+export interface EntryScope {
+  operationId: string;
+  kind: EntryKind;
+}
+
+/**
+ * Rascunho e envio ficam separados; offline, "enviar" vira fila. Sem outra pessoa para
+ * aprovar, o envio é "Registrar": entra direto.
+ */
 export function SubmitButtons({
   disabled,
   draftDisabled = disabled,
   busy,
   onSave,
+  scope,
 }: {
   disabled: boolean;
   /** Rascunho pode ter regras mais leves que o envio. */
   draftDisabled?: boolean;
   busy: boolean;
   onSave: (submit: boolean) => void;
+  scope?: EntryScope;
 }) {
   const app = useApp();
+  const direct = scope ? !app.needsApproval({ authorId: app.user.id, ...scope }) : false;
+  const title = direct ? 'Registrar' : app.online ? 'Enviar' : 'Enviar ao conectar';
   return (
     <>
       <Button title="Rascunho" variant="secondary" disabled={draftDisabled || busy} onPress={() => onSave(false)} />
       <Button
-        title={app.online ? 'Enviar' : 'Enviar ao conectar'}
-        icon={app.online ? 'arrow-up' : 'cloud-upload-outline'}
+        title={title}
+        icon={!app.online ? 'cloud-upload-outline' : direct ? 'check' : 'arrow-up'}
         disabled={disabled || busy}
         onPress={() => onSave(true)}
         style={styles.grow}
@@ -71,6 +85,7 @@ export function WizardNav({
   onStep,
   busy,
   onSave,
+  scope,
 }: {
   step: number;
   last: number;
@@ -78,8 +93,9 @@ export function WizardNav({
   onStep: (step: number) => void;
   busy: boolean;
   onSave: (submit: boolean) => void;
+  scope?: EntryScope;
 }) {
-  if (step === last) return <SubmitButtons disabled={!canNext} busy={busy} onSave={onSave} />;
+  if (step === last) return <SubmitButtons disabled={!canNext} busy={busy} onSave={onSave} scope={scope} />;
   return (
     <>
       {step > 0 ? <Button title="Voltar" variant="secondary" onPress={() => onStep(step - 1)} /> : null}
@@ -121,7 +137,8 @@ export function DoneState({
 }) {
   const app = useApp();
   const motion = useMotion();
-  const meta = STATUS_META[entry.status];
+  const meta = statusMeta(entry);
+  const direct = isDirect(entry);
   const approvers = app.approversFor(entry);
   const waiting = entry.status === 'aguardando_envio' || entry.status === 'aguardando_aprovacao';
 
@@ -137,20 +154,24 @@ export function DoneState({
       {entry.status === 'conflito' ? (
         <IconTile name="alert-outline" tone="conflict" size={88} />
       ) : (
-        <AppLottie name={entry.status === 'aguardando_aprovacao' ? 'success' : 'pending'} loop={entry.status !== 'aguardando_aprovacao'} size={148} />
+        <AppLottie
+          name={entry.status === 'aguardando_aprovacao' || direct ? 'success' : 'pending'}
+          loop={entry.status !== 'aguardando_aprovacao' && !direct}
+          size={148}
+        />
       )}
       <Animated.View entering={enter(250)} style={styles.doneText}>
         <AppText variant="title" style={styles.center} accessibilityRole="header">
-          {DONE_TITLE[entry.status] ?? meta.label}
+          {direct ? 'Registrado' : (DONE_TITLE[entry.status] ?? meta.label)}
         </AppText>
         <AppText tone="muted" style={styles.center}>
           {message ?? (entry.status === 'conflito' && entry.conflictReason ? entry.conflictReason : meta.help)}
         </AppText>
         {waiting ? (
-          <AppText variant="caption" tone="faint" style={styles.center}>
+          <AppText variant="caption" tone="muted" style={styles.center}>
             {approvers.length > 0
               ? `Pode aprovar: ${approvers.map((u) => u.name.split(' ')[0]).join(', ')}`
-              : 'Ninguém além de você pode aprovar agora. Fica pendente.'}
+              : 'Ninguém mais na operação aprova: entra direto ao sincronizar.'}
           </AppText>
         ) : null}
       </Animated.View>

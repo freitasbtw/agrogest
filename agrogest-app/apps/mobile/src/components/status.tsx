@@ -1,5 +1,6 @@
 import { CRITERION_LABEL } from '@/domain/allocation';
-import type { AllocationCriterion, EntryKind, EntryStatus, HistoryAction, WeightMethod } from '@/domain/types';
+import type { AllocationCriterion, Entry, EntryKind, EntryStatus, HistoryAction, WeightMethod } from '@/domain/types';
+import { isDirect } from '@/domain/workflow';
 import type { Tone } from '@/theme';
 
 import { Badge, StatusText } from './ui/controls';
@@ -16,7 +17,7 @@ export const STATUS_META: Record<EntryStatus, { label: string; tone: Tone; help:
   aguardando_aprovacao: {
     label: 'Aguardando aprovação',
     tone: 'warning',
-    help: 'Só entra nos números depois que outra pessoa aprovar.',
+    help: 'Entra nos números depois que outra pessoa aprovar.',
   },
   aprovado: { label: 'Aprovado', tone: 'success', help: 'Consolidado nos saldos e resultados.' },
   rejeitado: { label: 'Recusado', tone: 'danger', help: 'Corrija e envie de novo.' },
@@ -42,11 +43,23 @@ export const HISTORY_LABEL: Record<HistoryAction, string> = {
   intencao_descartada: 'teve a decisão offline descartada',
   aprovado: 'aprovou',
   recusado: 'recusou',
+  efetivado: 'efetivou direto: ninguém mais na operação para aprovar',
   conflito: 'detectou conflito',
 };
 
-export function EntryStatusText({ status }: { status: EntryStatus }) {
-  const meta = STATUS_META[status];
+const DIRECT_META = {
+  label: 'Registrado',
+  tone: 'success' as Tone,
+  help: 'Já conta nos saldos e resultados. Não havia outra pessoa para aprovar.',
+};
+
+/** Como o estado aparece: efetivado sem segunda pessoa vira "Registrado", não "Aprovado". */
+export function statusMeta(entry: Pick<Entry, 'status' | 'decidedBy'>) {
+  return isDirect(entry) ? DIRECT_META : STATUS_META[entry.status];
+}
+
+export function EntryStatusText({ entry }: { entry: Pick<Entry, 'status' | 'decidedBy'> }) {
+  const meta = statusMeta(entry);
   return <StatusText label={meta.label} tone={meta.tone} />;
 }
 

@@ -19,7 +19,7 @@ export default function ContextoScreen() {
             key={farm.id}
             icon="barn"
             title={farm.name}
-            subtitle={app.operation(farm.operationId)?.name}
+            subtitle={app.farmCaption(farm)}
             selected={app.contextFarm?.id === farm.id}
             onPress={() => choose(farm.id)}
           />
@@ -28,11 +28,14 @@ export default function ContextoScreen() {
           <ListRow
             icon="view-grid-outline"
             title="Visão geral"
-            subtitle="Todas as fazendas autorizadas"
+            subtitle="Todas as fazendas juntas"
             selected={app.contextFarm === null}
             onPress={() => choose(null)}
           />
         ) : null}
+      </Group>
+      <Group>
+        <ListRow icon="plus" iconTone="accent" title="Nova fazenda" onPress={() => router.replace('/fazenda/nova')} />
       </Group>
     </Screen>
   );

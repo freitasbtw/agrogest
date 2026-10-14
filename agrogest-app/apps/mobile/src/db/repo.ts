@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Entry, Farm, Lot, Membership, Operation, User } from '@/domain/types';
+import type { Entry, Farm, Invite, Lot, Membership, Operation, User } from '@/domain/types';
 
 export interface Snapshot {
   users: User[];
@@ -9,6 +9,7 @@ export interface Snapshot {
   farms: Farm[];
   lots: Lot[];
   entries: Entry[];
+  invites: Invite[];
   settings: Record<string, string>;
 }
 
@@ -59,13 +60,13 @@ function rowToEntry(row: EntryRow): Entry {
 }
 
 export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
-  const users = await db.getAllAsync<User>('SELECT id, name FROM users ORDER BY name');
+  const users = await db.getAllAsync<User>('SELECT id, name, email FROM users ORDER BY name');
   const operations = await db.getAllAsync<Operation>('SELECT id, name FROM operations ORDER BY name');
   const memberships = await db.getAllAsync<Membership>(
     'SELECT operation_id AS operationId, user_id AS userId, role, share_pct AS sharePct FROM memberships',
   );
   const farms = await db.getAllAsync<Farm>(
-    'SELECT id, name, operation_id AS operationId, pasture_rent_cents AS pastureRentCents FROM farms ORDER BY name',
+    'SELECT id, name, operation_id AS operationId, pasture_rent_cents AS pastureRentCents, city FROM farms ORDER BY name',
   );
   const lots = await db.getAllAsync<Lot>(
     `SELECT id, code, operation_id AS operationId, farm_id AS farmId, management_group AS managementGroup,
@@ -75,6 +76,11 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
      FROM lots ORDER BY code`,
   );
   const entryRows = await db.getAllAsync<EntryRow>('SELECT * FROM entries ORDER BY created_at DESC');
+  const invites = await db.getAllAsync<Invite>(
+    `SELECT id, operation_id AS operationId, name, contact, role, share_pct AS sharePct, created_at AS createdAt,
+       created_by AS createdBy
+     FROM invites ORDER BY created_at`,
+  );
   const settingRows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
   return {
     users,
@@ -83,6 +89,7 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
     farms,
     lots,
     entries: entryRows.map(rowToEntry),
+    invites,
     settings: Object.fromEntries(settingRows.map((r) => [r.key, r.value])),
   };
 }
@@ -123,4 +130,67 @@ export async function deleteEntry(db: SQLiteDatabase, id: string): Promise<void>
 
 export async function setSetting(db: SQLiteDatabase, key: string, value: string): Promise<void> {
   await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
+}
+
+export async function deleteSetting(db: SQLiteDatabase, key: string): Promise<void> {
+  await db.runAsync('DELETE FROM settings WHERE key = ?', [key]);
+}
+
+export async function insertUser(db: SQLiteDatabase, u: User): Promise<void> {
+  await db.runAsync('INSERT INTO users (id, name, email) VALUES (?, ?, ?)', [u.id, u.name, u.email]);
+}
+
+export async function insertOperation(db: SQLiteDatabase, o: Operation): Promise<void> {
+  await db.runAsync('INSERT INTO operations (id, name) VALUES (?, ?)', [o.id, o.name]);
+}
+
+export async function insertMembership(db: SQLiteDatabase, m: Membership): Promise<void> {
+  await db.runAsync('INSERT OR REPLACE INTO memberships (operation_id, user_id, role, share_pct) VALUES (?, ?, ?, ?)', [
+    m.operationId,
+    m.userId,
+    m.role,
+    m.sharePct,
+  ]);
+}
+
+export async function saveFarm(db: SQLiteDatabase, f: Farm): Promise<void> {
+  await db.runAsync(
+    'INSERT OR REPLACE INTO farms (id, name, operation_id, pasture_rent_cents, city) VALUES (?, ?, ?, ?, ?)',
+    [f.id, f.name, f.operationId, f.pastureRentCents, f.city],
+  );
+}
+
+export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO lots (id, code, operation_id, farm_id, management_group, supplier, category, purchased_at,
+       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      l.id,
+      l.code,
+      l.operationId,
+      l.farmId,
+      l.managementGroup,
+      l.supplier,
+      l.category,
+      l.purchasedAt,
+      l.headsPurchased,
+      l.entryWeightKg,
+      l.purchaseCents,
+      l.commissionCents,
+      l.freightCents,
+    ],
+  );
+}
+
+export async function insertInvite(db: SQLiteDatabase, i: Invite): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO invites (id, operation_id, name, contact, role, share_pct, created_at, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [i.id, i.operationId, i.name, i.contact, i.role, i.sharePct, i.createdAt, i.createdBy],
+  );
+}
+
+export async function deleteInvite(db: SQLiteDatabase, id: string): Promise<void> {
+  await db.runAsync('DELETE FROM invites WHERE id = ?', [id]);
 }

@@ -2,6 +2,8 @@ import type { Entry, EntryKind, Membership, User } from './types';
 
 const FINANCIAL_KINDS: EntryKind[] = ['despesa', 'venda', 'nota_fiscal'];
 
+type EntryRef = Pick<Entry, 'authorId' | 'operationId' | 'kind'>;
+
 export function isFinancial(kind: EntryKind): boolean {
   return FINANCIAL_KINDS.includes(kind);
 }
@@ -11,11 +13,7 @@ export function isFinancial(kind: EntryKind): boolean {
  * RN-01: ninguém aprova o próprio lançamento. RN-02: financeiro só por outro sócio da operação.
  * O modo de experiência não entra aqui (RN-16).
  */
-export function approvalBlockReason(
-  userId: string,
-  entry: Pick<Entry, 'authorId' | 'operationId' | 'kind'>,
-  memberships: Membership[],
-): string | null {
+export function approvalBlockReason(userId: string, entry: EntryRef, memberships: Membership[]): string | null {
   if (entry.authorId === userId) {
     return 'Você criou este lançamento. Outra pessoa precisa aprová-lo.';
   }
@@ -27,10 +25,25 @@ export function approvalBlockReason(
   return null;
 }
 
-export function eligibleApprovers(
-  entry: Pick<Entry, 'authorId' | 'operationId' | 'kind'>,
-  memberships: Membership[],
-  users: User[],
-): User[] {
-  return users.filter((u) => approvalBlockReason(u.id, entry, memberships) === null);
+/** Quem pode aprovar, entre os vínculos ativos da operação (convites pendentes não contam). */
+export function eligibleApproverIds(entry: EntryRef, memberships: Membership[]): string[] {
+  return memberships
+    .filter((m) => m.operationId === entry.operationId)
+    .map((m) => m.userId)
+    .filter((userId) => approvalBlockReason(userId, entry, memberships) === null);
+}
+
+export function eligibleApprovers(entry: EntryRef, memberships: Membership[], users: User[]): User[] {
+  const ids = new Set(eligibleApproverIds(entry, memberships));
+  return users.filter((u) => ids.has(u.id));
+}
+
+/**
+ * Decisão do protótipo: a segunda aprovação só é exigida quando existe outra pessoa habilitada
+ * a aprovar. Sem ninguém (ex.: o produtor sozinho na operação), o lançamento é efetivado
+ * direto ao ser recebido, ainda passando pela validação de saldo.
+ * Diverge do RF-16 dos requisitos ("sem aprovação automática, mesmo com um único usuário").
+ */
+export function requiresApproval(entry: EntryRef, memberships: Membership[]): boolean {
+  return eligibleApproverIds(entry, memberships).length > 0;
 }

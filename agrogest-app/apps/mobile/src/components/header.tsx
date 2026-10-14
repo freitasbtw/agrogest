@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -10,52 +10,89 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { useApp } from '@/state/app-state';
+import { firstName, useApp } from '@/state/app-state';
 import { radius, space, toneColor, usePalette, type Tone } from '@/theme';
 
 import { Logo } from './brand';
 import { haptics, useMotion } from './ui/motion';
 import { AppText, Icon } from './ui/text';
 
-/** Topo das abas: logo (ou título), conexão e o contexto fazenda/operação. */
-export function AppHeader({ title }: { title?: string }) {
-  const app = useApp();
-  const p = usePalette();
-  const operationName = app.contextFarm
-    ? (app.operation(app.contextFarm.operationId)?.name ?? '')
-    : 'Operações autorizadas';
-  const farmName = app.contextFarm?.name ?? 'Todas as fazendas';
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Bom dia';
+  if (hour < 18) return 'Boa tarde';
+  return 'Boa noite';
+}
 
+/** Topo das abas: título, estado da conexão (só quando foge do normal) e uma ação opcional. */
+export function AppHeader({ title, context = false, action }: { title: string; context?: boolean; action?: ReactNode }) {
+  const app = useApp();
   return (
     <View style={styles.wrap}>
       <View style={styles.top}>
-        {title ? (
-          <AppText variant="largeTitle" accessibilityRole="header">
-            {title}
-          </AppText>
-        ) : (
-          <Logo height={30} />
-        )}
+        <AppText variant="largeTitle" accessibilityRole="header" style={styles.shrink} numberOfLines={1}>
+          {title}
+        </AppText>
+        <View style={styles.right}>
+          <ConnectionPill />
+          {action}
+        </View>
+      </View>
+      {context && app.visibleFarms.length > 0 ? <ContextSwitch size="small" /> : null}
+    </View>
+  );
+}
+
+/** Topo do Início: logo, saudação e a fazenda atual em destaque. */
+export function HomeHeader() {
+  const app = useApp();
+  const hasFarm = app.visibleFarms.length > 0;
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.top}>
+        <Logo height={26} />
         <ConnectionPill />
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Contexto: ${farmName}, ${operationName}. Toque para trocar.`}
-        onPress={() => {
-          haptics.tap();
-          router.push('/contexto');
-        }}
-        hitSlop={8}
-        style={({ pressed }) => [styles.context, { opacity: pressed ? 0.6 : 1 }]}>
-        <View style={styles.contextRow}>
-          <AppText variant="bodyStrong">{farmName}</AppText>
-          <Icon name="chevron-down" size={18} color={p.textMuted} />
-        </View>
-        <AppText variant="caption" tone="muted">
-          {operationName}
+      <View style={styles.homeText}>
+        {/* Sem fazenda, a saudação é o título da tela. */}
+        <AppText variant={hasFarm ? 'body' : 'title'} tone={hasFarm ? 'muted' : 'default'}>
+          {greeting()}, {firstName(app.user.name)}
         </AppText>
-      </Pressable>
+        {hasFarm ? <ContextSwitch size="large" /> : null}
+      </View>
     </View>
+  );
+}
+
+/** Fazenda atual (ou visão geral) com a sociedade responsável; abre o seletor. */
+export function ContextSwitch({ size }: { size: 'small' | 'large' }) {
+  const app = useApp();
+  const p = usePalette();
+  const farm = app.contextFarm;
+  const title = farm?.name ?? 'Todas as fazendas';
+  const caption = farm ? app.farmCaption(farm) : `${app.visibleFarms.length} fazendas`;
+  const canSwitch = app.visibleFarms.length > 1;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Você está em ${title}, ${caption}. Toque para trocar.`}
+      onPress={() => {
+        haptics.tap();
+        router.push('/contexto');
+      }}
+      hitSlop={8}
+      style={({ pressed }) => [styles.context, { opacity: pressed ? 0.6 : 1 }]}>
+      <View style={styles.contextRow}>
+        <AppText variant={size === 'large' ? 'title' : 'bodyStrong'} numberOfLines={1} style={styles.shrink}>
+          {title}
+        </AppText>
+        <Icon name={canSwitch ? 'chevron-down' : 'chevron-right'} size={size === 'large' ? 22 : 18} color={p.textMuted} />
+      </View>
+      <AppText variant="caption" tone="muted" numberOfLines={1}>
+        {caption}
+      </AppText>
+    </Pressable>
   );
 }
 
@@ -74,28 +111,36 @@ function SpinningSync({ color }: { color: string }) {
   );
 }
 
+/**
+ * Conexão só aparece quando há algo a saber: sem internet (neutro, não é erro),
+ * sincronizando ou com conflito. Online e em dia é o normal e não ocupa espaço.
+ */
 export function ConnectionPill() {
   const app = useApp();
   const p = usePalette();
-  let state: { label: string; tone: Tone };
-  if (app.syncing) state = { label: 'Sincronizando', tone: 'info' };
-  else if (app.counts.conflicts > 0 && app.online) state = { label: 'Conflito', tone: 'conflict' };
-  else if (app.online) state = { label: 'Online', tone: 'success' };
-  else state = { label: 'Offline', tone: 'neutral' };
+  let state: { label: string; tone: Tone; action: string } | null = null;
+  if (app.syncing) state = { label: 'Sincronizando', tone: 'info', action: '' };
+  else if (!app.online) state = { label: 'Offline', tone: 'neutral', action: 'Toque para reconectar.' };
+  else if (app.counts.conflicts > 0) state = { label: 'Conflito', tone: 'conflict', action: 'Toque para revisar.' };
+  if (!state) return null;
   const color = state.tone === 'neutral' ? p.textMuted : toneColor(p, state.tone);
 
   return (
     <Pressable
-      accessibilityRole="switch"
-      accessibilityState={{ checked: app.online }}
-      accessibilityLabel={`Conexão: ${state.label}. Toque para simular ${app.online ? 'perda de sinal' : 'conexão'}.`}
+      accessibilityRole="button"
+      accessibilityLabel={`Conexão: ${state.label}. ${state.action}`}
       disabled={app.syncing}
       onPress={() => {
         haptics.tap();
-        app.setOnline(!app.online);
+        if (!app.online) app.setOnline(true);
+        else router.navigate('/pendencias');
       }}
       style={({ pressed }) => [styles.pill, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}>
-      {app.syncing ? <SpinningSync color={color} /> : <View style={[styles.dot, { backgroundColor: color }]} />}
+      {app.syncing ? (
+        <SpinningSync color={color} />
+      ) : (
+        <Icon name={app.online ? 'alert-circle-outline' : 'cloud-off-outline'} size={15} color={color} />
+      )}
       <AppText variant="label" style={{ color: state.tone === 'neutral' ? p.textMuted : p.text }}>
         {state.label}
       </AppText>
@@ -105,16 +150,18 @@ export function ConnectionPill() {
 
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
-  context: { alignSelf: 'flex-start' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  shrink: { flexShrink: 1 },
+  homeText: { gap: 2 },
+  context: { alignSelf: 'flex-start', maxWidth: '100%' },
   contextRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: space.md,
-    height: 30,
+    height: 32,
     borderRadius: radius.pill,
   },
-  dot: { width: 7, height: 7, borderRadius: 4 },
 });

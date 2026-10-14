@@ -69,7 +69,15 @@ export default function MortalidadeScreen() {
   };
 
   return (
-    <Screen footer={<SubmitButtons disabled={!valid} busy={busy} onSave={save} />}>
+    <Screen
+      footer={
+        <SubmitButtons
+          disabled={!valid}
+          busy={busy}
+          onSave={save}
+          scope={summary ? { operationId: summary.lot.operationId, kind: 'mortalidade' } : undefined}
+        />
+      }>
       <FadeIn>
         <FarmPicker
           value={farmId}
@@ -87,7 +95,7 @@ export default function MortalidadeScreen() {
           </Field>
           {heads !== null && !headsError ? (
             <AppText variant="caption" tone="muted">
-              Saldo do lote, se aprovado: {summary.headsCurrent} → {summary.headsCurrent - heads}
+              Saldo do lote depois: {summary.headsCurrent} → {summary.headsCurrent - heads}
             </AppText>
           ) : null}
           <Field label="Causa">
