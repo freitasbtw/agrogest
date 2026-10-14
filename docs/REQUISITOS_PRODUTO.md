@@ -1,8 +1,8 @@
 # AgroGest — Levantamento de Requisitos do Produto
 
 > **Status:** descoberta e especificação inicial (não representa funcionalidades já implementadas).  
-> **Atualizado em:** 14/10/2026 às 06:44 (America/Sao_Paulo, UTC−03:00)  
-> **Versão do levantamento:** 0.2.1  
+> **Atualizado em:** 14/10/2026 às 07:28 (America/Sao_Paulo, UTC−03:00)  
+> **Versão do levantamento:** 0.2.2  
 > **Origem:** entrevistas com produtor de recria e engorda bovina, com foco atual em fêmeas.  
 > **Objetivo:** consolidar decisões, regras de negócio, exemplos e pontos ainda a validar antes de implementar.
 
@@ -300,7 +300,7 @@ Segurança e riscos:
 - uma revogação realizada no servidor não consegue apagar instantaneamente dados de aparelho desconectado: mitigar por políticas de cache, criptografia e revalidação na sincronização;
 - o registro salvo somente no celular **pode se perder antes de sincronizar**, logo oferecer avisos e backups adequados.
 
-**Arquitetura inicialmente sugerida, ainda não decidida:** React Native/Expo no aplicativo, SQLite no dispositivo, PostgreSQL + serviço transacional de sincronização no servidor, e interface web administrativa opcional. A stack do projeto legado em old-agrogest não define obrigatoriamente a nova arquitetura.
+**Arquitetura escolhida em 14/10/2026:** aplicativo React Native + Expo (Android/iOS), TypeScript, SQLite offline, PostgreSQL/Supabase (incluindo Supabase Auth) e API TypeScript para comandos/aprovações. **PowerSync segue em avaliação, condicionado a uma prova de conceito**; Next.js está planejado para o painel web futuro. A arquitetura do antigo `old-agrogest/` não determina as decisões do novo produto. Ver [ARQUITETURA_TECNICA.md](./ARQUITETURA_TECNICA.md) (ADR-001).
 
 ### RF-18 — Auditoria e relatórios exportáveis
 
@@ -473,7 +473,7 @@ Estas decisões **ainda não foram confirmadas** pelo produtor:
 
 **Confirmado com o produtor até 14/10/2026:** foco em recria/engorda (especialmente fêmeas); compras com comissão/frete; lotes de origem; mistura/divisão/venda parcial; apropriação proporcional e manual; critérios por cabeça ou peso; identificação individual opcional; pesagens reais e visuais; múltiplas fazendas e operações com sócios diferentes, com **sociedade normalmente fixa por fazenda**; comercialização por arroba de carcaça; despesas e caixa em datas diferentes, com parcelas; resultado real e ajustado por aluguel simbólico; app offline-first; equipe multiusuário; aprovação obrigatória por outra pessoa para todos os lançamentos e outro sócio para despesas; necessidade de uma experiência intuitiva para usuários operacionais sem sacrificar a profundidade dos dados gerenciais.
 
-**Propostas a validar:** modos Essencial/Gerencial/Analítico, navegação e wireframes; custo médio por cabeça na baixa parcial; cabeça-dia no aluguel simbólico; estados detalhados de aprovação; aprovações de rateios multioperação; arquitetura React Native/Expo + SQLite + PostgreSQL; priorização das entregas e regras contábeis/fiscais.
+**Propostas a validar:** modos Essencial/Gerencial/Analítico, navegação e wireframes; custo médio por cabeça na baixa parcial; cabeça-dia no aluguel simbólico; estados detalhados de aprovação; aprovações de rateios multioperação; integração e prova de conceito do PowerSync, framework/hospedagem da API, metas de performance; priorização das entregas e regras contábeis/fiscais.
 
 **Observação:** este documento é uma especificação funcional de descoberta, não uma demonstração de conformidade contábil, fiscal ou sanitária e não implica que as funcionalidades estejam implementadas.
 
@@ -489,6 +489,7 @@ O Git registra o histórico técnico de commits; este quadro registra **decisõe
 
 | Data e hora (Brasília) | Requisito/escopo | Alteração | Status |
 | --- | --- | --- | --- |
+| 14/10/2026 às 07:28 (America/Sao_Paulo, UTC−03:00) | ADR-001; arquitetura mobile/offline-first | Formalizada direção React Native + Expo + TypeScript, SQLite, PostgreSQL/Supabase, Supabase Auth e API TypeScript; PowerSync pendente de POC; Next.js para futuro painel web | **Stack-base definida / sincronização em avaliação** |
 | 14/10/2026 às 06:44 (registro; resposta recebida às 04:33, horário de Brasília) | RF-01; modelo fazenda ↔ operação; questão aberta 1 | Produtor confirma que **normalmente cada fazenda trabalha com uma sociedade fixa**. Cadastro e UX terão operação padrão por fazenda, preservando suporte estrutural a exceções. | **Prática confirmada**; exceções **pendentes** |
 | 13/10/2026 (horário original não registrado) | RF-01 a RF-18; RN-01 a RN-15 | Consolidação inicial das entrevistas sobre pecuária, operações, sociedades, custos, financeiro, aprovações e offline-first | Requisitos confirmados e propostas distinguidos por seção |
 | 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00) | RF-19; RN-16; UX/UI | Registrada exigência de experiência intuitiva para perfis diversos e criada proposta de três modos, navegação e animações leves em documento dedicado | Necessidade **confirmada**; solução **proposta** |
@@ -496,3 +497,4 @@ O Git registra o histórico técnico de commits; este quadro registra **decisõe
 ### Documentos relacionados
 
 - [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md) — arquitetura de informação, modos de interface, fluxos, wireframes textuais e critérios de UX.
+- [ARQUITETURA_TECNICA.md](./ARQUITETURA_TECNICA.md) — ADR-001, stack tecnológica, operação offline, sincronização, segurança, POC e implementação.
