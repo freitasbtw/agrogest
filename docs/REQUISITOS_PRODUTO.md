@@ -1,7 +1,8 @@
 # AgroGest — Levantamento de Requisitos do Produto
 
 > **Status:** descoberta e especificação inicial (não representa funcionalidades já implementadas).  
-> **Atualizado em:** 13/10/2026  
+> **Atualizado em:** 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00)  
+> **Versão do levantamento:** 0.2.0  
 > **Origem:** entrevistas com produtor de recria e engorda bovina, com foco atual em fêmeas.  
 > **Objetivo:** consolidar decisões, regras de negócio, exemplos e pontos ainda a validar antes de implementar.
 
@@ -307,6 +308,24 @@ Segurança e riscos:
 - Exportar relatórios gerenciais, financeiros, societários, de lotes e documentação em formatos adequados (a definir).
 - Disponibilizar filtros por fazenda, operação, sócio, lote, fornecedor, frigorífico e período.
 
+### RF-19 — UX/UI adaptativa por perfil, experiência e contexto
+
+**Diretriz confirmada:** o AgroGest deve ser intuitivo para usuários operacionais com pouca familiaridade com sistemas gerenciais, sem limitar análises profundas para produtores, sócios e gestores habituados a dashboards. A **solução de interface abaixo é proposta**, sujeita a prototipação e testes.
+
+- Separar **cargo/vínculo**, **permissões de acesso** e **modo de experiência**; modos jamais concedem acesso, dispensam aprovação ou alteram regras econômicas.
+- Oferecer modos de apresentação sugeridos **Essencial**, **Gerencial** e **Analítico**, selecionáveis pelo usuário e alteráveis posteriormente.
+- Personalizar a home conforme operações/fazendas autorizadas, atribuições e atalhos preferidos.
+- No modo Essencial: ações claras, formulários guiados, poucas distrações, linguagem simples, botões grandes e feedback imediato.
+- Nos modos Gerencial/Analítico: KPIs, gráficos, comparações, filtros, relatórios detalhados, histórico de rateios e auditoria, com visualizações simples/detalhadas quando útil.
+- Mostrar sempre operação, fazenda, unidade de medida, status de aprovação e status de sincronização nas tarefas relevantes.
+- Usar ícones, ilustrações, microinterações e animações leves (Lottie/Rive/Reanimated como opções **a validar**); **não depender de GIFs**, animação ou rede para completar tarefas offline.
+- Indicar claramente **medido vs. estimado**, **resultado real vs. ajustado**, **salvo localmente vs. enviado vs. aprovado**.
+- Respeitar acessibilidade, redução de movimento, legibilidade em campo e performance em aparelhos intermediários.
+- Componentizar a UI: cartões, seletores de contexto, fila de pendências, formulários por etapas, gráficos, estados vazios, mensagens e controles de aprovação.
+- Validar protótipos com pessoas de perfis **gerencial e operacional** antes de fechar arquitetura de telas.
+
+**Proposta de navegação e wireframes:** [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md). A proposta separa menu inferior, telas principais, fluxos guiados e painéis analíticos sem criar backends diferentes por modo.
+
 ## 4. Regras críticas de consistência
 
 | Código | Invariante |
@@ -326,6 +345,7 @@ Segurança e riscos:
 | RN-13 | Resultados consolidados não duplicam custos de transferências e rateios internos. |
 | RN-14 | Mudança de sócios/percentuais tem vigência e não reescreve automaticamente períodos históricos. |
 | RN-15 | Cargos e permissões são avaliados por escopo de operação/propriedade e versão da política vigente. |
+| RN-16 | O modo Essencial/Gerencial/Analítico modifica a apresentação, **não** a autorização, necessidade de aprovação, precisão, integridade ou o resultado econômico. |
 
 ## 5. Exemplos de processos ponta a ponta
 
@@ -423,6 +443,9 @@ Esta seção é **sugestão de implementação**, não mudança nos requisitos c
 - [ ] Aluguel simbólico reduz somente o resultado ajustado e não afeta o caixa.
 - [ ] Dois dispositivos offline não conseguem consolidar venda superior ao saldo por efeito de corrida de sincronização.
 - [ ] Um lançamento já aprovado só é corrigido por procedimento auditável e nova aprovação.
+- [ ] Modo Essencial permite registrar operações de campo offline com fluxo guiado; modos Gerencial/Analítico oferecem indicadores e rastreio dos cálculos.
+- [ ] Alternar modo não eleva permissões, não dispensa aprovação e não modifica resultados.
+- [ ] Estados de medição/estimativa, aprovação, sincronização e resultado real/ajustado são distinguíveis em todos os modos.
 
 ## 9. Questões em aberto para próxima entrevista
 
@@ -446,8 +469,27 @@ Estas decisões **ainda não foram confirmadas** pelo produtor:
 
 ## 10. Referência de escopo e andamento
 
-**Confirmado com o produtor até 13/10/2026:** foco em recria/engorda (especialmente fêmeas); compras com comissão/frete; lotes de origem; mistura/divisão/venda parcial; apropriação proporcional e manual; critérios por cabeça ou peso; identificação individual opcional; pesagens reais e visuais; múltiplas fazendas e operações com sócios diferentes; comercialização por arroba de carcaça; despesas e caixa em datas diferentes, com parcelas; resultado real e ajustado por aluguel simbólico; app offline-first; equipe multiusuário; aprovação obrigatória por outra pessoa para todos os lançamentos e outro sócio para despesas.
+**Confirmado com o produtor até 13/10/2026:** foco em recria/engorda (especialmente fêmeas); compras com comissão/frete; lotes de origem; mistura/divisão/venda parcial; apropriação proporcional e manual; critérios por cabeça ou peso; identificação individual opcional; pesagens reais e visuais; múltiplas fazendas e operações com sócios diferentes; comercialização por arroba de carcaça; despesas e caixa em datas diferentes, com parcelas; resultado real e ajustado por aluguel simbólico; app offline-first; equipe multiusuário; aprovação obrigatória por outra pessoa para todos os lançamentos e outro sócio para despesas; necessidade de uma experiência intuitiva para usuários operacionais sem sacrificar a profundidade dos dados gerenciais.
 
-**Propostas a validar:** custo médio por cabeça na baixa parcial; cabeça-dia no aluguel simbólico; estados detalhados de aprovação; aprovações de rateios multioperação; arquitetura React Native/Expo + SQLite + PostgreSQL; priorização das entregas e regras contábeis/fiscais.
+**Propostas a validar:** modos Essencial/Gerencial/Analítico, navegação e wireframes; custo médio por cabeça na baixa parcial; cabeça-dia no aluguel simbólico; estados detalhados de aprovação; aprovações de rateios multioperação; arquitetura React Native/Expo + SQLite + PostgreSQL; priorização das entregas e regras contábeis/fiscais.
 
 **Observação:** este documento é uma especificação funcional de descoberta, não uma demonstração de conformidade contábil, fiscal ou sanitária e não implica que as funcionalidades estejam implementadas.
+
+## 11. Histórico de requisitos e versionamento
+
+O Git registra o histórico técnico de commits; este quadro registra **decisões do produto**, com data e hora em **America/Sao_Paulo (horário de Brasília)**, ID de requisito, mudança e status.
+
+- **Confirmado:** necessidade ou regra relatada diretamente pelo produtor/solicitante.
+- **Proposto:** solução desenhada pela equipe, sujeita a validação.
+- **Pendente:** assunto levantado, mas ainda sem decisão.
+- O horário é o momento do **registro documental**; não inventar horários retroativos para entrevistas anteriores.
+- Para alterações futuras, manter o ID estável (ex.: RF-19), registrar revisão na tabela e atualizar a data do cabeçalho.
+
+| Data e hora (Brasília) | Requisito/escopo | Alteração | Status |
+| --- | --- | --- | --- |
+| 13/10/2026 (horário original não registrado) | RF-01 a RF-18; RN-01 a RN-15 | Consolidação inicial das entrevistas sobre pecuária, operações, sociedades, custos, financeiro, aprovações e offline-first | Requisitos confirmados e propostas distinguidos por seção |
+| 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00) | RF-19; RN-16; UX/UI | Registrada exigência de experiência intuitiva para perfis diversos e criada proposta de três modos, navegação e animações leves em documento dedicado | Necessidade **confirmada**; solução **proposta** |
+
+### Documentos relacionados
+
+- [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md) — arquitetura de informação, modos de interface, fluxos, wireframes textuais e critérios de UX.
