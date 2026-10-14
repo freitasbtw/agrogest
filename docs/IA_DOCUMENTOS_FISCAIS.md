@@ -2,7 +2,7 @@
 
 > **Status:** necessidade de negócio **confirmada**; desenho técnico e automações **propostos para validação**.  
 > **Prioridade:** alta — funcionalidade central do produto, não apenas evolução opcional.  
-> **Versão:** 0.1.0  
+> **Versão:** 0.2.0  
 > **Registrado em:** 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00)  
 > **Relacionado:** [Requisitos](./REQUISITOS_PRODUTO.md) (RF-20) · [Arquitetura](./ARQUITETURA_TECNICA.md) · [Experiência do usuário](./EXPERIENCIA_USUARIO.md).
 
@@ -70,6 +70,18 @@ O **DANFE é um documento auxiliar, representação gráfica da NF-e**; quando h
 **Ausência de dados:** usar valor nulo/pendente e solicitar conferência. Não preencher campos com valores plausíveis inventados.
 
 **Notas de gado x insumos:** uma NF de compra de animais pode originar lote de compra e obrigação financeira; uma NF de insumo pode originar estoque; uma NF de serviço pode gerar despesa; não aplicar a mesma contabilização a todos os tipos.
+
+## Decisão de integração — OpenRouter como gateway inicial
+
+**Decisão em 14/10/2026:** adotar **OpenRouter como gateway inicial** para avaliar e integrar modelos multimodais que interpretem imagens e PDFs de notas fiscais e devolvam campos tipados. **Modelo exato, provedor final e estratégia OCR permanecem em validação**; não estabelecer que LLM é mais preciso que OCR em todos os campos sem benchmark real.
+
+**Racional:** um modelo multimodal pode, além de ler textos, compreender layouts variáveis, vincular descrição de itens a quantidades, sugerir categorias de custo e preparar um JSON para conferência. OCR tradicional é especialmente útil para transcrição literal e PDFs escaneados; PDF digital e XML devem aproveitar extração/parsing determinístico quando possível. A decisão é **multimodal primeiro para interpretação**, com ferramentas determinísticas/OCR como recursos auxiliares e fallback.
+
+**Integração proposta:** chamada ao OpenRouter **somente pelo backend**, não pelo app; uso de modelo explicitamente escolhido e compatível com imagens/PDF e saída estruturada; validação de schema, campos, soma de valores, documento e duplicidade em código determinístico. Rejeitar respostas incompletas ou inconsistentes para revisão humana. Não automatizar aprovação financeira.
+
+**Privacidade:** restringir provedores e rotas, avaliar endpoints Zero Data Retention (ZDR) elegíveis e políticas de não treinamento, tratamento de arquivos e retenção; ZDR **não** significa que a nota não será transmitida ao provedor. Referências: [OpenRouter — roteamento e políticas por provedor](https://openrouter.ai/docs/guides/routing/provider-selection), [Política de privacidade](https://openrouter.ai/privacy/).
+
+**POC obrigatória:** comparar (a) modelo multimodal via OpenRouter sozinho, (b) extração determinística/XML ou texto de PDF + modelo, (c) OCR + modelo quando necessário, usando notas reais anonimizadas e gabarito de campos. Medir acerto **campo a campo** (CNPJ/CPF, número/chave, datas, itens, quantidades, preços, totais), custo por nota, latência, taxa de alucinação, revisões manuais e layouts difíceis. Selecionar estratégia final pelos resultados, com fallback.
 
 ## 5. Estratégia de extração (desacoplada do fornecedor)
 
@@ -232,4 +244,6 @@ Estas referências **não definem fornecedor obrigatório**, nem garantem precis
 
 | Data e hora (Brasília) | Versão | Mudança | Situação |
 | --- | --- | --- | --- |
+| 14/10/2026 às 07:46 (America/Sao_Paulo, UTC−03:00) | 0.2.0 | OpenRouter definido como gateway inicial de modelos multimodais; OCR/texto/XML mantidos como estratégias complementares em validação | **Gateway definido / método aferido por POC** |
+
 | 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | 0.1.0 | Registrada extração por IA de notas fiscais PDF/foto como funcionalidade central; criado fluxo offline → análise → conferência → segunda aprovação → lançamento | **Necessidade confirmada / implementação proposta** |
