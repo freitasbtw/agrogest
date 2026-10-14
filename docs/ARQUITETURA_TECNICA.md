@@ -2,7 +2,7 @@
 
 > **ADR-001 — Decisão arquitetural inicial**  
 > **Status:** **direção tecnológica aprovada**; integração, sincronização e desempenho dependem de prova de conceito.  
-> **Versão:** 1.1.0  
+> **Versão:** 1.2.0  
 > **Registro:** 14/10/2026, 07:28 (America/Sao_Paulo, UTC−03:00).  
 > **Escopo:** novo AgroGest; **não** é documentação da implementação de `old-agrogest/`.  
 > **Documentos relacionados:** [Requisitos do Produto](./REQUISITOS_PRODUTO.md) · [Experiência e Navegação](./EXPERIENCIA_USUARIO.md) · [Identidade Visual](./branding/IDENTIDADE_VISUAL.md) · [IA para Notas Fiscais](./IA_DOCUMENTOS_FISCAIS.md).
@@ -242,6 +242,14 @@ API protegida → upload validado / Storage privado → job de extração
 - **Auditabilidade:** manter versão do modelo, schema e campos extraídos, correções humanas e links à nota. Reprocessar não altera lançamentos aprovados sem procedimento auditável.
 - **Resiliência:** limites de arquivo/páginas, validação de MIME/conteúdo, recuperação de falhas, revisão manual e métricas de taxa de correção.
 
+### Gateway de IA selecionado — OpenRouter
+
+**Decisão inicial:** utilizar **OpenRouter** como gateway para modelos multimodais de extração e classificação de notas fiscais, mantendo a abstração do provedor no backend. O modelo/endpoint específico ainda depende de testes, e OCR não foi descartado.
+
+Fluxo preferencial: **XML fornecido → parser determinístico**; **PDF digital → extração textual quando viável + compreensão multimodal**; **foto/PDF digitalizado → modelo multimodal via OpenRouter**, com OCR convencional em comparação/fallback para erros de leitura. Sempre aplicar validações determinísticas e revisão humana. Nunca usar resposta do modelo para efetivação financeira direta.
+
+A API deve restringir endpoints/provedores segundo políticas de dados (incluindo ZDR quando apropriado), guardar segredo de autenticação no servidor, monitorar custo/latência e permitir substituição futura por conexão direta ou outro gateway sem alterar o app. ZDR não impede transmissão de documentos ao provedor.
+
 ### POC e critérios antes de escalar
 
 Testar um conjunto autorizado de notas reais (fotografias, PDF digital e escaneado) das categorias mais comuns, medindo:
@@ -400,6 +408,8 @@ agrogest/
 
 | Data e hora (Brasília) | Versão | Mudança | Classificação |
 | --- | --- | --- | --- |
+| 14/10/2026 às 07:46 (America/Sao_Paulo, UTC−03:00) | 1.2.0 | Gateway OpenRouter selecionado para IA fiscal; parsing e OCR auxiliares, validação determinística, comparação de acurácia e privacidade | **Gateway escolhido / provedor, modelo e benchmark pendentes** |
+
 | 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | 1.1.0 | Adicionada arquitetura da IA fiscal como parte central da entrada de documentos, com processamento online após captura offline, revisão humana e aprovação obrigatória | **Requisito confirmado / implementação proposta** |
 | 14/10/2026, 07:28 (UTC−03:00) | 1.0.0 | Aprovação da direção React Native + Expo + TypeScript, SQLite local, PostgreSQL/Supabase e API de comandos; mobile primeiro, Next.js futuro; PowerSync condicionado à POC | **Stack-base definida; detalhes condicionais** |
 
