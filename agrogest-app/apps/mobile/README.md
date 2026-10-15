@@ -46,7 +46,7 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 
 ## Visual
 
-- **Base neutra:** branco no tema claro, preto no escuro. O verde e o laranja da marca são só realce.
+- **Base neutra:** branco no tema claro, carvão com superfícies verdes suaves no escuro. O verde e o laranja da marca são só realce.
 - **Marca:** `assets/branding/` tem o logo, a vaca e o nome em versão clara e escura, derivados do logo
   horizontal do legado por `scripts/brand.py` (que também gera ícone e splash). As animações saem de
   `scripts/lottie_gen.py`. Se a arte oficial mudar, vale ter uma versão vetorial.
@@ -57,6 +57,14 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
   carregamento. No Expo Go aparece o ícone do app no lugar do splash nativo.
 - **Animações:** Lottie locais em `assets/animations/` (envio, aguardando, leitura da nota) e Reanimated nas
   entradas de tela e nos toques. *Mais › Preferências › Reduzir animações* e a configuração do sistema desligam tudo.
+- **Ilustrações por atividade:** fazenda, rebanho, venda, despesa, pesagem, nota fiscal, equipe e mortalidade,
+  com o mesmo traço e cores nos temas claro e escuro. Cada introdução toca uma vez, por 2,5 segundos a 24 fps;
+  os atalhos de *Registrar* usam o quadro final em SVG, sem montar o player. As cenas pausam ao sair da tela
+  ou colocar o app em segundo plano. Só esperas reais, como a leitura da nota, usam repetição.
+  Os oito Lotties e seus quadros estáticos somam aproximadamente 132 KiB, sem fotos, GIFs ou fontes.
+  Gere novamente com `python scripts/illustrations_gen.py`; `scripts/lottie_gen.py` continua gerando os estados.
+  Veja todas em *Mais › Ferramentas do protótipo › Ver animações*: só a cena escolhida se move.
+  Na web, o player existente usa WebAssembly; se ele não carregar, a cena usa o SVG local como alternativa.
 
 ## O que é simulado
 
@@ -79,6 +87,20 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 - **Uso no campo:** contraste alto nos textos secundários, alvos de toque de 40 a 52 pt e textos de apoio de 14 pt.
 - **Formulários:** rótulo sempre visível, "(opcional)" no rótulo, validação ao sair do campo, senha com botão de
   mostrar em vez de digitar duas vezes, teclado certo para e-mail e números.
+- **Teclado:** `react-native-keyboard-controller` mantém o campo em foco acima do teclado e do rodapé,
+  acompanha mudanças em campos de várias linhas e permite fechar o teclado por botão ou ao rolar.
+  O módulo está incluído no Expo Go do SDK 57; builds próprios anteriores precisam ser recompilados.
+- **Datas:** `@react-native-community/datetimepicker` abre o calendário do Android e o seletor em português
+  no iOS, com confirmação e cancelamento. Na web, usa o calendário do navegador. Hoje/Ontem continuam
+  disponíveis; datas são armazenadas como `aaaa-mm-dd` local, sem conversão para UTC.
+- **Tema escuro:** as ilustrações preservam papel claro, traços e cores naturais; campos, seleções e botões
+  desabilitados usam cores próprias com contraste, sem inverter a arte.
+- **Troca de fazenda:** salva só a seleção e reutiliza os dados carregados, mantendo a aba atual. Não há
+  espera artificial nem tela de carregamento para mudar esse filtro; o cabeçalho faz uma transição de 160 ms.
+- **Navegação:** as abas têm resposta visual imediata ao toque, indicação de seleção e transição de 140 ms.
+  Entradas de conteúdo usam 200 ms, sem atraso inicial. Reduzir animações desliga esses efeitos.
+  A duração configurada no navegador nativo só é ajustável nos casos suportados pelo sistema; a fluidez
+  em Android/iOS ainda deve ser conferida no aparelho.
 - **O que é só do protótipo fica fora do caminho**, em *Ferramentas do protótipo*.
 
 ## Estrutura

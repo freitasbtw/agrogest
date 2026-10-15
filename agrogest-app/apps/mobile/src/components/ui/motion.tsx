@@ -102,7 +102,9 @@ export function PressableScale({
 export function FadeIn({ index = 0, children, style }: { index?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const motion = useMotion();
   return (
-    <Animated.View style={[{ gap: 24 }, style]} entering={motion ? FadeInDown.duration(380).delay(60 + index * 55) : undefined}>
+    <Animated.View
+      style={[{ gap: 24 }, style]}
+      entering={motion ? FadeInDown.duration(200).delay(index * 24).withInitialValues({ transform: [{ translateY: 6 }] }) : undefined}>
       {children}
     </Animated.View>
   );

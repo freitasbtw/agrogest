@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
+  FadeIn,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -68,6 +69,7 @@ export function HomeHeader() {
 export function ContextSwitch({ size }: { size: 'small' | 'large' }) {
   const app = useApp();
   const p = usePalette();
+  const motion = useMotion();
   const farm = app.contextFarm;
   const title = farm?.name ?? 'Todas as fazendas';
   const caption = farm ? app.farmCaption(farm) : `${app.visibleFarms.length} fazendas`;
@@ -83,15 +85,17 @@ export function ContextSwitch({ size }: { size: 'small' | 'large' }) {
       }}
       hitSlop={8}
       style={({ pressed }) => [styles.context, { opacity: pressed ? 0.6 : 1 }]}>
-      <View style={styles.contextRow}>
-        <AppText variant={size === 'large' ? 'title' : 'bodyStrong'} numberOfLines={1} style={styles.shrink}>
-          {title}
+      <Animated.View key={farm?.id ?? 'overview'} entering={motion ? FadeIn.duration(160) : undefined}>
+        <View style={styles.contextRow}>
+          <AppText variant={size === 'large' ? 'title' : 'bodyStrong'} numberOfLines={1} style={styles.shrink}>
+            {title}
+          </AppText>
+          <Icon name={canSwitch ? 'chevron-down' : 'chevron-right'} size={size === 'large' ? 22 : 18} color={p.textMuted} />
+        </View>
+        <AppText variant="caption" tone="muted" numberOfLines={1}>
+          {caption}
         </AppText>
-        <Icon name={canSwitch ? 'chevron-down' : 'chevron-right'} size={size === 'large' ? 22 : 18} color={p.textMuted} />
-      </View>
-      <AppText variant="caption" tone="muted" numberOfLines={1}>
-        {caption}
-      </AppText>
+      </Animated.View>
     </Pressable>
   );
 }

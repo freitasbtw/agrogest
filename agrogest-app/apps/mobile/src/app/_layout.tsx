@@ -2,12 +2,12 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { ContextTransition } from '@/components/context-transition';
 import { AnimatedSplash } from '@/components/splash';
 import { KeyboardEnvironment } from '@/components/ui/keyboard';
-import { MotionEnvironmentProvider } from '@/components/ui/motion';
+import { MotionEnvironmentProvider, useMotion } from '@/components/ui/motion';
 import { migrate } from '@/db/schema';
 import { AppStateProvider, useApp } from '@/state/app-state';
 import { BrandPreferenceProvider } from '@/state/brand-preference';
@@ -47,8 +47,8 @@ function AppShell() {
       border: p.border,
     },
   };
-  const markReady = () => setReady(true);
-  const finishSplash = () => setSplashDone(true);
+  const markReady = useCallback(() => setReady(true), []);
+  const finishSplash = useCallback(() => setSplashDone(true), []);
 
   return (
     <ThemeProvider value={theme}>
@@ -68,6 +68,7 @@ function AppShell() {
 function RootStack() {
   const { signedIn } = useApp();
   const p = usePalette();
+  const motion = useMotion();
   return (
     <Stack
       screenOptions={{
@@ -77,16 +78,17 @@ function RootStack() {
         headerShadowVisible: false,
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: p.background },
-        animation: 'slide_from_right',
+        animation: motion ? 'fade_from_bottom' : 'none',
+        animationDuration: 200,
       }}>
       <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="boas-vindas" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="boas-vindas" options={{ headerShown: false, animation: motion ? 'fade' : 'none' }} />
         <Stack.Screen name="entrar" options={{ title: '' }} />
         <Stack.Screen name="cadastro" options={{ title: '' }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'fade' }} />
-        <Stack.Screen name="contexto" options={{ presentation: 'modal', title: 'Onde você está' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: motion ? 'fade' : 'none' }} />
+        <Stack.Screen name="contexto" options={{ presentation: 'card', animation: motion ? 'fade' : 'none', animationDuration: 160, title: 'Onde você está' }} />
         <Stack.Screen name="fazendas" options={{ title: 'Fazendas' }} />
         <Stack.Screen name="fazenda/nova" options={{ presentation: 'modal', title: 'Fazenda' }} />
         <Stack.Screen name="pessoas/index" options={{ title: 'Pessoas' }} />

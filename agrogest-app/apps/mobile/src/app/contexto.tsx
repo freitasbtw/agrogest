@@ -1,18 +1,35 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 
 import { Group, ListRow, Screen } from '@/components/ui/layout';
+import { AppText } from '@/components/ui/text';
 import { useApp } from '@/state/app-state';
 
 export default function ContextoScreen() {
   const app = useApp();
-  // Fecha na hora; a troca acontece por baixo da tela de transição.
-  const choose = (farmId: string | null) => {
-    router.back();
-    app.enterFarm(farmId);
+  const active = useRef(false);
+  const choosing = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []));
+  const choose = async (farmId: string | null) => {
+    if (!active.current || choosing.current) return;
+    choosing.current = true;
+    setError(null);
+    try {
+      await app.enterFarm(farmId);
+      if (active.current) router.back();
+    } catch {
+      choosing.current = false;
+      if (active.current) setError('Não foi possível trocar de fazenda. Tente novamente.');
+    }
   };
 
   return (
     <Screen>
+      {error ? <AppText tone="danger" accessibilityLiveRegion="polite">{error}</AppText> : null}
       <Group>
         {app.visibleFarms.map((farm) => (
           <ListRow

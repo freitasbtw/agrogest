@@ -1,8 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { useSQLiteContext } from 'expo-sqlite';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { ReduceMotionContext } from '@/components/ui/motion';
 import * as repo from '@/db/repo';
@@ -54,7 +53,7 @@ export interface Person {
   sharePct: number | null;
 }
 
-/** Tela breve exibida ao trocar de fazenda, visão geral, pessoa ou conjunto de dados. */
+/** Feedback enquanto uma operação de conta ou dados está em andamento. */
 export interface ContextTransition {
   id: number;
   kind: 'farm' | 'overview' | 'user' | 'data';
@@ -137,7 +136,7 @@ interface AppContextValue {
   signOut: () => Promise<void>;
   setMode: (mode: Mode) => Promise<void>;
   switchUser: (userId: string) => Promise<void>;
-  /** Troca de fazenda (ou visão geral, com null) mostrando a transição. */
+  /** Troca de fazenda (ou visão geral, com null), sem espera de apresentação. */
   enterFarm: (farmId: string | null) => Promise<void>;
   createFarm: (input: FarmInput) => Promise<Farm>;
   updateFarm: (farmId: string, input: FarmInput) => Promise<void>;
@@ -174,7 +173,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   const [snapshot, setSnapshot] = useState<repo.Snapshot | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [transition, setTransition] = useState<ContextTransition | null>(null);
-  const systemReducedMotion = useReducedMotion();
+  const transitionSequence = useRef(0);
 
   useEffect(() => {
     repo.loadSnapshot(db).then((loaded) => {
@@ -250,16 +249,14 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     await reload();
   };
 
-  /** Cobre a tela, aplica a troca por baixo e libera depois de um instante (sem flash). */
+  /** Mostra feedback só durante o trabalho real, sem atrasar o início nem a conclusão. */
   const runTransition = async (info: Omit<ContextTransition, 'id'>, change: () => Promise<void>) => {
-    const calm = systemReducedMotion || settings.reduceMotion === '1';
-    setTransition({ ...info, id: Date.now() });
-    await wait(calm ? 0 : 240);
+    const id = ++transitionSequence.current;
+    setTransition({ ...info, id });
     try {
       await change();
-      await wait(calm ? 500 : 950);
     } finally {
-      setTransition(null);
+      setTransition((current) => current?.id === id ? null : current);
     }
   };
 
@@ -397,21 +394,14 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     },
     enterFarm: async (farmId) => {
       if (farmId === (contextFarm?.id ?? null)) return;
-      const target = farmId ? farms.find((f) => f.id === farmId) : undefined;
-      const info: Omit<ContextTransition, 'id'> = target
-        ? {
-            kind: 'farm',
-            eyebrow: enteringPhrase(target.name),
-            title: target.name,
-            subtitle: operations.find((o) => o.id === target.operationId)?.name ?? '',
-          }
-        : {
-            kind: 'overview',
-            eyebrow: 'Entrando na',
-            title: 'Visão geral',
-            subtitle: `${visibleFarms.length} fazendas`,
-          };
-      await runTransition(info, () => setSetting('contextFarmId', farmId ?? 'todas'));
+      if (farmId !== null && !visibleFarms.some((farm) => farm.id === farmId)) return;
+      const next = farmId ?? 'todas';
+      await repo.setSetting(db, 'contextFarmId', next);
+      // Só mudou o filtro: preserve os dados já carregados, sem oito novas consultas.
+      setSnapshot((current) => current ? {
+        ...current,
+        settings: { ...current.settings, contextFarmId: next },
+      } : current);
     },
     createFarm: async (input) => {
       const operation: Operation = { id: randomUUID(), name: input.name };
