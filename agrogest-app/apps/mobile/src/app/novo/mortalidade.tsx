@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { IllustrationHeader } from '@/components/illustration-header';
 import { FarmPicker, LotPicker } from '@/components/pickers';
 import { Chip, ChipWrap, Note } from '@/components/ui/controls';
 import { DateField, Field, TextField } from '@/components/ui/form';
@@ -79,6 +80,7 @@ export default function MortalidadeScreen() {
         />
       }>
       <FadeIn>
+        <IllustrationHeader name="loss" title="Cuidado com cada registro" description="Informe a baixa para manter o saldo do rebanho atualizado." />
         <FarmPicker
           value={farmId}
           onChange={(id) => {

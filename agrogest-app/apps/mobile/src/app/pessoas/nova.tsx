@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppLottie } from '@/components/animation';
+import { IllustrationHeader } from '@/components/illustration-header';
 import { FarmPicker } from '@/components/pickers';
 import { Button } from '@/components/ui/controls';
 import { Field, TextField } from '@/components/ui/form';
@@ -70,6 +71,7 @@ export default function ConvidarPessoaScreen() {
   return (
     <Screen footer={<Button title="Criar convite" size="lg" disabled={busy} onPress={save} />}>
       <FadeIn>
+        <IllustrationHeader name="team" title="A fazenda se faz em equipe" description="Convide quem trabalha com você e escolha o papel de cada pessoa." />
         <Field label="Nome" error={touched ? errors.name : null}>
           <TextField
             value={name}

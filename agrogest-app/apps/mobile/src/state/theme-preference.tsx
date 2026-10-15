@@ -36,6 +36,7 @@ export function ThemePreferenceProvider({ children }: { children: ReactNode }) {
 
   // Fundo raiz da janela: sem isso, transições de tela mostram um flash branco no tema escuro.
   useEffect(() => {
+    if (Platform.OS === 'web') document.documentElement.style.colorScheme = resolved;
     SystemUI.setBackgroundColorAsync(palettes[resolved].background).catch(() => {});
   }, [resolved]);
 

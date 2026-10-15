@@ -1,9 +1,7 @@
-import { Children, Fragment, isValidElement, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, type ReactNode, type Ref } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
+  type ScrollView,
   StyleSheet,
   View,
   type StyleProp,
@@ -13,6 +11,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { radius, space, usePalette, type Tone } from '@/theme';
 
+import { AppLottie, type IllustrationName } from '../animation';
+import { FormViewport } from './keyboard';
 import { haptics } from './motion';
 import { AppText, Icon, IconTile, type IconName } from './text';
 
@@ -22,26 +22,28 @@ export function Screen({
   header,
   footer,
   tab = false,
+  scrollRef,
 }: {
   children: ReactNode;
   header?: ReactNode;
   footer?: ReactNode;
   tab?: boolean;
+  scrollRef?: Ref<ScrollView>;
 }) {
   const p = usePalette();
   return (
     <SafeAreaView edges={tab ? ['top'] : ['bottom']} style={[styles.flex, { backgroundColor: p.background }]}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          {header}
-          {children}
-        </ScrollView>
-        {footer ? (
+      <FormViewport
+        scrollRef={scrollRef}
+        contentContainerStyle={styles.content}
+        footer={footer ? (
           <View style={[styles.footer, { backgroundColor: p.background, borderTopColor: p.border }]}>
             <View style={styles.footerInner}>{footer}</View>
           </View>
-        ) : null}
-      </KeyboardAvoidingView>
+        ) : undefined}>
+        {header}
+        {children}
+      </FormViewport>
     </SafeAreaView>
   );
 }
@@ -204,12 +206,14 @@ export function KV({ label, value, strong, hint }: { label: string; value: React
  */
 export function EmptyState({
   icon,
+  illustration,
   tone = 'neutral',
   title,
   message,
   children,
 }: {
   icon: IconName;
+  illustration?: IllustrationName;
   tone?: Tone;
   title: string;
   message?: string;
@@ -217,7 +221,7 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.empty}>
-      <IconTile name={icon} size={56} tone={tone} />
+      {illustration ? <AppLottie name={illustration} size={200} /> : <IconTile name={icon} size={56} tone={tone} />}
       <View style={styles.emptyText}>
         <AppText variant="heading" style={styles.center}>
           {title}

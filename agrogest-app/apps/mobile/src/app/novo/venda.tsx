@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { IllustrationHeader } from '@/components/illustration-header';
 import { FarmPicker, LotPicker } from '@/components/pickers';
 import { Note } from '@/components/ui/controls';
 import { DateField, Field, MoneyField, TextField } from '@/components/ui/form';
@@ -99,6 +100,7 @@ export default function VendaScreen() {
         </Note>
       ) : null}
       <FadeIn>
+        <IllustrationHeader name="sale" title="Da fazenda ao resultado" description="Escolha o lote e confira as cabeças e o valor da venda." />
         <FarmPicker
           value={farmId}
           onChange={(id) => {

@@ -2,11 +2,12 @@ import { createContext, useContext } from 'react';
 import { useColorScheme } from 'react-native';
 
 /**
- * Base neutra (branco no claro, preto no escuro). As cores da marca
+ * Base neutra (branco no claro, carvão no escuro). As cores da marca
  * (verde #0C502F / #00BF63 e laranja #FF6F1E) entram só como realce.
  * Textos secundários com contraste alto (uso ao sol): muted ≥ 6:1; faint só para o que é acessório.
  */
 const light = {
+  scheme: 'light' as 'light' | 'dark',
   background: '#FFFFFF',
   surface: '#FFFFFF',
   fill: '#F4F4F5',
@@ -26,22 +27,25 @@ const light = {
   info: '#2563EB',
   danger: '#DC2626',
   conflict: '#A21CAF',
+  disabledBackground: '#E9E9EC',
+  disabledText: '#66666F',
 };
 
 export type Palette = typeof light;
 
 const dark: Palette = {
-  background: '#000000',
-  surface: '#0C0C0D',
-  fill: '#161618',
-  fillStrong: '#222225',
-  border: '#1D1D20',
-  text: '#F4F4F5',
-  textMuted: '#A1A1AA',
-  textFaint: '#71717A',
-  accent: '#00BF63',
-  onAccent: '#00160B',
-  accentSoft: '#0B2417',
+  scheme: 'dark',
+  background: '#101512',
+  surface: '#19211C',
+  fill: '#232D26',
+  fillStrong: '#323E35',
+  border: '#344138',
+  text: '#F1F4F0',
+  textMuted: '#B3BEB5',
+  textFaint: '#8F9E93',
+  accent: '#61D28C',
+  onAccent: '#102B1A',
+  accentSoft: '#203C2B',
   highlight: '#FF7A2E',
   inverse: '#F4F4F5',
   onInverse: '#0A0A0B',
@@ -50,6 +54,8 @@ const dark: Palette = {
   info: '#60A5FA',
   danger: '#F87171',
   conflict: '#E879F9',
+  disabledBackground: '#303B33',
+  disabledText: '#A6B3A9',
 };
 
 export const palettes = { light, dark };

@@ -1,11 +1,12 @@
 import { useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
-import { addDays, formatDate, parseBRDate, todayISO } from '@/domain/dates';
+import { addDays, todayISO } from '@/domain/dates';
 import { formatCents } from '@/domain/format';
-import { radius, space, usePalette } from '@/theme';
+import { radius, space, useIsDark, usePalette } from '@/theme';
 
 import { Chip } from './controls';
+import { DateInput } from './date-input';
 import { haptics } from './motion';
 import { AppText, Icon } from './text';
 
@@ -55,6 +56,7 @@ export function TextField({
   ...props
 }: TextInputProps & { suffix?: string; right?: ReactNode; invalid?: boolean; ref?: Ref<TextInput> }) {
   const p = usePalette();
+  const isDark = useIsDark();
   const [focused, setFocused] = useState(false);
   const border = invalid ? p.danger : focused ? p.accent : 'transparent';
   return (
@@ -63,6 +65,7 @@ export function TextField({
         ref={ref}
         placeholderTextColor={p.textFaint}
         selectionColor={p.accent}
+        keyboardAppearance={isDark ? 'dark' : 'light'}
         {...props}
         onFocus={(e) => {
           setFocused(true);
@@ -135,13 +138,6 @@ export function MoneyField({
   );
 }
 
-function maskDate(text: string): string {
-  const digits = text.replace(/\D/g, '').slice(0, 8);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-}
-
 export function DateField({
   label,
   value,
@@ -153,43 +149,21 @@ export function DateField({
   onChange: (iso: string) => void;
   hint?: string;
 }) {
-  const [text, setText] = useState(formatDate(value));
   const today = todayISO();
   const yesterday = addDays(today, -1);
-  const invalid = text.length === 10 && parseBRDate(text) === null;
-
-  const set = (iso: string) => {
-    setText(formatDate(iso));
-    onChange(iso);
-  };
 
   return (
-    <Field label={label} hint={hint} error={invalid ? 'Data inválida.' : null}>
+    <Field label={label} hint={hint}>
+      <DateInput label={label} value={value} onChange={onChange} />
       <View style={styles.dateRow}>
-        <View style={styles.flex}>
-          <TextField
-            accessibilityLabel={label}
-            value={text}
-            placeholder="dd/mm/aaaa"
-            keyboardType="number-pad"
-            maxLength={10}
-            onChangeText={(t) => {
-              const masked = maskDate(t);
-              setText(masked);
-              const iso = parseBRDate(masked);
-              if (iso) onChange(iso);
-            }}
-          />
-        </View>
-        <Chip label="Hoje" selected={value === today && !invalid} onPress={() => set(today)} />
-        <Chip label="Ontem" selected={value === yesterday && !invalid} onPress={() => set(yesterday)} />
+        <Chip label="Hoje" selected={value === today} onPress={() => onChange(today)} />
+        <Chip label="Ontem" selected={value === yesterday} onPress={() => onChange(yesterday)} />
       </View>
     </Field>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   field: { gap: space.sm },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   inputBox: {

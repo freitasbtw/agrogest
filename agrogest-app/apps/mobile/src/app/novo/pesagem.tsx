@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { IllustrationHeader } from '@/components/illustration-header';
 import { FarmPicker, LotPicker } from '@/components/pickers';
 import { WeightTag } from '@/components/status';
 import { Note } from '@/components/ui/controls';
@@ -96,6 +97,7 @@ export default function PesagemScreen() {
         />
       }>
       <StepHeader steps={STEPS} current={step} />
+      {step < 2 ? <IllustrationHeader name="weighing" title="Veja o rebanho crescer" description="Registre o peso na balança ou uma estimativa para acompanhar a evolução." /> : null}
 
       <FadeIn key={step}>
         {step === 0 ? (

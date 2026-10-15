@@ -12,7 +12,7 @@ export default function FazendasScreen() {
   return (
     <Screen footer={<Button title="Nova fazenda" icon="plus" onPress={() => router.push('/fazenda/nova')} />}>
       {app.visibleFarms.length === 0 ? (
-        <EmptyState icon="barn" title="Nenhuma fazenda" message="Crie a primeira para cadastrar lotes e registrar o dia a dia." />
+        <EmptyState icon="barn" illustration="farm" title="Nenhuma fazenda" message="Crie a primeira para cadastrar lotes e registrar o dia a dia." />
       ) : (
         <FadeIn>
           <Group>

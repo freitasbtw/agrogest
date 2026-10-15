@@ -13,6 +13,7 @@ import { DateField, Field, MoneyField, TextField } from '@/components/ui/form';
 import { Card, Divider, KV, Screen, Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { DoneState, StepHeader, WizardNav } from '@/components/wizard';
+import { IllustrationHeader } from '@/components/illustration-header';
 import { CRITERION_LABEL, monthlyInstallments } from '@/domain/allocation';
 import { formatDate } from '@/domain/dates';
 import { formatCents, plural } from '@/domain/format';
@@ -133,6 +134,7 @@ export default function DespesaScreen() {
         />
       }>
       <StepHeader steps={STEPS} current={step} />
+      {step === 0 ? <IllustrationHeader name="expense" title="Cada custo no lugar certo" description="Registre o valor, organize as parcelas e divida entre os lotes." /> : null}
 
       <FadeIn key={step}>
         {step === 0 ? (

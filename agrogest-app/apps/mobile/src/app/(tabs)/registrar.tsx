@@ -1,18 +1,19 @@
 import { router, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { AppLottie, type IllustrationName } from '@/components/animation';
 import { AppHeader } from '@/components/header';
 import { Badge, Button } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { FadeIn, PressableScale } from '@/components/ui/motion';
-import { AppText, Icon, type IconName } from '@/components/ui/text';
+import { AppText } from '@/components/ui/text';
 import { useApp } from '@/state/app-state';
-import { radius, soft, space, usePalette } from '@/theme';
+import { radius, space, usePalette } from '@/theme';
 
-const LOT_ACTIONS: { icon: IconName; label: string; hint: string; href: Href }[] = [
-  { icon: 'scale-balance', label: 'Pesagem', hint: 'Balança ou estimativa', href: '/novo/pesagem' },
-  { icon: 'heart-broken-outline', label: 'Mortalidade', hint: 'Baixa de animais', href: '/novo/mortalidade' },
-  { icon: 'truck-outline', label: 'Venda', hint: 'Por arroba de carcaça', href: '/novo/venda' },
+const LOT_ACTIONS: { illustration: IllustrationName; label: string; hint: string; href: Href }[] = [
+  { illustration: 'weighing', label: 'Pesagem', hint: 'Balança ou estimativa', href: '/novo/pesagem' },
+  { illustration: 'loss', label: 'Mortalidade', hint: 'Baixa de animais', href: '/novo/mortalidade' },
+  { illustration: 'sale', label: 'Venda', hint: 'Por arroba de carcaça', href: '/novo/venda' },
 ];
 
 export default function RegistrarScreen() {
@@ -24,7 +25,7 @@ export default function RegistrarScreen() {
   if (app.visibleFarms.length === 0) {
     return (
       <Screen tab header={<AppHeader title="Registrar" />}>
-        <EmptyState icon="barn" title="Crie uma fazenda primeiro" message="Todo registro pertence a uma fazenda.">
+        <EmptyState icon="barn" illustration="farm" title="Crie uma fazenda primeiro" message="Todo registro pertence a uma fazenda.">
           <Button title="Criar fazenda" icon="plus" onPress={() => router.push('/fazenda/nova')} />
         </EmptyState>
       </Screen>
@@ -38,27 +39,25 @@ export default function RegistrarScreen() {
           accessibilityRole="button"
           accessibilityLabel="Importar nota fiscal com IA"
           onPress={() => router.push('/novo/nota-fiscal')}
-          style={[styles.hero, { backgroundColor: p.fill }]}>
-          <View style={styles.heroTop}>
-            <View style={[styles.heroIcon, { backgroundColor: soft(p.highlight) }]}>
-              <Icon name="file-document-outline" size={26} color={p.highlight} />
-            </View>
+          style={[styles.hero, { backgroundColor: p.accentSoft }]}>
+          <View style={styles.heroCopy}>
             <Badge label="IA" tone="highlight" icon="creation" />
+            <AppText variant="heading">Importar nota fiscal</AppText>
+            <AppText variant="caption" tone="muted">Fotografe ou escolha o PDF. A IA preenche e você só confere.</AppText>
           </View>
-          <AppText variant="title">Importar nota fiscal</AppText>
-          <AppText tone="muted">Fotografe ou escolha o PDF. A IA preenche e você só confere.</AppText>
+          <AppLottie name="invoice" size={112} />
         </PressableScale>
       </FadeIn>
 
       <FadeIn index={1}>
         <Group>
           <ListRow
-            icon="receipt-text-outline"
+            leading={<AppLottie name="expense" size={68} animated={false} />}
             title="Despesa"
             subtitle="Com parcelas e rateio"
             onPress={() => router.push('/novo/despesa')}
           />
-          <ListRow icon="cow" title="Novo lote" subtitle="Entrada ou compra de animais" onPress={newLot} />
+          <ListRow leading={<AppLottie name="herd" size={68} animated={false} />} title="Novo lote" subtitle="Entrada ou compra de animais" onPress={newLot} />
         </Group>
       </FadeIn>
 
@@ -69,7 +68,7 @@ export default function RegistrarScreen() {
               {LOT_ACTIONS.map((action) => (
                 <ListRow
                   key={action.label}
-                  icon={action.icon}
+                  leading={<AppLottie name={action.illustration} size={68} animated={false} />}
                   title={action.label}
                   subtitle={action.hint}
                   onPress={() => router.push(action.href)}
@@ -86,7 +85,6 @@ export default function RegistrarScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: radius.xl, padding: space.lg + 4, gap: space.sm },
-  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: space.sm },
-  heroIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  hero: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.xl, padding: space.lg + 4, gap: space.sm },
+  heroCopy: { flex: 1, alignItems: 'flex-start', gap: space.sm },
 });

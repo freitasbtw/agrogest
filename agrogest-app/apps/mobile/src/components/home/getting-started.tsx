@@ -15,6 +15,7 @@ export function StartWithFarm() {
     <FadeIn index={1}>
       <EmptyState
         icon="barn"
+        illustration="farm"
         tone="accent"
         title="Comece pela sua fazenda"
         message="Cadastre a fazenda e, depois, os lotes de animais. Leva menos de um minuto.">

@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { IllustrationHeader } from '@/components/illustration-header';
 import { Button } from '@/components/ui/controls';
 import { Field, MoneyField, TextField } from '@/components/ui/form';
 import { Screen } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
-import { AppText } from '@/components/ui/text';
 import { useApp } from '@/state/app-state';
 
 /** Criar (ou editar, com ?id=) uma fazenda. Só o nome é obrigatório. */
@@ -39,9 +39,11 @@ export default function FazendaScreen() {
   return (
     <Screen footer={<Button title={existing ? 'Salvar' : 'Criar fazenda'} size="lg" disabled={busy} onPress={save} />}>
       <FadeIn>
-        {!existing ? (
-          <AppText tone="muted">Só o nome é obrigatório. O resto dá para completar depois.</AppText>
-        ) : null}
+        <IllustrationHeader
+          name="farm"
+          title={existing ? 'A sua fazenda' : 'Tudo começa na fazenda'}
+          description="Só o nome é obrigatório. O resto dá para completar depois."
+        />
         <Field label="Nome da fazenda" error={touched ? nameError : null}>
           <TextField
             value={name}

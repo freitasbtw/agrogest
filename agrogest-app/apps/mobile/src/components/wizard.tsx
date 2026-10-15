@@ -16,10 +16,12 @@ import { AppText, IconTile } from './ui/text';
 
 export function StepHeader({ steps, current }: { steps: string[]; current: number }) {
   const p = usePalette();
+  const motion = useMotion();
   const progress = useSharedValue((current + 1) / steps.length);
   useEffect(() => {
-    progress.set(withTiming((current + 1) / steps.length, { duration: 320 }));
-  }, [current, steps.length, progress]);
+    const next = (current + 1) / steps.length;
+    progress.set(motion ? withTiming(next, { duration: 320 }) : next);
+  }, [current, steps.length, progress, motion]);
   const barStyle = useAnimatedStyle(() => ({ width: `${progress.get() * 100}%` }));
 
   return (
@@ -155,8 +157,8 @@ export function DoneState({
         <IconTile name="alert-outline" tone="conflict" size={88} />
       ) : (
         <AppLottie
-          name={entry.status === 'aguardando_aprovacao' || direct ? 'success' : 'pending'}
-          loop={entry.status !== 'aguardando_aprovacao' && !direct}
+          name={entry.kind === 'mortalidade' && direct ? 'loss' : entry.status === 'aguardando_aprovacao' || direct ? 'success' : 'pending'}
+          loop={entry.status === 'aguardando_envio'}
           size={148}
         />
       )}

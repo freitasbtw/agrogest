@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { IllustrationHeader } from '@/components/illustration-header';
 import { FarmPicker } from '@/components/pickers';
 import { Button, Chip, ChipWrap } from '@/components/ui/controls';
 import { DateField, Field, MoneyField, TextField } from '@/components/ui/form';
@@ -35,7 +36,7 @@ export default function NovoLoteScreen() {
   if (!farm) {
     return (
       <Screen>
-        <EmptyState icon="barn" title="Crie uma fazenda primeiro" message="O lote fica dentro de uma fazenda.">
+        <EmptyState icon="barn" illustration="farm" title="Crie uma fazenda primeiro" message="O lote fica dentro de uma fazenda.">
           <Button title="Criar fazenda" icon="plus" onPress={() => router.replace('/fazenda/nova')} />
         </EmptyState>
       </Screen>
@@ -78,6 +79,7 @@ export default function NovoLoteScreen() {
   return (
     <Screen footer={<Button title="Cadastrar lote" size="lg" disabled={busy} onPress={save} />}>
       <FadeIn>
+        <IllustrationHeader name="herd" title="Seu rebanho começa aqui" description="Reúna os animais que entraram juntos para acompanhar peso e custos." />
         <FarmPicker value={farmId} onChange={setFarmId} />
         <Field label="Categoria" error={shown('category')}>
           <ChipWrap>

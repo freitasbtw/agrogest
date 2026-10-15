@@ -6,6 +6,8 @@ import { useState } from 'react';
 
 import { ContextTransition } from '@/components/context-transition';
 import { AnimatedSplash } from '@/components/splash';
+import { KeyboardEnvironment } from '@/components/ui/keyboard';
+import { MotionEnvironmentProvider } from '@/components/ui/motion';
 import { migrate } from '@/db/schema';
 import { AppStateProvider, useApp } from '@/state/app-state';
 import { BrandPreferenceProvider } from '@/state/brand-preference';
@@ -18,7 +20,11 @@ export default function RootLayout() {
   return (
     <ThemePreferenceProvider>
       <BrandPreferenceProvider>
-        <AppShell />
+        <MotionEnvironmentProvider>
+          <KeyboardEnvironment>
+            <AppShell />
+          </KeyboardEnvironment>
+        </MotionEnvironmentProvider>
       </BrandPreferenceProvider>
     </ThemePreferenceProvider>
   );
@@ -88,6 +94,7 @@ function RootStack() {
         <Stack.Screen name="pessoas/convite/[id]" options={{ title: 'Convite' }} />
         <Stack.Screen name="preferencias" options={{ title: 'Preferências' }} />
         <Stack.Screen name="prototipo" options={{ title: 'Ferramentas do protótipo' }} />
+        <Stack.Screen name="animacoes" options={{ title: 'Ilustrações do aplicativo' }} />
         <Stack.Screen name="historico" options={{ title: 'Histórico' }} />
         <Stack.Screen name="lote/novo" options={{ title: 'Novo lote' }} />
         <Stack.Screen name="lote/[id]" options={{ title: '' }} />

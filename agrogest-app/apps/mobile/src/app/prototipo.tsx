@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal } from 'react-native';
 
@@ -79,6 +80,12 @@ export default function PrototipoScreen() {
           <BrandPreview />
         </Card>
         <Button title="Ver tela de abertura" variant="secondary" onPress={() => setPreviewSplash(true)} />
+      </Section>
+
+      <Section title="Ilustrações do aplicativo">
+        <Group>
+          <ListRow icon="motion-play-outline" title="Ver animações" subtitle="Fazenda, rebanho e cada atividade do dia a dia" onPress={() => router.push('/animacoes')} />
+        </Group>
       </Section>
 
       <Section title="Recomeçar">

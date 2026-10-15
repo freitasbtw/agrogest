@@ -7,8 +7,23 @@ function fromISODate(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** Data local ao meio-dia: evita converter uma data de calendário em meia-noite UTC. */
+export function parseISODate(iso: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return null;
+  const [, yyyy, mm, dd] = match;
+  const year = Number(yyyy);
+  const month = Number(mm) - 1;
+  const day = Number(dd);
+  const date = new Date(0);
+  date.setFullYear(year, month, day);
+  date.setHours(12, 0, 0, 0);
+  if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) return null;
+  return date;
+}
+
 export function toISODate(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `${String(date.getFullYear()).padStart(4, '0')}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 export function todayISO(): string {
@@ -83,7 +98,6 @@ export function parseBRDate(text: string): string | null {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim());
   if (!match) return null;
   const [, dd, mm, yyyy] = match;
-  const date = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
-  if (date.getDate() !== Number(dd) || date.getMonth() !== Number(mm) - 1) return null;
-  return toISODate(date);
+  const iso = `${yyyy}-${mm}-${dd}`;
+  return parseISODate(iso) ? iso : null;
 }

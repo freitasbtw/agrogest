@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { createContext, useContext, type ReactNode } from 'react';
-import { Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, AppState, Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   FadeInDown,
   useAnimatedStyle,
@@ -13,9 +13,34 @@ import Animated, {
 /** Preferência "Reduzir animações" do app; o sistema também é respeitado. */
 export const ReduceMotionContext = createContext(false);
 
+export const MotionEnvironmentContext = createContext({ active: true, systemReduced: false });
+
+/** Um único observador para todo o app, inclusive mudanças de preferência do sistema. */
+export function MotionEnvironmentProvider({ children }: { children: ReactNode }) {
+  const initialReduced = useReducedMotion();
+  const [systemReduced, setSystemReduced] = useState(initialReduced);
+  const [active, setActive] = useState(AppState.currentState === null || AppState.currentState === 'active');
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (mounted) setSystemReduced(value);
+    }).catch(() => {});
+    const reduced = AccessibilityInfo.addEventListener('reduceMotionChanged', setSystemReduced);
+    const lifecycle = AppState.addEventListener('change', (state) => setActive(state === 'active'));
+    return () => {
+      mounted = false;
+      reduced?.remove();
+      lifecycle?.remove();
+    };
+  }, []);
+
+  return <MotionEnvironmentContext.Provider value={{ active, systemReduced }}>{children}</MotionEnvironmentContext.Provider>;
+}
+
 export function useMotion(): boolean {
   const appReduced = useContext(ReduceMotionContext);
-  const systemReduced = useReducedMotion();
+  const { systemReduced } = useContext(MotionEnvironmentContext);
   return !appReduced && !systemReduced;
 }
 
@@ -39,12 +64,15 @@ export function PressableScale({
   scaleTo = 0.97,
   onPress,
   disabled,
+  disabledOpacity = 0.4,
   ...rest
 }: Omit<PressableProps, 'style' | 'children'> & {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   /** Estilo de layout do toque (flex, largura); style vai no conteúdo animado. */
   containerStyle?: StyleProp<ViewStyle>;
+  /** Controles com cores próprias de desabilitado não precisam reduzir a opacidade. */
+  disabledOpacity?: number;
   scaleTo?: number;
 }) {
   const motion = useMotion();
@@ -65,7 +93,7 @@ export function PressableScale({
       onPressOut={() => {
         if (motion) scale.set(withSpring(1, { damping: 14, stiffness: 260 }));
       }}>
-      <Animated.View style={[style, animated, disabled && { opacity: 0.4 }]}>{children}</Animated.View>
+      <Animated.View style={[style, animated, disabled && { opacity: disabledOpacity }]}>{children}</Animated.View>
     </Pressable>
   );
 }

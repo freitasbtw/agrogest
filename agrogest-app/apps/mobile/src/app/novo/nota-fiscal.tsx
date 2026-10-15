@@ -12,6 +12,7 @@ import {
   type AllocationState,
 } from '@/components/allocation-editor';
 import { AppLottie } from '@/components/animation';
+import { IllustrationHeader } from '@/components/illustration-header';
 import { Badge, Button, CheckRow, Note } from '@/components/ui/controls';
 import { DateField, Field, MoneyField, TextField } from '@/components/ui/form';
 import { Card, Divider, Group, KV, ListRow, Screen, Section } from '@/components/ui/layout';
@@ -179,9 +180,8 @@ export default function NotaFiscalScreen() {
             )
           ) : undefined
         }>
-        <FadeIn index={0} style={styles.intro}>
-          <AppText variant="title">Envie a nota</AppText>
-          <AppText tone="muted">A IA preenche os dados e você só confere antes de lançar.</AppText>
+        <FadeIn index={0}>
+          <IllustrationHeader name="invoice" title="Menos digitação no campo" description="Fotografe ou escolha a nota. A IA preenche e você confere antes de lançar." />
         </FadeIn>
         <FadeIn index={1} style={styles.row}>
           <CaptureOption icon="camera-outline" label="Fotografar" onPress={takePhoto} />

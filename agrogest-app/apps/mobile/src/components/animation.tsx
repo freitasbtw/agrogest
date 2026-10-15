@@ -1,49 +1,101 @@
-import LottieView from 'lottie-react-native';
+import { Image } from 'expo-image';
+import { useIsFocused } from 'expo-router';
+import { useCallback, useContext, useState } from 'react';
+import { View } from 'react-native';
 
 import { usePalette } from '@/theme';
 
-import { useMotion } from './ui/motion';
+import { animationPoster, animationSource, isIllustration, type AnimationName } from './animation-source';
+import { LottiePlayer } from './lottie-player';
+import { MotionEnvironmentContext, useMotion } from './ui/motion';
+import { Icon } from './ui/text';
 
-const SOURCES = {
-  success: require('@/assets/animations/success.json'),
-  pending: require('@/assets/animations/pending.json'),
-  scan: require('@/assets/animations/scan.json'),
-};
-
-export type AnimationName = keyof typeof SOURCES;
+export type { AnimationName, IllustrationName } from './animation-source';
 
 /**
- * Animações Lottie do app (arquivos locais, funcionam offline). As cores seguem o tema
- * por camada. Com movimento reduzido, mostra o quadro final parado.
+ * Cenas vetoriais locais. Uma reprodução curta por montagem; loops só para espera real.
+ * Atalhos e movimento reduzido usam SVG estático, sem montar o player.
+ * Elemento decorativo: não recebe toque nem repete os textos para leitores de tela.
  */
-export function AppLottie({ name, size = 120, loop = false }: { name: AnimationName; size?: number; loop?: boolean }) {
+export function AppLottie({
+  name,
+  size = 120,
+  loop = false,
+  animated = true,
+}: {
+  name: AnimationName;
+  size?: number;
+  loop?: boolean;
+  animated?: boolean;
+}) {
   const p = usePalette();
   const motion = useMotion();
-  const colors: Record<AnimationName, { keypath: string; color: string }[]> = {
-    success: [
-      { keypath: 'circle', color: p.accent },
-      { keypath: 'check', color: p.accent },
-      { keypath: 'glow', color: p.accent },
-    ],
-    pending: [
-      { keypath: 'arc', color: p.accent },
-      { keypath: 'dot', color: p.accent },
-      { keypath: 'track', color: p.textFaint },
-    ],
-    scan: [
-      { keypath: 'beam', color: p.accent },
-      { keypath: 'doc', color: p.text },
-      ...[0, 1, 2, 3, 4].map((i) => ({ keypath: `line${i}`, color: p.textFaint })),
-    ],
-  };
+  const focused = useIsFocused();
+  const { active } = useContext(MotionEnvironmentContext);
+  const still = !animated || !motion;
+  const height = isIllustration(name) ? size * .75 : size;
+  const poster = animationPoster(name, p);
+
   return (
-    <LottieView
-      source={SOURCES[name]}
-      autoPlay={motion}
-      loop={loop && motion}
-      progress={motion ? undefined : loop ? 0.5 : 1}
-      colorFilters={colors[name]}
-      style={{ width: size, height: size }}
+    <View
+      pointerEvents="none"
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: size, height }}>
+      {poster && still ? (
+        <Image source={{ uri: poster }} contentFit="contain" style={{ width: size, height }} />
+      ) : (
+        <AnimatedScene
+          key={`${name}:${p.scheme}`}
+          name={name}
+          size={size}
+          height={height}
+          playing={!still && focused && active}
+          still={still}
+          loop={loop}
+          poster={poster}
+        />
+      )}
+    </View>
+  );
+}
+
+function AnimatedScene({
+  name, size, height, playing, still, loop, poster,
+}: {
+  name: AnimationName;
+  size: number;
+  height: number;
+  playing: boolean;
+  still: boolean;
+  loop: boolean;
+  poster?: string;
+}) {
+  const p = usePalette();
+  const [failed, setFailed] = useState(false);
+  const onFailure = useCallback(() => setFailed(true), []);
+
+  if (failed) {
+    return poster ? (
+      <Image source={{ uri: poster }} contentFit="contain" style={{ width: size, height }} />
+    ) : (
+      <View style={{ width: size, height, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={name === 'success' ? 'check-circle-outline' : name === 'pending' ? 'clock-outline' : 'file-document-outline'} size={size * .6} color={p.accent} />
+      </View>
+    );
+  }
+
+  return (
+    <LottiePlayer
+      source={animationSource(name, p)}
+      width={size}
+      height={height}
+      playing={playing}
+      still={still}
+      loop={loop}
+      posterProgress={loop ? .5 : 1}
+      onFailure={onFailure}
     />
   );
 }

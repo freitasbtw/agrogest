@@ -32,7 +32,7 @@ export default function RebanhoScreen() {
   if (!hasFarm) {
     return (
       <Screen tab header={<AppHeader title="Rebanho" />}>
-        <EmptyState icon="barn" title="Nenhuma fazenda ainda" message="Os lotes ficam dentro de uma fazenda.">
+        <EmptyState icon="barn" illustration="farm" title="Nenhuma fazenda ainda" message="Os lotes ficam dentro de uma fazenda.">
           <Button title="Criar fazenda" icon="plus" onPress={() => router.push('/fazenda/nova')} />
         </EmptyState>
       </Screen>
@@ -52,6 +52,7 @@ export default function RebanhoScreen() {
       {lots.length === 0 ? (
         <EmptyState
           icon="cow"
+          illustration="herd"
           tone="accent"
           title="Nenhum lote aqui"
           message="Um lote reúne os animais que entraram juntos, para acompanhar peso, custos e venda.">

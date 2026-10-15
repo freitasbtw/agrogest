@@ -26,7 +26,7 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const p = usePalette();
-  const colors = {
+  const colors = disabled ? { bg: p.disabledBackground, fg: p.disabledText } : {
     primary: { bg: p.accent, fg: p.onAccent },
     secondary: { bg: p.fill, fg: p.text },
     ghost: { bg: 'transparent', fg: p.accent },
@@ -38,6 +38,7 @@ export function Button({
       accessibilityState={{ disabled: !!disabled }}
       accessibilityLabel={title}
       disabled={disabled}
+      disabledOpacity={1}
       onPress={onPress}
       containerStyle={[styles.buttonContainer, style]}
       style={[styles.button, size === 'lg' && styles.buttonLg, { backgroundColor: colors.bg }]}>
@@ -74,7 +75,7 @@ export function IconButton({
   );
 }
 
-/** Chip neutro: selecionado fica invertido (preto no claro, branco no escuro). */
+/** Seleção com realce de marca, sem grandes áreas brancas no tema escuro. */
 export function Chip({
   label,
   selected,
@@ -87,7 +88,7 @@ export function Chip({
   count?: number;
 }) {
   const p = usePalette();
-  const fg = selected ? p.onInverse : p.text;
+  const fg = selected ? p.accent : p.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -98,13 +99,13 @@ export function Chip({
       }}
       style={({ pressed }) => [
         styles.chip,
-        { backgroundColor: selected ? p.inverse : p.fill, opacity: pressed ? 0.8 : 1 },
+        { backgroundColor: selected ? p.accentSoft : p.fill, borderColor: selected ? p.accent : 'transparent', opacity: pressed ? 0.8 : 1 },
       ]}>
       <AppText variant="label" style={{ color: fg }}>
         {label}
       </AppText>
       {count !== undefined && count > 0 ? (
-        <AppText variant="label" numeric style={{ color: selected ? p.onInverse : p.textMuted, opacity: 0.8 }}>
+        <AppText variant="label" numeric style={{ color: selected ? p.accent : p.textMuted }}>
           {count}
         </AppText>
       ) : null}
@@ -258,6 +259,7 @@ export function SwitchRow({
           onValueChange(v);
         }}
         trackColor={{ true: p.accent, false: p.fillStrong }}
+        ios_backgroundColor={p.fillStrong}
         thumbColor="#FFFFFF"
       />
     </View>
@@ -315,6 +317,7 @@ const styles = StyleSheet.create({
   iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   buttonText: { textAlign: 'center', flexShrink: 1 },
   chip: {
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
