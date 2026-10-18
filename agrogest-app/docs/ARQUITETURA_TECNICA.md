@@ -9,6 +9,8 @@
 
 ## 1. Resumo da decisão
 
+> **Integração inicial em 18/10/2026:** o código do app inclui Supabase Auth, sessão nativa em SecureStore, outbox SQLite por conta e RPCs de comandos no PostgreSQL. O modelo implementado, o provisionamento necessário e seus limites estão em [SUPABASE.md](./SUPABASE.md). Esta entrega usa a alternativa de fila própria; não representa uma aprovação da POC PowerSync nem comprovação de desempenho ou sincronização em aparelhos reais.
+
 O AgroGest será **mobile-first e offline-first**, com o **mesmo projeto React Native + Expo para Android e iOS**, banco SQLite persistente no aparelho, servidor central com PostgreSQL/Supabase e API TypeScript responsável por efetivar operações sensíveis. Um painel administrativo web com Next.js é planejado para uma etapa posterior.
 
 A escolha foi feita considerando os requisitos confirmados com o produtor: várias fazendas e sociedades, custos por lote, rateios, compra/venda parcial de animais, aprovação de TODOS os lançamentos por segunda pessoa, resultado real e gerencial, múltiplos usuários e operação em regiões sem conectividade.

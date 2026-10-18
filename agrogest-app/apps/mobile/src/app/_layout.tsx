@@ -11,7 +11,9 @@ import { AnimatedSplash } from '@/components/splash';
 import { KeyboardEnvironment } from '@/components/ui/keyboard';
 import { MotionEnvironmentProvider, useMotion } from '@/components/ui/motion';
 import { migrate } from '@/db/schema';
+import { cloudEnabled } from '@/services/supabase';
 import { AppStateProvider, useApp } from '@/state/app-state';
+import { AuthProvider, useAuth } from '@/state/auth-state';
 import { BrandPreferenceProvider } from '@/state/brand-preference';
 import { ThemePreferenceProvider } from '@/state/theme-preference';
 import { useIsDark, usePalette } from '@/theme';
@@ -24,7 +26,7 @@ export default function RootLayout() {
       <BrandPreferenceProvider>
         <MotionEnvironmentProvider>
           <KeyboardEnvironment>
-            <AppShell />
+            <AuthProvider><AppShell /></AuthProvider>
           </KeyboardEnvironment>
         </MotionEnvironmentProvider>
       </BrandPreferenceProvider>
@@ -33,6 +35,7 @@ export default function RootLayout() {
 }
 
 function AppShell() {
+  const auth = useAuth();
   const dark = useIsDark();
   const p = usePalette();
   const [ready, setReady] = useState(false);
@@ -52,11 +55,14 @@ function AppShell() {
   const markReady = useCallback(() => setReady(true), []);
   const finishSplash = useCallback(() => setSplashDone(true), []);
 
+  if (!auth.ready) return <AnimatedSplash ready={false} onDone={finishSplash} />;
+  const databaseName = cloudEnabled ? `agrogest-cloud-${auth.session?.user.id ?? 'signed-out'}.db` : 'agrogest-prototipo.db';
+
   return (
     <GluestackUIProvider mode={dark ? 'dark' : 'light'}>
       <ThemeProvider value={theme}>
         <StatusBar style={dark ? 'light' : 'dark'} />
-        <SQLiteProvider databaseName="agrogest-prototipo.db" onInit={migrate}>
+        <SQLiteProvider key={databaseName} databaseName={databaseName} onInit={migrate}>
           <AppStateProvider onReady={markReady}>
             <RootStack />
             <ContextTransition />
@@ -71,6 +77,7 @@ function AppShell() {
 /** Sem sessão, só as telas de entrada; com sessão, o app. A troca acontece sob a transição. */
 function RootStack() {
   const { signedIn } = useApp();
+  const { recovering } = useAuth();
   const p = usePalette();
   const motion = useMotion();
   return (
@@ -85,12 +92,12 @@ function RootStack() {
         animation: motion ? 'fade_from_bottom' : 'none',
         animationDuration: 200,
       }}>
-      <Stack.Protected guard={!signedIn}>
+      <Stack.Protected guard={!signedIn && !recovering}>
         <Stack.Screen name="boas-vindas" options={{ headerShown: false, animation: motion ? 'fade' : 'none' }} />
         <Stack.Screen name="entrar" options={{ title: '' }} />
         <Stack.Screen name="cadastro" options={{ title: '' }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn}>
+      <Stack.Protected guard={signedIn && !recovering}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: motion ? 'fade' : 'none' }} />
         <Stack.Screen name="contexto" options={{ presentation: 'card', animation: motion ? 'fade' : 'none', animationDuration: 160, title: 'Onde você está' }} />
         <Stack.Screen name="fazendas" options={{ title: 'Fazendas' }} />
@@ -102,6 +109,7 @@ function RootStack() {
         <Stack.Screen name="prototipo" options={{ title: 'Ferramentas do protótipo' }} />
         <Stack.Screen name="animacoes" options={{ title: 'Ilustrações do aplicativo' }} />
         <Stack.Screen name="historico" options={{ title: 'Histórico' }} />
+        <Stack.Screen name="sincronizacao" options={{ title: 'Sincronização' }} />
         <Stack.Screen name="lote/novo" options={{ title: 'Novo lote' }} />
         <Stack.Screen name="lote/[id]" options={{ title: '' }} />
         <Stack.Screen name="lancamento/[id]" options={{ title: '' }} />
@@ -111,6 +119,8 @@ function RootStack() {
         <Stack.Screen name="novo/venda" options={{ title: 'Venda' }} />
         <Stack.Screen name="novo/nota-fiscal" options={{ title: 'Nota fiscal' }} />
       </Stack.Protected>
+      <Stack.Screen name="auth/callback" options={{ title: 'Confirmar acesso' }} />
+      <Stack.Screen name="recuperar-senha" options={{ title: 'Recuperar senha' }} />
     </Stack>
   );
 }

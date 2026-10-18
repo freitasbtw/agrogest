@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { IllustrationHeader } from '@/components/illustration-header';
-import { Button } from '@/components/ui/controls';
+import { Button, Note } from '@/components/ui/controls';
 import { Field, MoneyField, TextField } from '@/components/ui/form';
 import { Screen } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
@@ -20,6 +20,8 @@ export default function FazendaScreen() {
   const [busy, setBusy] = useState(false);
 
   const nameError = name.trim().length < 2 ? 'Dê um nome para a fazenda.' : null;
+
+  if (app.cloudMode && existing && !app.canSeeFinance(existing.operationId)) return <Screen><Note>Somente um sócio desta operação pode alterar o cadastro da fazenda.</Note></Screen>;
 
   const save = async () => {
     setTouched(true);

@@ -1,7 +1,22 @@
-# AgroGest — app mobile (protótipo)
+# AgroGest — app mobile
 
 Protótipo local do novo AgroGest em **React Native + Expo (SDK 57) + TypeScript + SQLite**, seguindo
-`agrogest-app/docs/`. Roda só no aparelho: não há backend, Supabase nem IA de verdade ainda.
+`agrogest-app/docs/`. Sem configuração, roda como protótipo local. Com as variáveis do Supabase,
+usa autenticação, comandos e sincronização reais; a IA fiscal ainda não está integrada.
+
+## Integração Supabase
+
+Copie `.env.example` para `.env.local`, configure a URL e a chave publicável do **projeto novo** e reinicie
+o Expo. Antes disso, aplique a migração do backend e configure os retornos de confirmação/recuperação.
+O procedimento, as permissões, os testes e as limitações estão em [`../../docs/SUPABASE.md`](../../docs/SUPABASE.md).
+
+No modo conectado, cada conta usa um SQLite próprio. Fazendas, lotes, convites, pesagens, despesas,
+mortalidade, vendas e aprovações são enviados por uma fila persistente. Os dados pendentes são provisórios;
+o servidor valida os efeitos. Convites aparecem em **Pessoas** da conta com o e-mail informado.
+Simulação de pessoas, dados de exemplo e IA fictícia ficam restritos ao modo local.
+
+Código implementado não significa provisionamento concluído: confira a aplicação da migração,
+os advisors e os testes autenticados no projeto novo antes de usar dados reais.
 
 ## Rodar
 
@@ -19,7 +34,7 @@ npm start
 
 Na primeira execução no Windows, permita o Node.js no firewall para redes privadas, senão o celular não conecta.
 
-## O que dá para testar
+## O que dá para testar no protótipo local
 
 - **Conta:** boas-vindas, *Criar conta* e *Entrar*. Ainda não há login de verdade: a conta fica só no aparelho,
   qualquer senha entra e um e-mail novo em *Entrar* cria a conta na hora. Senha não é guardada.
@@ -66,7 +81,7 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
   Veja todas em *Mais › Ferramentas do protótipo › Ver animações*: só a cena escolhida se move.
   Na web, o player existente usa WebAssembly; se ele não carregar, a cena usa o SVG local como alternativa.
 
-## O que é simulado
+## O que é simulado no protótipo local
 
 - **Sincronização:** `src/domain/workflow.ts` faz o papel do servidor (recebe, valida saldo, aplica decisões).
 - **Leitura de nota por IA:** `src/services/nf-extraction.ts` devolve uma nota fictícia. No produto, a extração

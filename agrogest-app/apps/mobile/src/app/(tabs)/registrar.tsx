@@ -34,7 +34,7 @@ export default function RegistrarScreen() {
 
   return (
     <Screen tab header={<AppHeader title="Registrar" />}>
-      <FadeIn index={0}>
+      {!app.cloudMode ? <FadeIn index={0}>
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel="Importar nota fiscal com IA"
@@ -47,7 +47,7 @@ export default function RegistrarScreen() {
           </View>
           <AppLottie name="invoice" size={112} />
         </PressableScale>
-      </FadeIn>
+      </FadeIn> : null}
 
       <FadeIn index={1}>
         <Group>
@@ -65,7 +65,7 @@ export default function RegistrarScreen() {
         <Section title="No lote">
           {hasLots ? (
             <Group>
-              {LOT_ACTIONS.map((action) => (
+              {LOT_ACTIONS.filter((action) => !app.cloudMode || action.label !== 'Venda' || app.scopedFarms.some((farm) => app.canSeeFinance(farm.operationId))).map((action) => (
                 <ListRow
                   key={action.label}
                   leading={<AppLottie name={action.illustration} size={68} animated={false} />}

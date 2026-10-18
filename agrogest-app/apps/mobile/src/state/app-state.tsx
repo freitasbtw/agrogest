@@ -1,7 +1,8 @@
 import { randomUUID } from 'expo-crypto';
+import NetInfo from '@react-native-community/netinfo';
 import { useSQLiteContext } from 'expo-sqlite';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ReduceMotionContext } from '@/components/ui/motion';
 import * as repo from '@/db/repo';
@@ -31,6 +32,9 @@ import {
   type WorkflowContext,
 } from '@/domain/workflow';
 import { SAMPLE_EXTRACTION } from '@/services/nf-extraction';
+import { cloudTransaction, enqueue, queuedCommands, syncCloud, type CloudCommandKind } from '@/services/cloud-sync';
+import { authError, cloudEnabled, cloudToken, requireSupabase } from '@/services/supabase';
+import { authRedirect, useAuth } from '@/state/auth-state';
 import { usePalette } from '@/theme';
 
 export type EntryInput = EntryContent & {
@@ -85,6 +89,9 @@ export function firstName(name: string): string {
 const SIGNED_OUT: User = { id: '', name: '', email: null };
 
 interface AppContextValue {
+  cloudMode: boolean;
+  pendingCommands: number;
+  syncError: string | null;
   signedIn: boolean;
   /** Conta logada neste aparelho. */
   account: User | null;
@@ -131,8 +138,8 @@ interface AppContextValue {
   needsApproval: (entry: EntryRef) => boolean;
   transition: ContextTransition | null;
 
-  signUp: (input: { name: string; email: string }) => Promise<void>;
-  signIn: (input: { email: string }) => Promise<void>;
+  signUp: (input: { name: string; email: string; password: string }) => Promise<{ confirmationRequired: boolean }>;
+  signIn: (input: { email: string; password: string }) => Promise<void>;
   signOut: () => Promise<void>;
   setMode: (mode: Mode) => Promise<void>;
   switchUser: (userId: string) => Promise<void>;
@@ -148,6 +155,7 @@ interface AppContextValue {
   setOnline: (online: boolean) => Promise<void>;
   setReduceMotion: (value: boolean) => Promise<void>;
   sync: () => Promise<void>;
+  discardPendingChanges: () => Promise<void>;
   saveEntry: (input: EntryInput, options: { submit: boolean; existingId?: string }) => Promise<Entry>;
   decide: (entryId: string, decision: Decision, note: string) => Promise<Entry>;
   discard: (entryId: string) => Promise<void>;
@@ -169,30 +177,90 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function AppStateProvider({ children, onReady }: { children: ReactNode; onReady?: () => void }) {
   const db = useSQLiteContext();
+  const auth = useAuth();
   const p = usePalette();
   const [snapshot, setSnapshot] = useState<repo.Snapshot | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [transition, setTransition] = useState<ContextTransition | null>(null);
   const transitionSequence = useRef(0);
+  const reloadSequence = useRef(0);
+  const [networkAvailable, setNetworkAvailable] = useState(true);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [pendingCommands, setPendingCommands] = useState(0);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [loadError, setLoadError] = useState(false);
+
+  const cloudUser = auth.session?.user;
+  const ready = snapshot !== null;
+  const reload = useCallback(async () => {
+    const sequence = ++reloadSequence.current;
+    const next = cloudEnabled ? await cloudTransaction(db, () => repo.loadSnapshot(db)) : await repo.loadSnapshot(db);
+    if (sequence === reloadSequence.current) setSnapshot(next);
+  }, [db]);
+  const cloudUserId = cloudUser?.id;
+  const syncConnected = useCallback(async () => {
+    if (!cloudUserId || !networkAvailable) return;
+    setSyncing(true);
+    try {
+      const result = await syncCloud(db, cloudUserId);
+      setPendingCommands(result.pending);
+      setSyncError(result.error);
+      await reload();
+    } catch {
+      setSyncError('Não foi possível sincronizar. Seus registros continuam salvos neste aparelho.');
+    } finally { setSyncing(false); }
+  }, [cloudUserId, db, networkAvailable, reload]);
 
   useEffect(() => {
-    repo.loadSnapshot(db).then((loaded) => {
+    if (!cloudEnabled || !cloudUserId || !ready) return;
+    const unsubscribe = NetInfo.addEventListener((state) => {
+      const available = state.isConnected !== false && state.isInternetReachable !== false;
+      setNetworkAvailable(available);
+      if (available) void syncConnected();
+    });
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void syncConnected();
+    });
+    const timer = setInterval(() => { void syncConnected(); }, 30000);
+    return () => { unsubscribe(); foreground.remove(); clearInterval(timer); };
+  }, [cloudUserId, ready, syncConnected]);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      if (cloudEnabled && cloudUser) {
+        await repo.insertUser(db, { id: cloudUser.id, email: cloudUser.email ?? null,
+          name: typeof cloudUser.user_metadata?.name === 'string' ? cloudUser.user_metadata.name : nameFromEmail(cloudUser.email ?? '') });
+        await repo.setSetting(db, 'accountId', cloudUser.id);
+        await repo.setSetting(db, 'currentUserId', cloudUser.id);
+        setPendingCommands((await queuedCommands(db)).length);
+      }
+      return repo.loadSnapshot(db);
+    };
+    void load().then((loaded) => {
+      if (!active) return;
       setSnapshot(loaded);
       onReady?.();
+    }).catch(() => {
+      if (active) { setLoadError(true); onReady?.(); }
     });
-  }, [db, onReady]);
+    return () => { active = false; };
+  }, [db, onReady, cloudUser, loadAttempt]);
 
   if (!snapshot) {
+    if (loadError) return <View style={[styles.loading, { backgroundColor: p.background, justifyContent: 'center', padding: 24, gap: 16 }]}>
+      <Text style={{ color: p.text }}>Não foi possível abrir os dados deste aparelho. Seus registros não foram apagados.</Text>
+      <Pressable accessibilityRole="button" onPress={() => setLoadAttempt((attempt) => attempt + 1)}><Text style={{ color: p.accent }}>Tentar novamente</Text></Pressable>
+    </View>;
     return <View style={[styles.loading, { backgroundColor: p.background }]} />;
   }
 
-  const reload = async () => setSnapshot(await repo.loadSnapshot(db));
   const { users, operations, memberships, farms, lots, entries, invites, settings } = snapshot;
   const today = todayISO();
-  const account = users.find((u) => u.id === settings.accountId) ?? null;
+  const account = users.find((u) => u.id === (cloudEnabled ? cloudUser?.id : settings.accountId)) ?? null;
   const signedIn = account !== null;
-  const user = (account && users.find((u) => u.id === settings.currentUserId)) ?? account ?? SIGNED_OUT;
-  const online = settings.online !== '0';
+  const user = (cloudEnabled ? account : (account && users.find((u) => u.id === settings.currentUserId)) ?? account) ?? SIGNED_OUT;
+  const online = cloudEnabled ? networkAvailable : settings.online !== '0';
 
   const visibleOperationIds = new Set(memberships.filter((m) => m.userId === user.id).map((m) => m.operationId));
   const visibleFarms = farms.filter((f) => visibleOperationIds.has(f.operationId));
@@ -270,6 +338,10 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   };
 
   const runSync = async () => {
+    if (cloudEnabled) {
+      await syncConnected();
+      return;
+    }
     setSyncing(true);
     await wait(1200);
     const changed = syncAll(workflowContext(), () => SAMPLE_EXTRACTION);
@@ -279,6 +351,16 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     setSyncing(false);
   };
 
+  const persistCloud = async (kind: CloudCommandKind, payload: Record<string, unknown>, write?: () => Promise<void>) => {
+    await cloudTransaction(db, async () => {
+      await write?.();
+      await enqueue(db, kind, payload);
+    });
+    setPendingCommands((await queuedCommands(db)).length);
+    await reload();
+    await runSync();
+  };
+
   const farmOperation = (farmId: string) => {
     const farm = farms.find((f) => f.id === farmId);
     if (!farm) throw new Error('Fazenda não encontrada.');
@@ -286,6 +368,9 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   };
 
   const value: AppContextValue = {
+    cloudMode: cloudEnabled,
+    pendingCommands,
+    syncError,
     signedIn,
     account,
     today,
@@ -302,7 +387,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     scopedFarms,
     lotSummaries,
     visibleEntries,
-    invites: invites.filter((i) => visibleOperationIds.has(i.operationId)),
+    invites: invites.filter((i) => visibleOperationIds.has(i.operationId) || (cloudEnabled && i.contact === account?.email)),
     counts,
     defaultFarmId: contextFarm?.id ?? visibleFarms[0]?.id ?? '',
     userName: (id) => (id === SYSTEM_USER ? 'Sistema' : (users.find((u) => u.id === id)?.name ?? 'Desconhecido')),
@@ -344,7 +429,13 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     needsApproval: (e) => requiresApproval(e, memberships),
     transition,
 
-    signUp: async ({ name, email }) => {
+    signUp: async ({ name, email, password }) => {
+      if (cloudEnabled) {
+        const { data, error } = await requireSupabase().auth.signUp({ email: email.trim().toLowerCase(), password,
+          options: { data: { name: name.trim() }, emailRedirectTo: authRedirect() } });
+        if (error) throw authError(error);
+        return { confirmationRequired: !data.session };
+      }
       const normalized = email.trim().toLowerCase();
       if (users.some((u) => u.email === normalized)) {
         throw new Error('Já existe uma conta com este e-mail neste aparelho. Use Entrar.');
@@ -354,8 +445,14 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         { eyebrow: 'Boas-vindas,', subtitle: 'Preparando seu espaço' },
         true,
       );
+      return { confirmationRequired: false };
     },
-    signIn: async ({ email }) => {
+    signIn: async ({ email, password }) => {
+      if (cloudEnabled) {
+        const { error } = await requireSupabase().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+        if (error) throw authError(error);
+        return;
+      }
       const normalized = email.trim().toLowerCase();
       const existing = users.find((u) => u.email === normalized);
       // Login ainda não é real: um e-mail novo cria a conta local na hora.
@@ -363,6 +460,11 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await enterAccount(target, { eyebrow: 'Entrando como', subtitle: '' }, !existing);
     },
     signOut: async () => {
+      if (cloudEnabled) {
+        const { error } = await requireSupabase().auth.signOut({ scope: 'local' });
+        if (error) throw authError(error);
+        return;
+      }
       await runTransition({ kind: 'user', eyebrow: 'Até logo,', title: firstName(account?.name ?? ''), subtitle: '' }, async () => {
         await repo.deleteSetting(db, 'accountId');
         await repo.deleteSetting(db, 'currentUserId');
@@ -371,6 +473,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     },
     setMode: (mode) => setSetting(`mode:${user.id}`, mode),
     switchUser: async (userId) => {
+      if (cloudEnabled) throw new Error('Para trocar de pessoa, saia e entre com a conta dela.');
       const next = users.find((u) => u.id === userId);
       if (!next || userId === user.id) return;
       const roles = memberships.filter((m) => m.userId === userId);
@@ -406,6 +509,15 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     createFarm: async (input) => {
       const operation: Operation = { id: randomUUID(), name: input.name };
       const farm: Farm = { id: randomUUID(), operationId: operation.id, ...input };
+      if (cloudEnabled) {
+        await persistCloud('create_farm', { ...farm }, async () => {
+          await repo.insertOperation(db, operation);
+          await repo.insertMembership(db, { operationId: operation.id, userId: user.id, role: 'socio', sharePct: 100 });
+          await repo.saveFarm(db, farm);
+          await repo.setSetting(db, 'contextFarmId', farm.id);
+        });
+        return farm;
+      }
       await runTransition(
         { kind: 'farm', eyebrow: enteringPhrase(farm.name), title: farm.name, subtitle: farm.city ?? '' },
         async () => {
@@ -423,6 +535,13 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     updateFarm: async (farmId, input) => {
       const current = farms.find((f) => f.id === farmId);
       if (!current) return;
+      if (cloudEnabled) {
+        if (roleIn(current.operationId) !== 'socio') throw new Error('Somente um sócio pode editar a fazenda.');
+        await persistCloud('update_farm', { id: farmId, operationId: current.operationId, ...input,
+          previous: { name: current.name, city: current.city, pastureRentCents: current.pastureRentCents } },
+          () => repo.saveFarm(db, { ...current, ...input }));
+        return;
+      }
       const operation = operations.find((o) => o.id === current.operationId);
       await repo.saveFarm(db, { ...current, ...input });
       // Operação criada junto com a fazenda acompanha o nome dela.
@@ -433,23 +552,46 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     },
     createLot: async (input) => {
       const lot: Lot = { id: randomUUID(), operationId: farmOperation(input.farmId), ...input };
+      if (cloudEnabled) {
+        if (roleIn(lot.operationId) !== 'socio') throw new Error('Peça a um sócio para cadastrar o lote.');
+        await persistCloud('create_lot', { ...lot }, () => repo.insertLot(db, lot));
+        return lot;
+      }
       await repo.insertLot(db, lot);
       await reload();
       return lot;
     },
     invitePerson: async (input) => {
       const invite: Invite = { id: randomUUID(), createdAt: nowISO(), createdBy: user.id, ...input };
+      if (cloudEnabled) {
+        if (roleIn(input.operationId) !== 'socio') throw new Error('Somente um sócio pode criar convites.');
+        if (!/^\S+@\S+\.\S+$/.test(input.contact.trim())) throw new Error('Informe o e-mail da conta que vai receber o convite.');
+        invite.contact = input.contact.trim().toLowerCase();
+        await persistCloud('invite', { ...invite }, () => repo.insertInvite(db, invite));
+        return invite;
+      }
       await repo.insertInvite(db, invite);
       await reload();
       return invite;
     },
     cancelInvite: async (inviteId) => {
+      if (cloudEnabled) {
+        const invite = invites.find((i) => i.id === inviteId);
+        if (!invite) return;
+        await persistCloud('cancel_invite', { id: inviteId, operationId: invite.operationId }, () => repo.deleteInvite(db, inviteId));
+        return;
+      }
       await repo.deleteInvite(db, inviteId);
       await reload();
     },
     acceptInvite: async (inviteId) => {
       const invite = invites.find((i) => i.id === inviteId);
       if (!invite) return;
+      if (cloudEnabled) {
+        if (invite.contact !== account?.email) throw new Error('Este convite precisa ser aceito pela conta convidada.');
+        await persistCloud('accept_invite', { id: inviteId });
+        return;
+      }
       const person: User = { id: randomUUID(), name: invite.name, email: null };
       await db.withTransactionAsync(async () => {
         await repo.insertUser(db, person);
@@ -464,12 +606,26 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await reload();
     },
     setOnline: async (next) => {
+      if (cloudEnabled) { if (next) { await NetInfo.refresh(); await runSync(); } return; }
       await setSetting('online', next ? '1' : '0');
       if (next) await runSync();
     },
     setReduceMotion: (next) => setSetting('reduceMotion', next ? '1' : '0'),
     sync: async () => {
       if (online) await runSync();
+    },
+    discardPendingChanges: async () => {
+      if (!cloudEnabled || !online) throw new Error('Conecte-se para conferir os registros confirmados antes de descartar a fila.');
+      if (syncing) throw new Error('Aguarde a sincronização terminar.');
+      const token = await cloudToken(user.id);
+      const { data, error } = await requireSupabase().rpc('agrogest_workspace').setHeader('Authorization', `Bearer ${token}`);
+      if (error) throw new Error('Não foi possível conferir o servidor. Sua fila foi preservada.');
+      await cloudTransaction(db, async () => {
+        await db.runAsync('DELETE FROM cloud_outbox');
+        await repo.replaceCloudSnapshot(db, data as unknown as Omit<repo.Snapshot, 'settings'>);
+      });
+      setPendingCommands(0); setSyncError(null);
+      await reload();
     },
 
     saveEntry: async (input, { submit, existingId }) => {
@@ -501,6 +657,16 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         kind,
         payload,
       } as Entry;
+      if (cloudEnabled) {
+        if (kind === 'nota_fiscal') throw new Error('A leitura real de notas ainda está em preparação. Registre uma despesa manual.');
+        if (kind === 'venda' && roleIn(operationId) !== 'socio') throw new Error('Somente um sócio pode registrar uma venda.');
+        entry.status = submit ? 'aguardando_envio' : 'rascunho';
+        const prior = (await queuedCommands(db)).some((command) => command.payload.id === entry.id);
+        await persistCloud('save_entry', { id: entry.id, operationId, farmId, entry: input, submit,
+          expectedVersion: prior ? 'after-previous' : existing?.version ?? (settings[`entryVersion:${entry.id}`] ? Number(settings[`entryVersion:${entry.id}`]) : null) },
+          () => repo.saveEntry(db, entry));
+        return (await cloudTransaction(db, () => repo.loadSnapshot(db))).entries.find((e) => e.id === entry.id) ?? entry;
+      }
       if (submit && online) entry = receive(workflowContext(), entry);
       await repo.saveEntry(db, entry);
       await reload();
@@ -509,16 +675,32 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     decide: async (entryId, decision, note) => {
       const current = entries.find((e) => e.id === entryId);
       if (!current) throw new Error('Lançamento não encontrado.');
+      if (cloudEnabled) {
+        const reason = blockReason(current);
+        if (reason) throw new Error(reason);
+        const updated = decideEntry(workflowContext(), current, user.id, decision, note, false);
+        await persistCloud('decide_entry', { id: entryId, operationId: current.operationId, decision, note,
+          expectedVersion: current.version ?? (settings[`entryVersion:${entryId}`] ? Number(settings[`entryVersion:${entryId}`]) : null) },
+          () => repo.saveEntry(db, updated));
+        return (await cloudTransaction(db, () => repo.loadSnapshot(db))).entries.find((e) => e.id === entryId) ?? updated;
+      }
       const updated = decideEntry(workflowContext(), current, user.id, decision, note, online);
       await repo.saveEntry(db, updated);
       await reload();
       return updated;
     },
     discard: async (entryId) => {
+      if (cloudEnabled) {
+        const entry = entries.find((e) => e.id === entryId);
+        if (!entry) return;
+        await persistCloud('discard_entry', { id: entryId, operationId: entry.operationId }, () => repo.deleteEntry(db, entryId));
+        return;
+      }
       await repo.deleteEntry(db, entryId);
       await reload();
     },
     loadSampleData: async () => {
+      if (cloudEnabled) throw new Error('Dados de exemplo estão disponíveis somente no modo local.');
       if (!account || operations.some((o) => sample.SAMPLE_OPERATION_IDS.includes(o.id))) return;
       await runTransition(
         { kind: 'data', eyebrow: 'Carregando', title: 'Dados de exemplo', subtitle: '2 fazendas, 4 lotes e lançamentos' },
@@ -530,6 +712,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       );
     },
     removeSampleData: async () => {
+      if (cloudEnabled) return;
       await runTransition({ kind: 'data', eyebrow: 'Removendo', title: 'Dados de exemplo', subtitle: '' }, async () => {
         await sample.removeSampleData(db);
         if (account) await repo.setSetting(db, 'currentUserId', account.id);
@@ -538,6 +721,13 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       });
     },
     wipeDevice: async () => {
+      if (cloudEnabled) {
+        if ((await queuedCommands(db)).length > 0) throw new Error('Sincronize os registros pendentes antes de limpar este aparelho.');
+        await wipeDatabase(db);
+        const { error } = await requireSupabase().auth.signOut({ scope: 'local' });
+        if (error) throw authError(error);
+        return;
+      }
       await runTransition({ kind: 'data', eyebrow: 'Apagando', title: 'Dados deste aparelho', subtitle: '' }, async () => {
         await wipeDatabase(db);
         await reload();

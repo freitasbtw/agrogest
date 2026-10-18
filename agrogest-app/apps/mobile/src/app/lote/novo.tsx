@@ -105,6 +105,7 @@ export default function NovoLoteScreen() {
   }
 
   const finance = app.canSeeFinance(farm.operationId);
+  if (app.cloudMode && !finance) return <Screen><FarmPicker value={farmId} onChange={setFarmId} /><EmptyState icon="lock-outline" title="Cadastro por um sócio" message="Peça a um sócio desta operação para cadastrar o lote e os custos de entrada." /></Screen>;
   const heads = parseInteger(headsText);
   const weight = parseDecimal(weightText);
   const errors = {

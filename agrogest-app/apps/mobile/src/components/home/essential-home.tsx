@@ -6,6 +6,7 @@ import { Pressable } from '@/components/gluestack/pressable';
 import { FadeIn, haptics } from '@/components/ui/motion';
 import { Icon, type IconName } from '@/components/ui/text';
 import { usePalette } from '@/theme';
+import { useApp } from '@/state/app-state';
 
 import { AttentionRows, RecentEntries } from './attention';
 
@@ -18,12 +19,13 @@ const ACTIONS: { icon: IconName; label: string; href: Href }[] = [
 
 /** Home Essencial: ações grandes, o que pede atenção e os últimos registros. Sem gráficos. */
 export function EssentialHome() {
+  const app = useApp();
   const p = usePalette();
   return (
     <>
       <FadeIn index={1}>
         <HStack className="flex-wrap gap-3">
-          {ACTIONS.map((action) => (
+          {ACTIONS.filter((action) => !app.cloudMode || action.href !== '/novo/nota-fiscal').map((action) => (
             <Pressable
               key={action.label}
               accessibilityRole="button"

@@ -178,6 +178,8 @@ export interface HistoryItem {
 }
 
 interface EntryBase {
+  /** Server revision, used to reject stale offline edits/approvals. */
+  version?: number;
   id: string;
   status: EntryStatus;
   operationId: string;

@@ -13,7 +13,7 @@ export function SyncBar() {
   const app = useApp();
   const p = usePalette();
   const { unsent, intents, conflicts } = app.counts;
-  const queued = unsent + intents;
+  const queued = app.cloudMode ? app.pendingCommands : unsent + intents;
   const detail = [
     queued > 0 ? plural(queued, 'item na fila', 'itens na fila') : null,
     conflicts > 0 ? plural(conflicts, 'conflito', 'conflitos') : null,
@@ -28,7 +28,7 @@ export function SyncBar() {
       <View style={styles.text}>
         <AppText variant="bodyStrong">{app.syncing ? 'Sincronizando…' : app.online ? 'Online' : 'Sem internet'}</AppText>
         <AppText variant="caption" tone="muted" numberOfLines={1}>
-          {detail || last}
+          {(app.syncError ?? detail) || last}
         </AppText>
       </View>
       <PressableScale

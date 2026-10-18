@@ -262,6 +262,8 @@ Perfis iniciais configuráveis: **sócio**, **sócio administrador**, **gerente/
 
 ### RF-16 — Aprovação obrigatória por segunda pessoa
 
+> **Exceção vigente no aplicativo, preservada na integração de 18/10/2026:** sem outra pessoa elegível na operação, o produtor sozinho efetiva o lançamento após validação de saldo pelo servidor. Quando existe aprovador elegível, continuam valendo autoria distinta e outro sócio no financeiro. A regra original do levantamento abaixo exige segunda pessoa em todos os casos; esta divergência de produto está explicitada para não ser alterada silenciosamente durante a integração. Ver [SUPABASE.md](./SUPABASE.md).
+
 **Regra de negócio confirmada: TODO lançamento requer segunda aprovação; nunca autoaprovação.** Isso vale para lançamentos operacionais e financeiros, inclusive quando criados por sócios.
 
 - **Despesa/pagamento/lançamento financeiro:** aprovado por **outro sócio** autorizado da operação. Se houver rateio entre operações societariamente distintas, exigir aprovação apropriada das operações afetadas, conforme política a detalhar.
@@ -275,6 +277,8 @@ Perfis iniciais configuráveis: **sócio**, **sócio administrador**, **gerente/
 - Exigir que o aprovador veja claramente o **impacto total** da operação antes de confirmar.
 
 ### RF-17 — Mobile offline-first e sincronização
+
+> **Implementação inicial de 18/10/2026:** a integração em código usa outbox SQLite, comandos idempotentes e snapshot autorizado pelo servidor. PowerSync permanece candidato à comparação; validação remota, concorrência real e aparelhos físicos precisam de evidência própria. Ver [SUPABASE.md](./SUPABASE.md).
 
 **Requisito confirmado:** app móvel utilizável sem internet, com sincronização posterior, múltiplos usuários e dispositivos.
 

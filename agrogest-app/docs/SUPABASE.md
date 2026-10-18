@@ -1,0 +1,78 @@
+# Supabase do novo AgroGest
+
+Esta integração pertence ao aplicativo em `apps/mobile`. O projeto e as tabelas do legado não são reutilizados.
+
+## Estado da entrega
+
+- Cliente Supabase com chave publicável, cadastro/login por senha e sessão persistente. No Android/iOS, a sessão usa SecureStore com gravação por gerações; no navegador, localStorage da origem.
+- Confirmação de e-mail e recuperação por link PKCE, com rotas `/auth/callback` e `/recuperar-senha`.
+- Operações, vínculos, fazendas, lotes, convites por e-mail da conta e lançamentos no PostgreSQL.
+- Pesagens, despesas com parcelas/rateio, mortalidade e vendas passam por comandos autenticados, idempotentes e auditados. Aprovações e saldo são validados no servidor.
+- SQLite separado por ID de conta, fila persistente e sincronização ao recuperar conexão, voltar ao aplicativo, solicitar manualmente ou após 30 segundos em primeiro plano.
+- Dados confirmados são substituídos atomicamente no cache; alterações pendentes não são sobrescritas. A atualização SQLite v2 → v3 é aditiva.
+- Importação de documentos/IA e anexos ainda não fazem parte da integração. A simulação fiscal fica disponível somente no protótipo local.
+
+**Provisionamento remoto e testes hospedados só estão concluídos quando registrados na seção de validação da entrega.** A presença da migração no repositório não prova sua aplicação.
+
+## Configurar
+
+1. Criar um projeto Supabase dedicado ao novo AgroGest, na organização escolhida pelo usuário.
+2. Aplicar `supabase/migrations/20261018222440_agrogest_foundation.sql` nesse projeto novo. Não aplicar no banco do legado ou no Noude.
+3. Copiar `apps/mobile/.env.example` para `.env.local` e preencher a URL e a chave **publicável**. Nunca usar chave secreta/service role no aplicativo.
+4. Configurar o Auth com senha mínima de 8 caracteres e confirmação de e-mail habilitada. Adicionar as URLs de retorno do aplicativo à lista autorizada. A função `authRedirect()` usa `Linking.createURL('/auth/callback')` para respeitar Expo Go, build próprio e web.
+5. Para build próprio, autorizar `agrogest://auth/callback` e `agrogest:///auth/callback`. Para web local, autorizar `http://localhost:8081/auth/callback` e `http://127.0.0.1:8081/auth/callback`. Em Expo Go, autorizar o endereço `exp://…/--/auth/callback` da sessão atual; links mudam quando o servidor/túnel muda. Evitar curingas amplos na distribuição final.
+6. Configurar SMTP próprio antes de abrir cadastro para produtores externos; o envio padrão do Supabase tem restrições de destinatários e frequência. Validar confirmação e recuperação no aparelho que iniciou o fluxo PKCE.
+7. Reiniciar o Expo depois de mudar as variáveis de ambiente.
+
+Sem as duas variáveis, o app continua explicitamente no protótipo local, com banco `agrogest-prototipo.db`. Dados antigos do protótipo não são enviados automaticamente: é necessário definir e revisar uma migração de dados separada.
+
+## Autoridade e privacidade
+
+O schema `private` não está exposto pela Data API. Suas tabelas têm RLS e não concedem acesso direto a `anon`/`authenticated`. Os RPCs públicos são `SECURITY INVOKER`; chamam implementações privadas `SECURITY DEFINER` que verificam a identidade confirmada e os vínculos atuais. O privilégio adicional existe apenas para executar os comandos transacionais e produzir a projeção autorizada.
+
+- Somente sócios criam lotes, editam fazendas, convidam/cancelam convites e registram vendas.
+- O destinatário aceita um convite usando a conta com o mesmo e-mail confirmado. O app não dispara mensagens externas de convite; ele aparece em Pessoas após o destinatário entrar e sincronizar.
+- Funcionários recebem quantidades de venda para manter o saldo correto, mas valores, comprador e notas financeiras da venda são omitidos. Custos de compra e aluguel simbólico são zerados na projeção. Despesas de terceiros são omitidas; o funcionário pode consultar a despesa que ele próprio registrou.
+- Ninguém aprova o próprio lançamento. Financeiro exige outro sócio. Vínculos são consultados no banco, não em metadados editáveis do JWT.
+- A decisão atual do produto é mantida: sem outra pessoa elegível, o **servidor** efetiva o registro após validar o saldo. A documentação anterior exigia segunda aprovação mesmo para o produtor sozinho; esta exceção está explicitada no RF-16.
+- Reenvio usa o mesmo UUID de comando e payload congelado. Reutilizar o UUID com dados diferentes falha. Revisões conhecidas não são atualizadas silenciosamente para contornar conflitos.
+- Aprovação e reserva de cabeças bloqueiam a operação até o fim da transação. Um lançamento aprovado não aceita edição ou descarte pelo comando de rascunho.
+- Notas fiscais simuladas não podem virar dados financeiros na nuvem.
+
+## Offline e recuperação
+
+Os números locais são provisórios enquanto houver fila. O aplicativo mostra a quantidade pendente e erros de envio. Uma falha preserva a fila e impede a substituição dos dados locais por uma resposta anterior.
+
+Em **Mais → Sincronização**, é possível repetir o envio ou, após confirmação explícita na tela e consulta bem-sucedida ao servidor, descartar a fila local e recuperar os registros confirmados. Uma resposta perdida não duplica registros e não remove o que o servidor já aceitou.
+
+O primeiro login e a recuperação de senha exigem conexão. O cache não fornece autoridade para confirmar operações sem o servidor. A revogação de acesso não apaga instantaneamente dados de um aparelho desconectado. A sessão nativa é protegida pelo sistema; o banco SQLite ainda não tem criptografia própria. Criptografia de cache e política de expiração/revogação offline continuam pendentes de validação em builds próprios.
+
+## Verificar
+
+```sh
+cd agrogest-app
+npm ci
+npm run test:database
+cd apps/mobile
+npm ci
+npm run typecheck
+npm run lint
+npx expo export --platform all
+```
+
+Os testes usam PostgreSQL real em WASM (PGlite) com um schema Auth de teste e SQLite do Node 24. Eles verificam isolamento, autorização, idempotência, aprovações, rateio, saldo e preservação da migração local. Não substituem GoTrue, e-mails, concorrência de conexões independentes e testes em aparelhos físicos.
+
+No projeto hospedado, conferir histórico de migrações, objetos/grants, RLS, advisors e comportamento com duas contas autenticadas. Testar duas sessões simultâneas, perda de resposta, reconexão, troca de conta, reinício do aparelho, convite, revogação e tentativa de acessar operação alheia.
+
+## Validação da entrega: 18/10/2026
+
+- Projeto [agrogest-app](https://supabase.com/dashboard/project/aomkvgosqgfuhzllnmic), referência `aomkvgosqgfuhzllnmic`, criado na Freitassync's Org, região São Paulo (`sa-east-1`), plano Free e cotação de US$ 0/mês. Não realizar upgrade ou ativar recursos pagos. O projeto antigo `Agrogest` (`ypnvvmbvaykmkbknrlip`) foi pausado com autorização do usuário para liberar a cota; seus dados não foram migrados.
+- Migrações `20261018222440_agrogest_foundation` e `20261018222557_operation_owner_index` aplicadas no projeto novo e conferidas no histórico remoto. RLS habilitado nas nove tabelas privadas; os dois RPCs públicos são invoker. Índice de proprietário adicionado após advisor de performance.
+- Configuração Auth aplicada: confirmação de e-mail, senha mínima de 8 caracteres, troca segura e redirects explícitos. `.env.local` configurado localmente com URL/chave publicável e ignorado pelo Git. Tipos públicos gerados do projeto hospedado.
+- 13 testes locais passaram, além de lint, TypeScript e exportação Expo para Android, iOS e web.
+- `tests/hosted-smoke.mjs` passou com quatro contas descartáveis: login real, recusa anônima, isolamento, convite por destinatário, ocultação financeira para funcionário, repetição simultânea do mesmo UUID, reserva concorrente de cabeças, autor separado do aprovador e recusa de revisão obsoleta.
+- No navegador, login, leitura do workspace, criação pela fila e persistência após recarga foram conferidos. A fazenda criada pela interface também foi consultada diretamente no banco remoto. Contas e registros de teste foram removidos ao final.
+- Advisor de segurança: aviso de proteção contra senhas vazadas desativada. Esse recurso exige Pro, conforme a [documentação oficial](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection); o projeto permanece no Free. Avisos informativos de índices ainda sem uso são esperados no banco recém-criado.
+- Pendente: SMTP próprio e validação de confirmação/recuperação por e-mail com destinatários externos; fluxo offline completo, troca de conta, SecureStore e callbacks em aparelho físico. Exportar bundles não comprova esses fluxos nativos.
+
+O teste hospedado é manual e exige `SUPABASE_TEST_PROJECT_REF` e CLI autenticada. Ele cria contas e dados descartáveis, guarda as credenciais apenas em `.expo/qa/hosted-fixture.json` (ignorado) e impede sobrescrever uma fixture existente. Após o teste, remover exclusivamente os registros das operações da fixture e quaisquer operações criadas manualmente por essas contas, respeitando as FKs, e executar `node tests/hosted-smoke.mjs --delete-auth-fixture` para remover os usuários Auth e a fixture local. Não executar em projetos com dados de clientes.

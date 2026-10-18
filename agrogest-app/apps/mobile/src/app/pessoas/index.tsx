@@ -12,14 +12,18 @@ export default function PessoasScreen() {
   const app = useApp();
   const farms = app.visibleFarms;
   const alone = farms.every((f) => app.peopleIn(f.operationId).length <= 1);
+  const incoming = app.cloudMode ? app.invites.filter((invite) => invite.contact === app.account?.email && !app.roleIn(invite.operationId)) : [];
 
   return (
     <Screen
       footer={
-        farms.length > 0 ? (
+        farms.length > 0 && (!app.cloudMode || farms.some((farm) => app.canSeeFinance(farm.operationId))) ? (
           <Button title="Convidar pessoa" icon="account-plus-outline" onPress={() => router.push('/pessoas/nova')} />
         ) : undefined
       }>
+      {incoming.length > 0 ? <Section title="Convites para você"><Group>
+        {incoming.map((invite) => <ListRow key={invite.id} icon="account-plus-outline" title="Participar de uma operação" subtitle={`Você foi convidado como ${ROLE[invite.role]}`} onPress={() => router.push({ pathname: '/pessoas/convite/[id]', params: { id: invite.id } })} />)}
+      </Group></Section> : null}
       {farms.length === 0 ? (
         <EmptyState icon="account-multiple-outline" title="Crie uma fazenda primeiro" message="As pessoas entram numa fazenda.">
           <Button title="Criar fazenda" icon="plus" onPress={() => router.push('/fazenda/nova')} />

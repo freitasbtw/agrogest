@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppLottie } from '@/components/animation';
 import { IllustrationHeader } from '@/components/illustration-header';
 import { FarmPicker } from '@/components/pickers';
-import { Button } from '@/components/ui/controls';
+import { Button, Note } from '@/components/ui/controls';
 import { Field, TextField } from '@/components/ui/form';
 import { Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
@@ -28,11 +28,12 @@ export default function ConvidarPessoaScreen() {
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<Invite | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const farm = app.farm(farmId);
   const errors = {
     name: name.trim().length < 2 ? 'Informe o nome.' : null,
-    contact: contact.trim().length < 5 ? 'Informe o WhatsApp ou o e-mail.' : null,
+    contact: app.cloudMode ? (/^\S+@\S+\.\S+$/.test(contact.trim()) ? null : 'Informe o e-mail da conta convidada.') : (contact.trim().length < 5 ? 'Informe o WhatsApp ou o e-mail.' : null),
     role: role ? null : 'Escolha o papel.',
   };
 
@@ -46,7 +47,7 @@ export default function ConvidarPessoaScreen() {
             Convite criado
           </AppText>
           <AppText tone="muted" style={styles.center}>
-            {`Quando o login estiver ativo, ${firstName(sent.name)} recebe o convite por ${channel}. Até aceitar, a operação continua só com você e seus registros entram direto.`}
+            {app.cloudMode ? `${firstName(sent.name)} verá o convite em Pessoas ao entrar com ${sent.contact}. O acesso começa quando a pessoa aceitar.` : `Quando o login estiver ativo, ${firstName(sent.name)} recebe o convite por ${channel}. Até aceitar, a operação continua só com você e seus registros entram direto.`}
           </AppText>
         </View>
       </Screen>
@@ -57,20 +58,24 @@ export default function ConvidarPessoaScreen() {
     setTouched(true);
     if (errors.name || errors.contact || !role || !farm) return;
     setBusy(true);
-    const invite = await app.invitePerson({
+    setFormError(null);
+    try {
+      const invite = await app.invitePerson({
       operationId: farm.operationId,
       name: name.trim(),
       contact: contact.trim(),
       role,
       sharePct: null,
-    });
-    setBusy(false);
-    setSent(invite);
+      });
+      setSent(invite);
+    } catch (error) { setFormError(error instanceof Error ? error.message : 'Não foi possível criar o convite.'); }
+    finally { setBusy(false); }
   };
 
   return (
     <Screen footer={<Button title="Criar convite" size="lg" disabled={busy} onPress={save} />}>
       <FadeIn>
+        {formError ? <Note tone="danger">{formError}</Note> : null}
         <IllustrationHeader name="team" title="A fazenda se faz em equipe" description="Convide quem trabalha com você e escolha o papel de cada pessoa." />
         <Field label="Nome" error={touched ? errors.name : null}>
           <TextField
@@ -82,7 +87,7 @@ export default function ConvidarPessoaScreen() {
             autoComplete="name"
           />
         </Field>
-        <Field label="WhatsApp ou e-mail" hint="Para onde vai o convite." error={touched ? errors.contact : null}>
+        <Field label={app.cloudMode ? 'E-mail da pessoa' : 'WhatsApp ou e-mail'} hint="Use o mesmo e-mail da conta convidada." error={touched ? errors.contact : null}>
           <TextField
             value={contact}
             onChangeText={setContact}
