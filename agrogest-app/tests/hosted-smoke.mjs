@@ -66,7 +66,11 @@ assert.equal((await workspace(outsider)).farms.length, 0);
 await assert.rejects(command(outsider, 'update_farm', farmPayload), /42501/);
 await command(owner, 'create_lot', { id: fixture.lot, operationId: fixture.operation, farmId: fixture.farm,
   code: 'QA001', managementGroup: 'Pasto', supplier: 'Origem', category: 'Bois', purchasedAt: '2026-10-01',
-  headsPurchased: 10, entryWeightKg: 300, purchaseCents: 100000, commissionCents: 100, freightCents: 100 });
+  headsPurchased: 10, entryWeightKg: 300, purchaseCents: 100000, commissionCents: 100, freightCents: 100,
+  gtaNumbers: ['000123/SP', '000124/SP'], invoiceNumbers: ['000045', '000046/2'] });
+const savedLot = (await workspace(owner)).lots.find(lot => lot.id === fixture.lot);
+assert.deepEqual(savedLot.gtaNumbers, ['000123/SP', '000124/SP']);
+assert.deepEqual(savedLot.invoiceNumbers, ['000045', '000046/2']);
 for (const [client, index, role] of [[partner, 1, 'socio'], [employee, 2, 'funcionario']]) {
   const id = randomUUID();
   await command(owner, 'invite', { id, operationId: fixture.operation, name: 'QA convite', contact: fixture.users[index].email, role, sharePct: null });

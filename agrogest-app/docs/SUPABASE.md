@@ -76,3 +76,11 @@ No projeto hospedado, conferir histórico de migrações, objetos/grants, RLS, a
 - Pendente: SMTP próprio e validação de confirmação/recuperação por e-mail com destinatários externos; fluxo offline completo, troca de conta, SecureStore e callbacks em aparelho físico. Exportar bundles não comprova esses fluxos nativos.
 
 O teste hospedado é manual e exige `SUPABASE_TEST_PROJECT_REF` e CLI autenticada. Ele cria contas e dados descartáveis, guarda as credenciais apenas em `.expo/qa/hosted-fixture.json` (ignorado) e impede sobrescrever uma fixture existente. Após o teste, remover exclusivamente os registros das operações da fixture e quaisquer operações criadas manualmente por essas contas, respeitando as FKs, e executar `node tests/hosted-smoke.mjs --delete-auth-fixture` para remover os usuários Auth e a fixture local. Não executar em projetos com dados de clientes.
+
+## Números de documentos da compra: 18/10/2026
+
+O lote aceita `gtaNumbers` e `invoiceNumbers`, listas opcionais de números em texto. O cadastro permite adicionar/remover linhas, ignora campos vazios, remove repetições exatas e preserva zeros à esquerda, séries e separadores. Os números aparecem no resumo do lote. Esta funcionalidade não envolve envio de arquivos nem emissão ou validação fiscal dos documentos.
+
+SQLite v4 adiciona as duas listas como JSON, com valor inicial vazio, em uma transação que preserva os lotes e a fila pendente das versões v2/v3. O Supabase já persistia o payload completo do lote; a migração `20261018232902_lot_purchase_documents.sql`, aplicada no projeto novo `aomkvgosqgfuhzllnmic`, adiciona validação das listas opcionais (até 100 documentos por tipo, 100 caracteres por número). Lotes e clientes anteriores continuam aceitos sem esses campos. Os tipos públicos dos RPCs continuam JSON.
+
+Os 14 testes locais verificam migração, persistência com e sem documentos e leitura posterior. O teste hospedado também confirmou duas GTAs e duas notas no retorno autenticado do workspace; as fixtures foram removidas sem alterar os dados do usuário.

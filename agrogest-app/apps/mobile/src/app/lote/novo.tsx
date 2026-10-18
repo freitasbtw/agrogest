@@ -13,7 +13,7 @@ import { IllustrationHeader } from '@/components/illustration-header';
 import { FarmPicker } from '@/components/pickers';
 import { DateField } from '@/components/ui/form';
 import { EmptyState, Screen, Section } from '@/components/ui/layout';
-import { FadeIn, haptics } from '@/components/ui/motion';
+import { haptics } from '@/components/ui/motion';
 import { Icon, type IconName } from '@/components/ui/text';
 import { formatCents, parseDecimal, parseInteger } from '@/domain/format';
 import { useApp } from '@/state/app-state';
@@ -70,6 +70,36 @@ function SummaryRow({ label, value, strong }: { label: string; value: string; st
   );
 }
 
+function DocumentNumbers({ kind, values, onChange }: { kind: 'GTA' | 'nota fiscal'; values: string[]; onChange: (values: string[]) => void }) {
+  return (
+    <VStack space="md">
+      {values.map((value, index) => (
+        <HStack key={index} className="items-end gap-2">
+          <VStack className="flex-1">
+            <FormField label={`Número ${kind === 'GTA' ? 'da GTA' : 'da nota fiscal'} ${index + 1} (opcional)`}>
+              <FieldInput
+                value={value}
+                onChangeText={(next) => onChange(values.map((item, at) => at === index ? next : item))}
+                maxLength={100}
+                autoCapitalize="characters"
+                autoCorrect={false}
+              />
+            </FormField>
+          </VStack>
+          {values.length > 1 ? (
+            <Button variant="ghost" size="sm" className="min-h-11" accessibilityLabel={`Remover ${kind} ${index + 1}`} onPress={() => onChange(values.filter((_, at) => at !== index))}>
+              <ButtonText>Remover</ButtonText>
+            </Button>
+          ) : null}
+        </HStack>
+      ))}
+      <Button variant="secondary" isDisabled={values.length >= 100} onPress={() => onChange([...values, ''])}>
+        <ButtonText>{kind === 'GTA' ? 'Adicionar outra GTA' : 'Adicionar outra nota fiscal'}</ButtonText>
+      </Button>
+    </VStack>
+  );
+}
+
 /** Entrada de animais: cria o lote de origem que guarda cabeças, peso e custo de entrada. */
 export default function NovoLoteScreen() {
   const app = useApp();
@@ -87,6 +117,8 @@ export default function NovoLoteScreen() {
   const [purchaseUnit, setPurchaseUnit] = useState<'total' | 'cabeca'>('total');
   const [commissionCents, setCommissionCents] = useState(0);
   const [freightCents, setFreightCents] = useState(0);
+  const [gtaNumbers, setGtaNumbers] = useState<string[]>(['']);
+  const [invoiceNumbers, setInvoiceNumbers] = useState<string[]>(['']);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -135,6 +167,8 @@ export default function NovoLoteScreen() {
       purchaseCents: purchaseTotalCents,
       commissionCents,
       freightCents,
+      gtaNumbers: [...new Set(gtaNumbers.map((number) => number.trim()).filter(Boolean))],
+      invoiceNumbers: [...new Set(invoiceNumbers.map((number) => number.trim()).filter(Boolean))],
     });
     haptics.success();
     router.replace({ pathname: '/lote/[id]', params: { id: lot.id } });
@@ -148,7 +182,7 @@ export default function NovoLoteScreen() {
           <ButtonText>Cadastrar lote</ButtonText>
         </Button>
       }>
-      <FadeIn>
+      <VStack className="gap-6">
         <IllustrationHeader name="herd" title="Seu rebanho começa aqui" description="Reúna os animais que entraram juntos para acompanhar peso e custos." />
         <FarmPicker value={farmId} onChange={setFarmId} />
         <FormField label="Categoria" error={shown('category')}>
@@ -166,9 +200,9 @@ export default function NovoLoteScreen() {
           <FieldInput keyboardType="decimal-pad" suffix="kg" placeholder="Ex.: 220" value={weightText} onChangeText={setWeightText} />
         </FormField>
         <DateField label="Data de entrada" value={date} onChange={setDate} />
-      </FadeIn>
+      </VStack>
 
-      <FadeIn index={1}>
+      <VStack className="gap-6">
         <Section title="Identificação">
           <VStack space="lg">
             <FormField label="Código do lote" error={shown('code')} hint="Sugerido em sequência. Pode trocar.">
@@ -182,10 +216,21 @@ export default function NovoLoteScreen() {
             </FormField>
           </VStack>
         </Section>
-      </FadeIn>
+      </VStack>
+
+      <VStack className="gap-6">
+        <Section title="Documentos da compra (opcional)">
+          <VStack space="lg">
+            <Text size="sm" className="text-muted-foreground">Informe os números se tiver. A compra pode ter mais de uma GTA e mais de uma nota fiscal.</Text>
+            <DocumentNumbers kind="GTA" values={gtaNumbers} onChange={setGtaNumbers} />
+            <Divider />
+            <DocumentNumbers kind="nota fiscal" values={invoiceNumbers} onChange={setInvoiceNumbers} />
+          </VStack>
+        </Section>
+      </VStack>
 
       {finance ? (
-        <FadeIn index={2}>
+        <VStack className="gap-6">
           <Section title="Custo de entrada (opcional)">
             <VStack space="lg">
               <FormField
@@ -214,7 +259,7 @@ export default function NovoLoteScreen() {
               ) : null}
             </VStack>
           </Section>
-        </FadeIn>
+        </VStack>
       ) : null}
     </Screen>
   );

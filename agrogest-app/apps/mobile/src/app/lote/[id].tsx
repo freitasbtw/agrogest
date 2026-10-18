@@ -100,6 +100,15 @@ export default function LoteScreen() {
 
       <Segmented accessibilityLabel="Seções do lote" options={TABS} value={tab} onChange={setTab} />
 
+      {tab === 'resumo' && ((lot.gtaNumbers?.length ?? 0) > 0 || (lot.invoiceNumbers?.length ?? 0) > 0) ? (
+        <Section title="Documentos da compra">
+          <Card>
+            {(lot.gtaNumbers ?? []).map((number, index) => <KV key={`gta-${index}`} label={`GTA ${index + 1}`} value={number} />)}
+            {(lot.invoiceNumbers ?? []).map((number, index) => <KV key={`nf-${index}`} label={`Nota fiscal ${index + 1}`} value={number} />)}
+          </Card>
+        </Section>
+      ) : null}
+
       <FadeIn key={tab}>
         <View style={styles.tab}>
           {tab === 'resumo' ? <Resumo s={s} finance={finance} /> : null}

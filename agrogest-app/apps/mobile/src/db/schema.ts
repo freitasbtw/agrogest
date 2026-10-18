@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 /** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 const TABLES = ['users', 'operations', 'memberships', 'farms', 'lots', 'entries', 'invites', 'settings'];
 
@@ -10,9 +10,15 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
   if ((row?.user_version ?? 0) >= SCHEMA_VERSION) return;
 
   if ((row?.user_version ?? 0) >= 2) {
-    // Additive upgrade: existing prototype data must survive the cloud rollout.
-    await db.execAsync(OUTBOX);
-    await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    // Additive, atomic upgrades preserve lots and pending cloud commands.
+    await db.withTransactionAsync(async () => {
+      if ((row?.user_version ?? 0) < 3) await db.execAsync(OUTBOX);
+      await db.execAsync(`
+        ALTER TABLE lots ADD COLUMN gta_numbers TEXT NOT NULL DEFAULT '[]';
+        ALTER TABLE lots ADD COLUMN invoice_numbers TEXT NOT NULL DEFAULT '[]';
+        PRAGMA user_version = ${SCHEMA_VERSION};
+      `);
+    });
     return;
   }
 
@@ -49,7 +55,9 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       entry_weight_kg REAL NOT NULL,
       purchase_cents INTEGER NOT NULL,
       commission_cents INTEGER NOT NULL,
-      freight_cents INTEGER NOT NULL
+      freight_cents INTEGER NOT NULL,
+      gta_numbers TEXT NOT NULL DEFAULT '[]',
+      invoice_numbers TEXT NOT NULL DEFAULT '[]'
     );
     CREATE TABLE entries (
       id TEXT PRIMARY KEY NOT NULL,

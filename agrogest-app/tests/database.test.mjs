@@ -5,6 +5,7 @@ import { after, before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../apps/mobile/src/db/schema.ts';
+import { insertLot, loadSnapshot } from '../apps/mobile/src/db/repo.ts';
 
 // Real PostgreSQL execution in WASM. The Auth schema is a fixture, so these
 // tests prove SQL authorization/invariants, not hosted GoTrue or network races.
@@ -33,14 +34,51 @@ before(async () => {
 });
 after(async () => { await pg?.close(); });
 
-test('SQLite upgrade preserves existing v2 data and creates the durable outbox', async () => {
+function sqliteAdapter(db) {
+  return {
+    getFirstAsync: async (sql) => db.prepare(sql).get(),
+    getAllAsync: async (sql) => db.prepare(sql).all(),
+    runAsync: async (sql, params) => db.prepare(sql).run(...params),
+    execAsync: async (sql) => db.exec(sql),
+    withTransactionAsync: async (work) => {
+      db.exec('BEGIN');
+      try { await work(); db.exec('COMMIT'); } catch (error) { db.exec('ROLLBACK'); throw error; }
+    },
+  };
+}
+
+test('SQLite upgrade preserves existing v2 lots and creates the durable outbox', async () => {
   const db = new DatabaseSync(':memory:');
-  db.exec("create table settings(key text primary key,value text); insert into settings values('sentinel','keep'); pragma user_version=2;");
-  await migrate({ getFirstAsync: async (sql) => db.prepare(sql).get(), execAsync: async (sql) => db.exec(sql) });
+  db.exec("create table settings(key text primary key,value text); insert into settings values('sentinel','keep'); create table lots(id text primary key); insert into lots values('existing'); pragma user_version=2;");
+  await migrate(sqliteAdapter(db));
   assert.equal(db.prepare("select value from settings where key='sentinel'").get().value, 'keep');
-  assert.equal(db.prepare('pragma user_version').get().user_version, 3);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 4);
   assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 0);
+  assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]' });
+  await migrate(sqliteAdapter(db)); // Reopening a migrated database is safe.
   db.close();
+});
+
+test('SQLite v3 upgrade preserves pending commands and document numbers round-trip', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec("create table lots(id text primary key); insert into lots values('existing'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); pragma user_version=3;");
+  await migrate(sqliteAdapter(db));
+  assert.equal(db.prepare('select payload from cloud_outbox').get().payload, 'keep');
+  assert.equal(db.prepare('select gta_numbers from lots').get().gta_numbers, '[]');
+  db.close();
+
+  const fresh = new DatabaseSync(':memory:');
+  const adapter = sqliteAdapter(fresh);
+  await migrate(adapter);
+  const base = { id: 'documents', code: '001', operationId: 'operation', farmId: 'farm', managementGroup: 'Pasto', supplier: '', category: 'Bois', purchasedAt: '2026-10-18', headsPurchased: 10, entryWeightKg: 300, purchaseCents: 100, commissionCents: 0, freightCents: 0 };
+  await insertLot(adapter, { ...base, gtaNumbers: ['000123/SP', '000124/SP'], invoiceNumbers: ['000045', '000046/2'] });
+  await insertLot(adapter, { ...base, id: 'without-documents', code: '002' });
+  const { lots } = await loadSnapshot(adapter);
+  assert.deepEqual(lots[0].gtaNumbers, ['000123/SP', '000124/SP']);
+  assert.deepEqual(lots[0].invoiceNumbers, ['000045', '000046/2']);
+  assert.deepEqual(lots[1].gtaNumbers, []);
+  assert.deepEqual(lots[1].invoiceNumbers, []);
+  fresh.close();
 });
 
 async function asUser(user, query, params = []) {
@@ -88,6 +126,14 @@ test('AgroGest command API: isolation, replay, approvals and balances', async (t
     await assert.rejects(command(alice, 'create_lot', { ...data, purchaseCents: 1.5 }), /centavos/);
     await assert.rejects(command(alice, 'create_lot', { ...data, farmId: randomUUID() }), /fora da operação/);
     await command(alice, 'create_lot', data);
+    const documents = { ...data, id: randomUUID(), code: '002', gtaNumbers: ['000123/SP', '000124/SP'], invoiceNumbers: ['000045', '000046/2'] };
+    await command(alice, 'create_lot', documents);
+    const saved = (await workspace(alice)).lots.find(item => item.id === documents.id);
+    assert.deepEqual(saved.gtaNumbers, documents.gtaNumbers);
+    assert.deepEqual(saved.invoiceNumbers, documents.invoiceNumbers);
+    for (const invalid of [{ gtaNumbers: '123' }, { invoiceNumbers: [123] }, { gtaNumbers: [''] }, { invoiceNumbers: Array(101).fill('1') }]) {
+      await assert.rejects(command(alice, 'create_lot', { ...data, id: randomUUID(), code: 'invalid', ...invalid }), /lots_(gta|invoice)_numbers_valid/);
+    }
   });
   await t.test('solo operational entries are confirmed only by the server', async () => {
     const payload = entryPayload('pesagem', { lotId: lot, method: 'medido', avgWeightKg: 310, headsWeighed: 10, notes: '' });

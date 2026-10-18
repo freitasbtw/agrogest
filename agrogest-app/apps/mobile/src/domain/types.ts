@@ -69,6 +69,9 @@ export interface Lot {
   purchaseCents: number;
   commissionCents: number;
   freightCents: number;
+  /** Documentos da compra, opcionais. Strings preservam zeros e séries. */
+  gtaNumbers?: string[];
+  invoiceNumbers?: string[];
 }
 
 /** Parte de um custo apropriada a um lote. `basis` guarda a base usada: cabeças, kg ou %. */

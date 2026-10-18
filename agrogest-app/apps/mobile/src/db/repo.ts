@@ -85,11 +85,12 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
   const farms = await db.getAllAsync<Farm>(
     'SELECT id, name, operation_id AS operationId, pasture_rent_cents AS pastureRentCents, city FROM farms ORDER BY name',
   );
-  const lots = await db.getAllAsync<Lot>(
+  const lots = await db.getAllAsync<Omit<Lot, 'gtaNumbers' | 'invoiceNumbers'> & { gtaNumbers: string; invoiceNumbers: string }>(
     `SELECT id, code, operation_id AS operationId, farm_id AS farmId, management_group AS managementGroup,
        supplier, category, purchased_at AS purchasedAt, heads_purchased AS headsPurchased,
        entry_weight_kg AS entryWeightKg, purchase_cents AS purchaseCents,
-       commission_cents AS commissionCents, freight_cents AS freightCents
+       commission_cents AS commissionCents, freight_cents AS freightCents,
+       gta_numbers AS gtaNumbers, invoice_numbers AS invoiceNumbers
      FROM lots ORDER BY code`,
   );
   const entryRows = await db.getAllAsync<EntryRow>('SELECT * FROM entries ORDER BY created_at DESC');
@@ -104,7 +105,7 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
     operations,
     memberships,
     farms,
-    lots,
+    lots: lots.map((lot) => ({ ...lot, gtaNumbers: JSON.parse(lot.gtaNumbers), invoiceNumbers: JSON.parse(lot.invoiceNumbers) })),
     entries: entryRows.map(rowToEntry),
     invites,
     settings: Object.fromEntries(settingRows.map((r) => [r.key, r.value])),
@@ -180,8 +181,8 @@ export async function saveFarm(db: SQLiteDatabase, f: Farm): Promise<void> {
 export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
   await db.runAsync(
     `INSERT INTO lots (id, code, operation_id, farm_id, management_group, supplier, category, purchased_at,
-       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents, gta_numbers, invoice_numbers)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       l.id,
       l.code,
@@ -196,6 +197,8 @@ export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
       l.purchaseCents,
       l.commissionCents,
       l.freightCents,
+      JSON.stringify(l.gtaNumbers ?? []),
+      JSON.stringify(l.invoiceNumbers ?? []),
     ],
   );
 }
