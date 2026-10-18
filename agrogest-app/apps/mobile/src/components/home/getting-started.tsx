@@ -57,18 +57,11 @@ interface Step {
 export function useFirstSteps() {
   const app = useApp();
   const hasLots = app.visibleFarms.some((f) => app.farmLotSummaries(f.id).length > 0);
-  const hasEntries = app.visibleEntries.length > 0;
   const hasTeam =
     app.invites.length > 0 || app.visibleFarms.some((f) => app.peopleIn(f.operationId).length > 1);
   const steps: Step[] = [
     { title: 'Criar a fazenda', hint: 'Feito', done: app.visibleFarms.length > 0, href: '/fazenda/nova' },
     { title: 'Cadastrar o primeiro lote', hint: 'Animais que entraram juntos', done: hasLots, href: '/lote/novo' },
-    {
-      title: 'Registrar uma pesagem',
-      hint: hasLots ? 'Na balança ou no olho' : 'Depois do lote',
-      done: hasEntries,
-      href: '/novo/pesagem',
-    },
     {
       title: 'Convidar sócio ou funcionário',
       hint: 'Opcional. Só com você, tudo entra direto',
@@ -77,13 +70,13 @@ export function useFirstSteps() {
       optional: true,
     },
   ];
-  return { steps, hasLots, hasEntries, visible: !(hasLots && hasEntries) };
+  return { steps, hasLots, visible: !hasLots };
 }
 
 /** Primeiros passos com barra de progresso: some sozinho quando o essencial estiver feito. */
 export function FirstSteps() {
   const p = usePalette();
-  const { steps, hasLots } = useFirstSteps();
+  const { steps } = useFirstSteps();
   const required = steps.filter((s) => !s.optional);
   const doneCount = required.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);
@@ -105,15 +98,14 @@ export function FirstSteps() {
           </Progress>
         </VStack>
         {steps.map((step) => {
-          const blocked = step.href === '/novo/pesagem' && !hasLots;
           const isNext = step === next;
           return (
             <Fragment key={step.title}>
               <Divider />
               <Pressable
                 accessibilityRole="button"
-                accessibilityState={{ disabled: step.done || blocked, checked: step.done }}
-                disabled={step.done || blocked}
+                accessibilityState={{ disabled: step.done, checked: step.done }}
+                disabled={step.done}
                 onPress={() => {
                   haptics.tap();
                   router.push(step.href);
@@ -127,14 +119,14 @@ export function FirstSteps() {
                 <VStack className="flex-1 gap-px">
                   <Text
                     strikeThrough={step.done}
-                    className={step.done || blocked ? 'font-semibold text-muted-foreground' : 'font-semibold'}>
+                    className={step.done ? 'font-semibold text-muted-foreground' : 'font-semibold'}>
                     {step.title}
                   </Text>
                   <Text size="sm" className="text-muted-foreground">
                     {step.hint}
                   </Text>
                 </VStack>
-                {!step.done && !blocked ? <Icon name="chevron-right" size={20} color={p.textFaint} /> : null}
+                {!step.done ? <Icon name="chevron-right" size={20} color={p.textFaint} /> : null}
               </Pressable>
             </Fragment>
           );

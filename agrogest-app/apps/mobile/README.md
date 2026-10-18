@@ -92,6 +92,7 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 
 ## Decisões de UX
 
+- **Primeiros passos:** criar fazenda e cadastrar o primeiro lote concluem a orientação inicial. Uma nova pesagem não é exigida: o lote já guarda seu peso de entrada. O convite de pessoas é opcional.
 - **Uma ação principal por tela** e textos de botão que dizem o resultado ("Criar fazenda", "Registrar").
 - **Estados vazios que ensinam e levam ao próximo passo** (Nielsen Norman Group), com a opção de explorar com dados
   de exemplo, em vez de tutorial em carrossel, que não melhora o desempenho e torna a tarefa mais difícil de perceber.
