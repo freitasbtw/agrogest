@@ -50,6 +50,7 @@ export default function MaisScreen() {
 
       <FadeIn index={1}>
         <Group>
+          {app.cloudMode ? <ListRow icon="cloud-sync-outline" title="Sincronização" subtitle={app.pendingCommands > 0 ? `${app.pendingCommands} registros aguardando envio` : 'Conferir dados e conexão'} onPress={() => router.push('/sincronizacao')} /> : null}
           <ListRow
             icon="barn"
             title="Fazendas"
@@ -72,14 +73,14 @@ export default function MaisScreen() {
           />
           <ListRow
             icon="flask-outline"
-            title="Ferramentas do protótipo"
-            subtitle="Internet, ver como outra pessoa, marca"
+            title={app.cloudMode ? 'Aparência e dados locais' : 'Ferramentas do protótipo'}
+            subtitle={app.cloudMode ? 'Marca, ilustrações e limpeza do aparelho' : 'Internet, ver como outra pessoa, marca'}
             onPress={() => router.push('/prototipo')}
           />
         </Group>
       </FadeIn>
 
-      <FadeIn index={2}>
+      {!app.cloudMode ? <FadeIn index={2}>
         <Section title="Dados de exemplo">
           <Group>
             {app.hasSampleData ? (
@@ -109,14 +110,14 @@ export default function MaisScreen() {
             )}
           </Group>
         </Section>
-      </FadeIn>
+      </FadeIn> : null}
 
       <FadeIn index={3}>
         <Group>
           <ListRow icon="logout" title="Sair" chevron={false} onPress={() => app.signOut()} />
         </Group>
         <AppText variant="caption" tone="muted" style={styles.center}>
-          Protótipo 0.3 · tudo fica neste aparelho. Sincronização e IA são simuladas.
+          {app.cloudMode ? 'Dados locais com sincronização segura. Leitura de notas por IA ainda em preparação.' : 'Protótipo 0.3 · tudo fica neste aparelho. Sincronização e IA são simuladas.'}
         </AppText>
       </FadeIn>
     </Screen>

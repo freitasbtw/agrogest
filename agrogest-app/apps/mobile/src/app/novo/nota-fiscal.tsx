@@ -88,6 +88,10 @@ export default function NotaFiscalScreen() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ entry: Entry; message?: string } | null>(null);
 
+  if (app.cloudMode) {
+    return <Screen><Note title="Leitura de notas em preparação">Por enquanto, registre a despesa manualmente. A importação real de arquivos será liberada depois.</Note><Button title="Registrar despesa" onPress={() => router.replace('/novo/despesa')} /></Screen>;
+  }
+
   if (saved) {
     return (
       <Screen>

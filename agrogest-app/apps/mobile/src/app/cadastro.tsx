@@ -22,6 +22,7 @@ export default function CadastroScreen() {
   const [touched, setTouched] = useState<Record<FieldName, boolean>>({ name: false, email: false, password: false });
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState(false);
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
 
@@ -35,11 +36,11 @@ export default function CadastroScreen() {
     setBusy(true);
     setFormError(null);
     try {
-      await app.signUp({ name, email });
+      const result = await app.signUp({ name, email, password });
+      setConfirmation(result.confirmationRequired);
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Não deu para criar a conta.');
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   };
 
   return (
@@ -97,12 +98,15 @@ export default function CadastroScreen() {
           <AlertText accessibilityLiveRegion="polite">{formError}</AlertText>
         </Alert>
       ) : null}
+      {confirmation ? (
+        <Alert><AlertText accessibilityLiveRegion="polite">Confira seu e-mail para confirmar a conta. Abra o link no mesmo aparelho em que fez o cadastro e depois entre.</AlertText></Alert>
+      ) : null}
       <Button size="lg" isDisabled={busy} onPress={submit}>
         {busy ? <ButtonSpinner color={p.onAccent} /> : null}
         <ButtonText>{busy ? 'Criando…' : 'Criar conta'}</ButtonText>
       </Button>
       <Text size="sm" className="text-muted-foreground">
-        Ao criar a conta, você concorda com os Termos de uso e a Política de privacidade.
+        {app.cloudMode ? 'Sua conta usa uma senha pessoal. Confirme o e-mail para começar.' : 'Protótipo local: a senha não é armazenada.'}
       </Text>
     </AuthLayout>
   );

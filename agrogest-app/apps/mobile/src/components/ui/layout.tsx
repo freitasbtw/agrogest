@@ -8,8 +8,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 
 import { radius, space, usePalette, type Tone } from '@/theme';
+import { useApp } from '@/state/app-state';
 
 import { AppLottie, type IllustrationName } from '../animation';
 import { FormViewport } from './keyboard';
@@ -42,9 +44,28 @@ export function Screen({
           </View>
         ) : undefined}>
         {header}
+        <CloudNotice />
         {children}
       </FormViewport>
     </SafeAreaView>
+  );
+}
+
+/** Provisional local data is never presented as a completed cloud sync. */
+function CloudNotice() {
+  const app = useApp();
+  const p = usePalette();
+  if (!app.cloudMode || !app.signedIn || (!app.syncError && app.pendingCommands === 0)) return null;
+  return (
+    <View style={{ padding: space.md, gap: space.sm, borderRadius: radius.lg, backgroundColor: p.fill }}>
+      <AppText variant="bodyStrong" accessibilityLiveRegion="polite">
+        {app.syncError ? 'Há registros para revisar' : `${app.pendingCommands} ${app.pendingCommands === 1 ? 'registro aguarda' : 'registros aguardam'} envio`}
+      </AppText>
+      <AppText variant="caption" tone="muted">{app.syncError ?? 'Os dados deste aparelho são provisórios até a confirmação do servidor.'}</AppText>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/sincronizacao')}>
+        <AppText variant="label">Conferir sincronização</AppText>
+      </Pressable>
+    </View>
   );
 }
 

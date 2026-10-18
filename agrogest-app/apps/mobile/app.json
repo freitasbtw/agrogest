@@ -41,7 +41,8 @@
           "cameraPermission": "O AgroGest usa a câmera para fotografar notas fiscais."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

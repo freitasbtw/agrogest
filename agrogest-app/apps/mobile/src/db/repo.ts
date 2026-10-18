@@ -13,6 +13,23 @@ export interface Snapshot {
   settings: Record<string, string>;
 }
 
+/** Caller holds the cloud write transaction. Settings and the durable queue survive. */
+export async function replaceCloudSnapshot(db: SQLiteDatabase, snapshot: Omit<Snapshot, 'settings'>): Promise<void> {
+  for (const table of ['entries', 'invites', 'lots', 'farms', 'memberships', 'operations', 'users']) {
+    await db.execAsync(`DELETE FROM ${table}`);
+  }
+  for (const user of snapshot.users) await insertUser(db, user);
+  for (const operation of snapshot.operations) await insertOperation(db, operation);
+  for (const membership of snapshot.memberships) await insertMembership(db, membership);
+  for (const farm of snapshot.farms) await saveFarm(db, farm);
+  for (const lot of snapshot.lots) await insertLot(db, lot);
+  for (const entry of snapshot.entries) {
+    await saveEntry(db, entry);
+    if (entry.version) await setSetting(db, `entryVersion:${entry.id}`, String(entry.version));
+  }
+  for (const invite of snapshot.invites) await insertInvite(db, invite);
+}
+
 interface EntryRow {
   id: string;
   kind: string;
@@ -137,7 +154,7 @@ export async function deleteSetting(db: SQLiteDatabase, key: string): Promise<vo
 }
 
 export async function insertUser(db: SQLiteDatabase, u: User): Promise<void> {
-  await db.runAsync('INSERT INTO users (id, name, email) VALUES (?, ?, ?)', [u.id, u.name, u.email]);
+  await db.runAsync('INSERT OR REPLACE INTO users (id, name, email) VALUES (?, ?, ?)', [u.id, u.name, u.email]);
 }
 
 export async function insertOperation(db: SQLiteDatabase, o: Operation): Promise<void> {

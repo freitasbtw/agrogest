@@ -37,7 +37,7 @@ export default function PrototipoScreen() {
 
   return (
     <Screen>
-      <Section title="Conexão simulada">
+      {!app.cloudMode ? <Section title="Conexão simulada">
         <Card>
           <SwitchRow
             label="Internet"
@@ -46,9 +46,9 @@ export default function PrototipoScreen() {
             onValueChange={(value) => app.setOnline(value)}
           />
         </Card>
-      </Section>
+      </Section> : null}
 
-      <Section title="Ver como outra pessoa">
+      {!app.cloudMode ? <Section title="Ver como outra pessoa">
         {people.length > 1 ? (
           <>
             <Group>
@@ -72,7 +72,7 @@ export default function PrototipoScreen() {
             aprovações.
           </AppText>
         )}
-      </Section>
+      </Section> : null}
 
       <Section title="Marca do aplicativo">
         <Segmented accessibilityLabel="Versão da marca" options={BRANDS} value={brand.version} onChange={brand.setVersion} />
@@ -90,6 +90,7 @@ export default function PrototipoScreen() {
 
       <Section title="Recomeçar">
         <Button
+          disabled={app.cloudMode && app.pendingCommands > 0}
           title={confirmWipe ? 'Toque de novo para apagar tudo' : 'Apagar tudo deste aparelho'}
           variant={confirmWipe ? 'danger' : 'secondary'}
           icon="delete-outline"
@@ -102,7 +103,7 @@ export default function PrototipoScreen() {
           }}
         />
         <AppText variant="caption" tone="muted">
-          Remove a conta, as fazendas e os registros. Volta para a tela de boas-vindas.
+          {app.cloudMode ? 'Limpa os dados locais e sai da conta. Os registros já sincronizados continuam na nuvem. Sincronize a fila antes de limpar.' : 'Remove a conta, as fazendas e os registros. Volta para a tela de boas-vindas.'}
         </AppText>
       </Section>
 

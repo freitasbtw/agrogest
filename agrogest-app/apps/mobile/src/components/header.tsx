@@ -125,6 +125,8 @@ export function ConnectionPill() {
   let state: { label: string; tone: Tone; action: string } | null = null;
   if (app.syncing) state = { label: 'Sincronizando', tone: 'info', action: '' };
   else if (!app.online) state = { label: 'Offline', tone: 'neutral', action: 'Toque para reconectar.' };
+  else if (app.syncError) state = { label: 'Revisar envio', tone: 'conflict', action: 'Toque para revisar.' };
+  else if (app.pendingCommands > 0) state = { label: 'Aguardando envio', tone: 'neutral', action: 'Toque para sincronizar.' };
   else if (app.counts.conflicts > 0) state = { label: 'Conflito', tone: 'conflict', action: 'Toque para revisar.' };
   if (!state) return null;
   const color = state.tone === 'neutral' ? p.textMuted : toneColor(p, state.tone);
@@ -137,7 +139,7 @@ export function ConnectionPill() {
       onPress={() => {
         haptics.tap();
         if (!app.online) app.setOnline(true);
-        else router.navigate('/pendencias');
+        else router.navigate(app.cloudMode ? '/sincronizacao' : '/pendencias');
       }}
       style={({ pressed }) => [styles.pill, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}>
       {app.syncing ? (

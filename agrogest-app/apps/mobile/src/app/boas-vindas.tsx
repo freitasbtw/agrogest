@@ -7,6 +7,7 @@ import { LogoMark, Wordmark } from '@/components/brand';
 import { Button, ButtonText } from '@/components/gluestack/button';
 import { Text } from '@/components/gluestack/text';
 import { useMotion } from '@/components/ui/motion';
+import { cloudEnabled } from '@/services/supabase';
 import { space, usePalette } from '@/theme';
 
 /** Primeira tela sem sessão: a marca, uma frase do que o app faz e as duas saídas. Sem carrossel. */
@@ -40,7 +41,7 @@ export default function BoasVindasScreen() {
             <ButtonText>Já tenho conta</ButtonText>
           </Button>
           <Text size="sm" className="mt-1 text-center text-muted-foreground">
-            Protótipo: a conta fica só neste aparelho.
+            {cloudEnabled ? 'Entre para acessar suas fazendas e trabalhar no campo.' : 'Protótipo: a conta fica só neste aparelho.'}
           </Text>
         </Animated.View>
       </View>

@@ -4,7 +4,7 @@ import type { TextInput } from 'react-native';
 
 import { AuthLayout } from '@/components/auth';
 import { FieldInput, FormField, PasswordInput } from '@/components/fields';
-import { Alert } from '@/components/gluestack/alert';
+import { Alert, AlertText } from '@/components/gluestack/alert';
 import { Button, ButtonSpinner, ButtonText } from '@/components/gluestack/button';
 import { Text } from '@/components/gluestack/text';
 import { VStack } from '@/components/gluestack/vstack';
@@ -23,6 +23,7 @@ export default function EntrarScreen() {
   const [touched, setTouched] = useState({ email: false, password: false });
   const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const passwordRef = useRef<TextInput>(null);
 
   const errors = { email: emailError(email), password: password ? null : 'Informe a senha.' };
@@ -32,8 +33,11 @@ export default function EntrarScreen() {
     setTouched({ email: true, password: true });
     if (errors.email || errors.password) return;
     setBusy(true);
+    setFormError(null);
     try {
-      await app.signIn({ email });
+      await app.signIn({ email, password });
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Não foi possível entrar. Tente novamente.');
     } finally {
       setBusy(false);
     }
@@ -73,7 +77,8 @@ export default function EntrarScreen() {
             hitSlop={12}
             onPress={() => {
               haptics.tap();
-              setForgot((v) => !v);
+              if (app.cloudMode) router.push('/recuperar-senha');
+              else setForgot((v) => !v);
             }}>
             <ButtonText className="text-[13px]">Esqueci a senha</ButtonText>
           </Button>
@@ -101,12 +106,13 @@ export default function EntrarScreen() {
           </VStack>
         </Alert>
       ) : null}
+      {formError ? <Alert variant="destructive"><AlertText accessibilityLiveRegion="polite">{formError}</AlertText></Alert> : null}
       <Button size="lg" isDisabled={busy} onPress={submit}>
         {busy ? <ButtonSpinner color={p.onAccent} /> : null}
         <ButtonText>{busy ? 'Entrando…' : 'Entrar'}</ButtonText>
       </Button>
       <Text size="sm" className="text-center text-muted-foreground">
-        Protótipo: qualquer e-mail e senha entram, e a conta fica só neste aparelho.
+        {app.cloudMode ? 'Seus dados ficam disponíveis apenas para as pessoas autorizadas em cada operação.' : 'Protótipo: qualquer e-mail e senha entram, e a conta fica só neste aparelho.'}
       </Text>
     </AuthLayout>
   );

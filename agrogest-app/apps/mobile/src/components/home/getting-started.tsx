@@ -33,7 +33,10 @@ export function StartWithFarm() {
           <Icon name="plus" size={20} color={p.onAccent} />
           <ButtonText>Criar fazenda</ButtonText>
         </Button>
-        {!app.hasSampleData ? (
+        {app.cloudMode && app.invites.length > 0 ? (
+          <Button variant="secondary" onPress={() => router.push('/pessoas')}><ButtonText>Ver convites para participar</ButtonText></Button>
+        ) : null}
+        {!app.cloudMode && !app.hasSampleData ? (
           <Button variant="ghost" onPress={() => app.loadSampleData()}>
             <ButtonText className="text-primary">Explorar com dados de exemplo</ButtonText>
           </Button>
