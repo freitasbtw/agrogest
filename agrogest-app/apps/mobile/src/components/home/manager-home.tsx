@@ -1,34 +1,37 @@
 import { Fragment } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { BarChart } from '@/components/bar-chart';
-import { Note } from '@/components/ui/controls';
-import { Card, Section } from '@/components/ui/layout';
+import { Alert } from '@/components/gluestack/alert';
+import { Card } from '@/components/gluestack/card';
+import { Divider } from '@/components/gluestack/divider';
+import { Heading } from '@/components/gluestack/heading';
+import { Text } from '@/components/gluestack/text';
+import { VStack } from '@/components/gluestack/vstack';
+import { Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
-import { AppText } from '@/components/ui/text';
+import { Icon } from '@/components/ui/text';
 import { formatCents, formatCentsCompact, formatCentsShort, formatNumber } from '@/domain/format';
 import { monthlyCosts, summarizePortfolio } from '@/domain/lot-metrics';
 import { useApp } from '@/state/app-state';
-import { space, usePalette } from '@/theme';
+import { usePalette } from '@/theme';
 
 import { AttentionRows } from './attention';
 
 /** Faixa de indicadores separados por linhas finas. */
 export function StatsStrip({ items }: { items: { label: string; value: string }[] }) {
-  const p = usePalette();
   return (
-    <Card style={styles.strip}>
+    <Card className="flex-row items-center gap-0 px-0 py-3">
       {items.map((item, i) => (
         <Fragment key={item.label}>
-          {i > 0 ? <View style={[styles.vline, { backgroundColor: p.border }]} /> : null}
-          <View style={styles.stat}>
-            <AppText variant="heading" numeric numberOfLines={1}>
+          {i > 0 ? <Divider orientation="vertical" className="h-auto self-stretch" /> : null}
+          <VStack className="flex-1 items-center gap-0.5 px-1">
+            <Heading size="md" numberOfLines={1} className="font-semibold tabular-nums">
               {item.value}
-            </AppText>
-            <AppText variant="caption" tone="muted">
+            </Heading>
+            <Text size="sm" className="text-muted-foreground">
               {item.label}
-            </AppText>
-          </View>
+            </Text>
+          </VStack>
         </Fragment>
       ))}
     </Card>
@@ -38,6 +41,7 @@ export function StatsStrip({ items }: { items: { label: string; value: string }[
 /** Home Gerencial: resultado real × ajustado, indicadores, custos e pendências. */
 export function ManagerHome() {
   const app = useApp();
+  const p = usePalette();
   const financeLots = app.lotSummaries.filter((s) => app.canSeeFinance(s.lot.operationId));
   const hasFinance = financeLots.length > 0;
   const herd = summarizePortfolio(app.lotSummaries);
@@ -49,22 +53,28 @@ export function ManagerHome() {
   return (
     <>
       {hasFinance ? (
-        <FadeIn index={1} style={styles.hero}>
-          <AppText variant="caption" tone="muted">
+        <FadeIn index={1} style={{ gap: 2 }}>
+          <Text size="sm" className="text-muted-foreground">
             Resultado real das vendas
-          </AppText>
-          <AppText variant="display" numeric>
+          </Text>
+          <Heading size="3xl" className="tracking-tight tabular-nums">
             {formatCents(finance.realResultCents)}
-          </AppText>
-          <AppText variant="caption" tone="muted">
+          </Heading>
+          <Text size="sm" className="text-muted-foreground">
             {formatCents(finance.adjustedResultCents)} com aluguel de pastagem
-          </AppText>
+          </Text>
         </FadeIn>
       ) : (
         <FadeIn index={1}>
-          <Note icon="lock-outline" title="Sem acesso a valores">
-            O modo muda a apresentação, não o acesso. Seu vínculo não inclui finanças.
-          </Note>
+          <Alert>
+            <Icon name="lock-outline" size={20} color={p.textMuted} />
+            <VStack className="flex-1 gap-0.5">
+              <Text className="font-semibold">Sem acesso a valores</Text>
+              <Text size="sm" className="text-muted-foreground">
+                O modo muda a apresentação, não o acesso. Seu vínculo não inclui finanças.
+              </Text>
+            </VStack>
+          </Alert>
         </FadeIn>
       )}
 
@@ -100,10 +110,3 @@ export function ManagerHome() {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  hero: { gap: 2 },
-  strip: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md, gap: 0 },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
-  vline: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
-});

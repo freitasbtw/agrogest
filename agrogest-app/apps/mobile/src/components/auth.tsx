@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
 
-import { space, usePalette } from '@/theme';
+import { Button, ButtonText } from '@/components/gluestack/button';
+import { Heading } from '@/components/gluestack/heading';
+import { HStack } from '@/components/gluestack/hstack';
+import { Text } from '@/components/gluestack/text';
 
 import { Screen } from './ui/layout';
 import { FadeIn, haptics } from './ui/motion';
-import { AppText } from './ui/text';
 
 /** Estrutura comum de Entrar e Criar conta: título, campos e a troca entre as duas no rodapé. */
 export function AuthLayout({
@@ -23,38 +24,30 @@ export function AuthLayout({
   switchLabel: string;
   onSwitch: () => void;
 }) {
-  const p = usePalette();
   return (
     <Screen>
-      <FadeIn index={0} style={styles.header}>
-        <AppText variant="largeTitle" accessibilityRole="header">
+      <FadeIn index={0} style={{ gap: 4 }}>
+        <Heading size="2xl" className="tracking-tight">
           {title}
-        </AppText>
-        {subtitle ? <AppText tone="muted">{subtitle}</AppText> : null}
+        </Heading>
+        {subtitle ? <Text className="text-muted-foreground">{subtitle}</Text> : null}
       </FadeIn>
-      <FadeIn index={1} style={styles.fields}>
+      <FadeIn index={1} style={{ gap: 16 }}>
         {children}
       </FadeIn>
-      <View style={styles.switchRow}>
-        <AppText tone="muted">{switchPrompt}</AppText>
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={12}
+      <HStack className="flex-wrap items-center justify-center gap-1">
+        <Text className="text-muted-foreground">{switchPrompt}</Text>
+        <Button
+          variant="link"
+          size="sm"
+          className="px-1"
           onPress={() => {
             haptics.tap();
             onSwitch();
           }}>
-          <AppText variant="bodyStrong" style={{ color: p.accent }}>
-            {switchLabel}
-          </AppText>
-        </Pressable>
-      </View>
+          <ButtonText>{switchLabel}</ButtonText>
+        </Button>
+      </HStack>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  header: { gap: space.xs },
-  fields: { gap: space.lg },
-  switchRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' },
-});

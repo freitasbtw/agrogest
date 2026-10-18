@@ -1,16 +1,26 @@
 import { router, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Fragment } from 'react';
 
-import { Button } from '@/components/ui/controls';
-import { EmptyState, Group, Section } from '@/components/ui/layout';
+import { Badge, BadgeText } from '@/components/gluestack/badge';
+import { Button, ButtonText } from '@/components/gluestack/button';
+import { Card } from '@/components/gluestack/card';
+import { Divider } from '@/components/gluestack/divider';
+import { Heading } from '@/components/gluestack/heading';
+import { HStack } from '@/components/gluestack/hstack';
+import { Pressable } from '@/components/gluestack/pressable';
+import { Progress, ProgressFilledTrack } from '@/components/gluestack/progress';
+import { Text } from '@/components/gluestack/text';
+import { VStack } from '@/components/gluestack/vstack';
+import { EmptyState } from '@/components/ui/layout';
 import { FadeIn, haptics } from '@/components/ui/motion';
-import { AppText, Icon } from '@/components/ui/text';
+import { Icon } from '@/components/ui/text';
 import { useApp } from '@/state/app-state';
-import { space, usePalette } from '@/theme';
+import { usePalette } from '@/theme';
 
 /** Conta nova, sem fazenda: um único próximo passo, ou explorar um exemplo pronto. */
 export function StartWithFarm() {
   const app = useApp();
+  const p = usePalette();
   return (
     <FadeIn index={1}>
       <EmptyState
@@ -19,9 +29,14 @@ export function StartWithFarm() {
         tone="accent"
         title="Comece pela sua fazenda"
         message="Cadastre a fazenda e, depois, os lotes de animais. Leva menos de um minuto.">
-        <Button title="Criar fazenda" icon="plus" size="lg" onPress={() => router.push('/fazenda/nova')} />
+        <Button size="lg" onPress={() => router.push('/fazenda/nova')}>
+          <Icon name="plus" size={20} color={p.onAccent} />
+          <ButtonText>Criar fazenda</ButtonText>
+        </Button>
         {!app.hasSampleData ? (
-          <Button title="Explorar com dados de exemplo" variant="ghost" onPress={() => app.loadSampleData()} />
+          <Button variant="ghost" onPress={() => app.loadSampleData()}>
+            <ButtonText className="text-primary">Explorar com dados de exemplo</ButtonText>
+          </Button>
         ) : null}
       </EmptyState>
     </FadeIn>
@@ -62,7 +77,7 @@ export function useFirstSteps() {
   return { steps, hasLots, hasEntries, visible: !(hasLots && hasEntries) };
 }
 
-/** Lista curta de primeiros passos: some sozinha quando o essencial estiver feito. */
+/** Primeiros passos com barra de progresso: some sozinho quando o essencial estiver feito. */
 export function FirstSteps() {
   const p = usePalette();
   const { steps, hasLots } = useFirstSteps();
@@ -72,60 +87,56 @@ export function FirstSteps() {
 
   return (
     <FadeIn index={1}>
-      <Section title={`Primeiros passos · ${doneCount} de ${required.length}`}>
-        <Group>
-          {steps.map((step) => {
-            const blocked = step.href === '/novo/pesagem' && !hasLots;
-            const isNext = step === next;
-            return (
+      <Card className="gap-0 overflow-hidden p-0">
+        <VStack className="gap-3 p-4">
+          <HStack className="items-center justify-between gap-2">
+            <Heading size="sm">Primeiros passos</Heading>
+            <Badge variant="soft">
+              <BadgeText>{`${doneCount} de ${required.length}`}</BadgeText>
+            </Badge>
+          </HStack>
+          <Progress
+            value={(doneCount / required.length) * 100}
+            accessibilityLabel={`${doneCount} de ${required.length} passos feitos`}>
+            <ProgressFilledTrack />
+          </Progress>
+        </VStack>
+        {steps.map((step) => {
+          const blocked = step.href === '/novo/pesagem' && !hasLots;
+          const isNext = step === next;
+          return (
+            <Fragment key={step.title}>
+              <Divider />
               <Pressable
-                key={step.title}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: step.done || blocked, checked: step.done }}
                 disabled={step.done || blocked}
                 onPress={() => {
                   haptics.tap();
                   router.push(step.href);
-                }}>
-                {({ pressed }) => (
-                  <View style={[styles.step, pressed && { backgroundColor: p.fill }]}>
-                    <Icon
-                      name={step.done ? 'check-circle' : isNext ? 'arrow-right-circle' : 'circle-outline'}
-                      size={26}
-                      color={step.done ? p.accent : isNext ? p.text : p.textFaint}
-                    />
-                    <View style={styles.stepText}>
-                      <AppText
-                        variant="bodyStrong"
-                        tone={step.done || blocked ? 'muted' : 'default'}
-                        style={step.done && styles.done}>
-                        {step.title}
-                      </AppText>
-                      <AppText variant="caption" tone="muted">
-                        {step.hint}
-                      </AppText>
-                    </View>
-                    {!step.done && !blocked ? <Icon name="chevron-right" size={20} color={p.textFaint} /> : null}
-                  </View>
-                )}
+                }}
+                className="min-h-16 flex-row items-center gap-3 px-4 py-3 data-[active=true]:bg-secondary data-[disabled=true]:opacity-100">
+                <Icon
+                  name={step.done ? 'check-circle' : isNext ? 'arrow-right-circle' : 'circle-outline'}
+                  size={26}
+                  color={step.done ? p.accent : isNext ? p.text : p.textFaint}
+                />
+                <VStack className="flex-1 gap-px">
+                  <Text
+                    strikeThrough={step.done}
+                    className={step.done || blocked ? 'font-semibold text-muted-foreground' : 'font-semibold'}>
+                    {step.title}
+                  </Text>
+                  <Text size="sm" className="text-muted-foreground">
+                    {step.hint}
+                  </Text>
+                </VStack>
+                {!step.done && !blocked ? <Icon name="chevron-right" size={20} color={p.textFaint} /> : null}
               </Pressable>
-            );
-          })}
-        </Group>
-      </Section>
+            </Fragment>
+          );
+        })}
+      </Card>
     </FadeIn>
   );
 }
-
-const styles = StyleSheet.create({
-  step: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    minHeight: 64,
-  },
-  stepText: { flex: 1, gap: 1 },
-  done: { textDecorationLine: 'line-through' },
-});

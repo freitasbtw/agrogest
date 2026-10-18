@@ -1,9 +1,11 @@
 import { router, type Href } from 'expo-router';
-import { StyleSheet } from 'react-native';
 
-import { FadeIn, PressableScale } from '@/components/ui/motion';
-import { AppText, Icon, type IconName } from '@/components/ui/text';
-import { radius, space, usePalette } from '@/theme';
+import { Heading } from '@/components/gluestack/heading';
+import { HStack } from '@/components/gluestack/hstack';
+import { Pressable } from '@/components/gluestack/pressable';
+import { FadeIn, haptics } from '@/components/ui/motion';
+import { Icon, type IconName } from '@/components/ui/text';
+import { usePalette } from '@/theme';
 
 import { AttentionRows, RecentEntries } from './attention';
 
@@ -19,19 +21,25 @@ export function EssentialHome() {
   const p = usePalette();
   return (
     <>
-      <FadeIn index={1} style={styles.grid}>
-        {ACTIONS.map((action) => (
-          <PressableScale
-            key={action.label}
-            accessibilityRole="button"
-            accessibilityLabel={`Registrar ${action.label}`}
-            onPress={() => router.push(action.href)}
-            containerStyle={styles.tileContainer}
-            style={[styles.tile, { backgroundColor: p.fill }]}>
-            <Icon name={action.icon} size={30} color={p.accent} />
-            <AppText variant="heading">{action.label}</AppText>
-          </PressableScale>
-        ))}
+      <FadeIn index={1}>
+        <HStack className="flex-wrap gap-3">
+          {ACTIONS.map((action) => (
+            <Pressable
+              key={action.label}
+              accessibilityRole="button"
+              accessibilityLabel={`Registrar ${action.label}`}
+              onPress={() => {
+                haptics.tap();
+                router.push(action.href);
+              }}
+              className="min-h-28 grow basis-[46%] justify-between rounded-[20px] bg-secondary p-4 data-[active=true]:bg-fill-strong">
+              <Icon name={action.icon} size={30} color={p.accent} />
+              <Heading size="md" className="font-semibold">
+                {action.label}
+              </Heading>
+            </Pressable>
+          ))}
+        </HStack>
       </FadeIn>
       <FadeIn index={2}>
         <AttentionRows />
@@ -40,9 +48,3 @@ export function EssentialHome() {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  tileContainer: { flexBasis: '46%', flexGrow: 1 },
-  tile: { minHeight: 112, borderRadius: radius.xl, padding: space.lg, justifyContent: 'space-between' },
-});

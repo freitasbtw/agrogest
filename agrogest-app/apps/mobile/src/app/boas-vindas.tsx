@@ -4,9 +4,9 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LogoMark, Wordmark } from '@/components/brand';
-import { Button } from '@/components/ui/controls';
+import { Button, ButtonText } from '@/components/gluestack/button';
+import { Text } from '@/components/gluestack/text';
 import { useMotion } from '@/components/ui/motion';
-import { AppText } from '@/components/ui/text';
 import { space, usePalette } from '@/theme';
 
 /** Primeira tela sem sessão: a marca, uma frase do que o app faz e as duas saídas. Sem carrossel. */
@@ -26,18 +26,22 @@ export default function BoasVindasScreen() {
             <Wordmark width={176} />
           </Animated.View>
           <Animated.View entering={enter(320)}>
-            <AppText variant="heading" tone="muted" style={styles.tagline}>
+            <Text size="lg" className="mt-2 max-w-80 text-center font-medium text-muted-foreground">
               Rebanho, custos e resultados da fazenda num lugar só. Funciona sem internet.
-            </AppText>
+            </Text>
           </Animated.View>
         </View>
 
         <Animated.View entering={enter(440)} style={styles.actions}>
-          <Button title="Criar conta" size="lg" onPress={() => router.push('/cadastro')} />
-          <Button title="Já tenho conta" size="lg" variant="secondary" onPress={() => router.push('/entrar')} />
-          <AppText variant="caption" tone="muted" style={styles.center}>
+          <Button size="lg" onPress={() => router.push('/cadastro')}>
+            <ButtonText>Criar conta</ButtonText>
+          </Button>
+          <Button size="lg" variant="secondary" onPress={() => router.push('/entrar')}>
+            <ButtonText>Já tenho conta</ButtonText>
+          </Button>
+          <Text size="sm" className="mt-1 text-center text-muted-foreground">
             Protótipo: a conta fica só neste aparelho.
-          </AppText>
+          </Text>
         </Animated.View>
       </View>
     </SafeAreaView>
@@ -55,7 +59,5 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   brand: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg },
-  tagline: { textAlign: 'center', fontWeight: '500', maxWidth: 320, marginTop: space.sm },
   actions: { gap: space.sm },
-  center: { textAlign: 'center', marginTop: space.xs },
 });

@@ -1,22 +1,79 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
+import { FieldInput, FormField, MoneyInput, QuantityStepper, ToggleGroup } from '@/components/fields';
+import { Button, ButtonSpinner, ButtonText } from '@/components/gluestack/button';
+import { Card } from '@/components/gluestack/card';
+import { Divider } from '@/components/gluestack/divider';
+import { HStack } from '@/components/gluestack/hstack';
+import { Pressable } from '@/components/gluestack/pressable';
+import { Text } from '@/components/gluestack/text';
+import { VStack } from '@/components/gluestack/vstack';
 import { IllustrationHeader } from '@/components/illustration-header';
 import { FarmPicker } from '@/components/pickers';
-import { Button, Chip, ChipWrap } from '@/components/ui/controls';
-import { DateField, Field, MoneyField, TextField } from '@/components/ui/form';
-import { Card, EmptyState, KV, Screen, Section } from '@/components/ui/layout';
+import { DateField } from '@/components/ui/form';
+import { EmptyState, Screen, Section } from '@/components/ui/layout';
 import { FadeIn, haptics } from '@/components/ui/motion';
+import { Icon, type IconName } from '@/components/ui/text';
 import { formatCents, parseDecimal, parseInteger } from '@/domain/format';
 import { useApp } from '@/state/app-state';
-import { space } from '@/theme';
+import { usePalette } from '@/theme';
 
-const CATEGORIES = ['Bezerros', 'Bezerras', 'Garrotes', 'Novilhas', 'Bois', 'Vacas'];
+const CATEGORIES: { label: string; icon: IconName }[] = [
+  { label: 'Bezerros', icon: 'baby-face-outline' },
+  { label: 'Bezerras', icon: 'flower-outline' },
+  { label: 'Garrotes', icon: 'horse-variant' },
+  { label: 'Novilhas', icon: 'sprout-outline' },
+  { label: 'Bois', icon: 'gender-male' },
+  { label: 'Vacas', icon: 'cow' },
+];
+
+const PURCHASE_UNITS: { value: 'total' | 'cabeca'; label: string }[] = [
+  { value: 'total', label: 'Total' },
+  { value: 'cabeca', label: 'Por cabeça' },
+];
+
+/** Categoria em cartão com ícone: grade de 3 colunas que se ajusta à largura da tela. */
+function CategoryTile({ label, icon, selected, onPress }: { label: string; icon: IconName; selected: boolean; onPress: () => void }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      aria-selected={selected}
+      accessibilityLabel={label}
+      onPress={() => {
+        haptics.tap();
+        onPress();
+      }}
+      className={
+        selected
+          ? 'min-w-24 grow basis-[30%] items-center gap-2 rounded-2xl border-[1.5px] border-primary bg-accent py-3 data-[active=true]:opacity-80'
+          : 'min-w-24 grow basis-[30%] items-center gap-2 rounded-2xl border-[1.5px] border-transparent bg-secondary py-3 data-[active=true]:opacity-80'
+      }>
+      <VStack className={selected ? 'h-11 w-11 items-center justify-center rounded-xl bg-primary' : 'h-11 w-11 items-center justify-center rounded-xl bg-card'}>
+        <Icon name={icon} size={22} color={selected ? p.onAccent : p.text} />
+      </VStack>
+      <Text size="sm" className={selected ? 'font-semibold text-accent-foreground' : 'font-semibold'}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Linha de resumo: rótulo à esquerda, valor à direita. */
+function SummaryRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <HStack className="items-center justify-between gap-3">
+      <Text className={strong ? 'font-semibold' : 'text-muted-foreground'}>{label}</Text>
+      <Text className={strong ? 'font-semibold tabular-nums' : 'tabular-nums'}>{value}</Text>
+    </HStack>
+  );
+}
 
 /** Entrada de animais: cria o lote de origem que guarda cabeças, peso e custo de entrada. */
 export default function NovoLoteScreen() {
   const app = useApp();
+  const p = usePalette();
   const params = useLocalSearchParams<{ fazenda?: string }>();
   const [farmId, setFarmId] = useState(params.fazenda ?? app.defaultFarmId);
   const [category, setCategory] = useState('');
@@ -27,6 +84,7 @@ export default function NovoLoteScreen() {
   const [pasture, setPasture] = useState('');
   const [supplier, setSupplier] = useState('');
   const [purchaseCents, setPurchaseCents] = useState(0);
+  const [purchaseUnit, setPurchaseUnit] = useState<'total' | 'cabeca'>('total');
   const [commissionCents, setCommissionCents] = useState(0);
   const [freightCents, setFreightCents] = useState(0);
   const [touched, setTouched] = useState(false);
@@ -37,7 +95,10 @@ export default function NovoLoteScreen() {
     return (
       <Screen>
         <EmptyState icon="barn" illustration="farm" title="Crie uma fazenda primeiro" message="O lote fica dentro de uma fazenda.">
-          <Button title="Criar fazenda" icon="plus" onPress={() => router.replace('/fazenda/nova')} />
+          <Button onPress={() => router.replace('/fazenda/nova')}>
+            <Icon name="plus" size={20} color={p.onAccent} />
+            <ButtonText>Criar fazenda</ButtonText>
+          </Button>
         </EmptyState>
       </Screen>
     );
@@ -53,7 +114,9 @@ export default function NovoLoteScreen() {
     code: code.trim() ? null : 'Dê um código para o lote.',
   };
   const shown = (key: keyof typeof errors) => (touched ? errors[key] : null);
-  const totalCents = purchaseCents + commissionCents + freightCents;
+  // O valor digitado pode ser por cabeça: nesse caso o total é valor × cabeças.
+  const purchaseTotalCents = purchaseUnit === 'cabeca' ? purchaseCents * (heads ?? 0) : purchaseCents;
+  const totalCents = purchaseTotalCents + commissionCents + freightCents;
 
   const save = async () => {
     setTouched(true);
@@ -68,7 +131,7 @@ export default function NovoLoteScreen() {
       purchasedAt: date,
       headsPurchased: heads,
       entryWeightKg: weight,
-      purchaseCents,
+      purchaseCents: purchaseTotalCents,
       commissionCents,
       freightCents,
     });
@@ -77,83 +140,81 @@ export default function NovoLoteScreen() {
   };
 
   return (
-    <Screen footer={<Button title="Cadastrar lote" size="lg" disabled={busy} onPress={save} />}>
+    <Screen
+      footer={
+        <Button size="lg" className="flex-1" isDisabled={busy} onPress={save}>
+          {busy ? <ButtonSpinner color={p.onAccent} /> : null}
+          <ButtonText>Cadastrar lote</ButtonText>
+        </Button>
+      }>
       <FadeIn>
         <IllustrationHeader name="herd" title="Seu rebanho começa aqui" description="Reúna os animais que entraram juntos para acompanhar peso e custos." />
         <FarmPicker value={farmId} onChange={setFarmId} />
-        <Field label="Categoria" error={shown('category')}>
-          <ChipWrap>
+        <FormField label="Categoria" error={shown('category')}>
+          <HStack className="flex-wrap gap-2">
             {CATEGORIES.map((c) => (
-              <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+              <CategoryTile key={c.label} label={c.label} icon={c.icon} selected={category === c.label} onPress={() => setCategory(c.label)} />
             ))}
-          </ChipWrap>
-        </Field>
-        <Field label="Cabeças" error={shown('heads')}>
-          <TextField
-            keyboardType="number-pad"
-            suffix="cab."
-            placeholder="Ex.: 40"
-            value={headsText}
-            onChangeText={setHeadsText}
-            invalid={!!shown('heads')}
-          />
-        </Field>
-        <Field label="Peso médio na entrada" error={shown('weight')}>
-          <TextField
-            keyboardType="decimal-pad"
-            suffix="kg"
-            placeholder="Ex.: 220"
-            value={weightText}
-            onChangeText={setWeightText}
-            invalid={!!shown('weight')}
-          />
-        </Field>
+          </HStack>
+        </FormField>
+        <FormField label="Cabeças" error={shown('heads')}>
+          <FieldInput keyboardType="number-pad" suffix="cab." placeholder="Ex.: 40" value={headsText} onChangeText={setHeadsText} />
+          <QuantityStepper value={heads} onChange={(next) => setHeadsText(String(next))} />
+        </FormField>
+        <FormField label="Peso médio na entrada" error={shown('weight')}>
+          <FieldInput keyboardType="decimal-pad" suffix="kg" placeholder="Ex.: 220" value={weightText} onChangeText={setWeightText} />
+        </FormField>
         <DateField label="Data de entrada" value={date} onChange={setDate} />
       </FadeIn>
 
       <FadeIn index={1}>
         <Section title="Identificação">
-          <View style={styles.fields}>
-            <Field label="Código do lote" error={shown('code')} hint="Sugerido em sequência. Pode trocar.">
-              <TextField value={code} onChangeText={setCode} autoCapitalize="characters" invalid={!!shown('code')} />
-            </Field>
-            <Field label="Pasto (opcional)" hint="Onde os animais estão agora.">
-              <TextField value={pasture} onChangeText={setPasture} placeholder="Pasto principal" autoCapitalize="words" />
-            </Field>
-            <Field label="Origem (opcional)" hint="De quem os animais vieram.">
-              <TextField value={supplier} onChangeText={setSupplier} placeholder="Fornecedor ou cria própria" autoCapitalize="words" />
-            </Field>
-          </View>
+          <VStack space="lg">
+            <FormField label="Código do lote" error={shown('code')} hint="Sugerido em sequência. Pode trocar.">
+              <FieldInput value={code} onChangeText={setCode} autoCapitalize="characters" />
+            </FormField>
+            <FormField label="Pasto (opcional)" hint="Onde os animais estão agora.">
+              <FieldInput value={pasture} onChangeText={setPasture} placeholder="Pasto principal" autoCapitalize="words" />
+            </FormField>
+            <FormField label="Origem (opcional)" hint="De quem os animais vieram.">
+              <FieldInput value={supplier} onChangeText={setSupplier} placeholder="Fornecedor ou cria própria" autoCapitalize="words" />
+            </FormField>
+          </VStack>
         </Section>
       </FadeIn>
 
       {finance ? (
         <FadeIn index={2}>
           <Section title="Custo de entrada (opcional)">
-            <View style={styles.fields}>
-              <Field label="Valor dos animais" hint="Em branco se forem de cria própria.">
-                <MoneyField accessibilityLabel="Valor dos animais" cents={purchaseCents} onChange={setPurchaseCents} />
-              </Field>
-              <Field label="Comissão">
-                <MoneyField accessibilityLabel="Comissão" cents={commissionCents} onChange={setCommissionCents} />
-              </Field>
-              <Field label="Frete">
-                <MoneyField accessibilityLabel="Frete" cents={freightCents} onChange={setFreightCents} />
-              </Field>
+            <VStack space="lg">
+              <FormField
+                label="Valor dos animais"
+                hint={purchaseUnit === 'cabeca' && !heads ? 'Informe as cabeças para calcular o total.' : 'Em branco se forem de cria própria.'}>
+                <ToggleGroup
+                  accessibilityLabel="Unidade do valor dos animais"
+                  options={PURCHASE_UNITS}
+                  value={purchaseUnit}
+                  onChange={setPurchaseUnit}
+                />
+                <MoneyInput accessibilityLabel="Valor dos animais" cents={purchaseCents} onChange={setPurchaseCents} />
+              </FormField>
+              <FormField label="Comissão">
+                <MoneyInput accessibilityLabel="Comissão" cents={commissionCents} onChange={setCommissionCents} />
+              </FormField>
+              <FormField label="Frete">
+                <MoneyInput accessibilityLabel="Frete" cents={freightCents} onChange={setFreightCents} />
+              </FormField>
               {totalCents > 0 && heads ? (
                 <Card>
-                  <KV label="Custo de entrada" value={formatCents(totalCents)} strong />
-                  <KV label="Por cabeça" value={formatCents(Math.round(totalCents / heads))} />
+                  <SummaryRow label="Custo de entrada" value={formatCents(totalCents)} strong />
+                  <Divider />
+                  <SummaryRow label="Por cabeça" value={formatCents(Math.round(totalCents / heads))} />
                 </Card>
               ) : null}
-            </View>
+            </VStack>
           </Section>
         </FadeIn>
       ) : null}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  fields: { gap: space.lg },
-});

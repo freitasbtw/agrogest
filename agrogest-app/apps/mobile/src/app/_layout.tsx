@@ -4,7 +4,9 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 
+import '../global.css';
 import { ContextTransition } from '@/components/context-transition';
+import { GluestackUIProvider } from '@/components/gluestack/gluestack-ui-provider';
 import { AnimatedSplash } from '@/components/splash';
 import { KeyboardEnvironment } from '@/components/ui/keyboard';
 import { MotionEnvironmentProvider, useMotion } from '@/components/ui/motion';
@@ -51,16 +53,18 @@ function AppShell() {
   const finishSplash = useCallback(() => setSplashDone(true), []);
 
   return (
-    <ThemeProvider value={theme}>
-      <StatusBar style={dark ? 'light' : 'dark'} />
-      <SQLiteProvider databaseName="agrogest-prototipo.db" onInit={migrate}>
-        <AppStateProvider onReady={markReady}>
-          <RootStack />
-          <ContextTransition />
-        </AppStateProvider>
-      </SQLiteProvider>
-      {splashDone ? null : <AnimatedSplash ready={ready} onDone={finishSplash} />}
-    </ThemeProvider>
+    <GluestackUIProvider mode={dark ? 'dark' : 'light'}>
+      <ThemeProvider value={theme}>
+        <StatusBar style={dark ? 'light' : 'dark'} />
+        <SQLiteProvider databaseName="agrogest-prototipo.db" onInit={migrate}>
+          <AppStateProvider onReady={markReady}>
+            <RootStack />
+            <ContextTransition />
+          </AppStateProvider>
+        </SQLiteProvider>
+        {splashDone ? null : <AnimatedSplash ready={ready} onDone={finishSplash} />}
+      </ThemeProvider>
+    </GluestackUIProvider>
   );
 }
 

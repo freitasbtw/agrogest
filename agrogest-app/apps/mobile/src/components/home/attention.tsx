@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 
+import { Text } from '@/components/gluestack/text';
 import { EntryRow } from '@/components/rows';
 import { SyncBar } from '@/components/sync-bar';
 import { Group, ListRow, Section } from '@/components/ui/layout';
-import { AppText } from '@/components/ui/text';
 import type { Tone } from '@/theme';
 import { useApp } from '@/state/app-state';
 
@@ -31,9 +31,7 @@ export function AttentionRows() {
               iconTone={row.tone}
               title={row.title}
               right={
-                <AppText variant="bodyStrong" numeric>
-                  {row.count}
-                </AppText>
+                <Text className="font-semibold tabular-nums">{row.count}</Text>
               }
               onPress={() => router.navigate('/pendencias')}
             />

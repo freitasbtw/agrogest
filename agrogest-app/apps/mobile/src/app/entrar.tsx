@@ -1,12 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, type TextInput } from 'react-native';
+import type { TextInput } from 'react-native';
 
 import { AuthLayout } from '@/components/auth';
-import { Button, Note } from '@/components/ui/controls';
-import { Field, PasswordField, TextField } from '@/components/ui/form';
+import { FieldInput, FormField, PasswordInput } from '@/components/fields';
+import { Alert } from '@/components/gluestack/alert';
+import { Button, ButtonSpinner, ButtonText } from '@/components/gluestack/button';
+import { Text } from '@/components/gluestack/text';
+import { VStack } from '@/components/gluestack/vstack';
 import { haptics } from '@/components/ui/motion';
-import { AppText } from '@/components/ui/text';
+import { Icon } from '@/components/ui/text';
 import { emailError } from '@/domain/account';
 import { useApp } from '@/state/app-state';
 import { usePalette } from '@/theme';
@@ -43,12 +46,11 @@ export default function EntrarScreen() {
       switchPrompt="Ainda não tem conta?"
       switchLabel="Criar conta"
       onSwitch={() => router.replace('/cadastro')}>
-      <Field label="E-mail" error={shown('email')}>
-        <TextField
+      <FormField label="E-mail" error={shown('email')}>
+        <FieldInput
           value={email}
           onChangeText={setEmail}
           onBlur={() => email && setTouched((t) => ({ ...t, email: true }))}
-          invalid={!!shown('email')}
           placeholder="voce@exemplo.com"
           keyboardType="email-address"
           autoComplete="email"
@@ -59,49 +61,53 @@ export default function EntrarScreen() {
           submitBehavior="submit"
           onSubmitEditing={() => passwordRef.current?.focus()}
         />
-      </Field>
-      <Field
+      </FormField>
+      <FormField
         label="Senha"
         error={shown('password')}
         right={
-          <Pressable
-            accessibilityRole="button"
+          <Button
+            variant="link"
+            size="sm"
+            className="min-h-0 px-0"
             hitSlop={12}
             onPress={() => {
               haptics.tap();
               setForgot((v) => !v);
             }}>
-            <AppText variant="label" style={{ color: p.accent }}>
-              Esqueci a senha
-            </AppText>
-          </Pressable>
+            <ButtonText className="text-[13px]">Esqueci a senha</ButtonText>
+          </Button>
         }>
-        <PasswordField
+        <PasswordInput
           ref={passwordRef}
           value={password}
           onChangeText={setPassword}
-          invalid={!!shown('password')}
           autoComplete="current-password"
           textContentType="password"
           returnKeyType="go"
           onSubmitEditing={submit}
         />
-      </Field>
+      </FormField>
       {forgot ? (
-        <Note boxed icon="email-fast-outline" title="Recuperar senha">
-          {email && !errors.email
-            ? `Quando o login estiver ativo, enviaremos um link para ${email.trim()}.`
-            : 'Quando o login estiver ativo, enviaremos um link para o seu e-mail.'}
-        </Note>
+        <Alert>
+          <Icon name="email-fast-outline" size={20} color={p.accent} />
+          <VStack className="flex-1 gap-0.5">
+            <Text className="font-semibold">Recuperar senha</Text>
+            <Text size="sm" className="text-muted-foreground">
+              {email && !errors.email
+                ? `Quando o login estiver ativo, enviaremos um link para ${email.trim()}.`
+                : 'Quando o login estiver ativo, enviaremos um link para o seu e-mail.'}
+            </Text>
+          </VStack>
+        </Alert>
       ) : null}
-      <Button title={busy ? 'Entrando…' : 'Entrar'} size="lg" disabled={busy} onPress={submit} />
-      <AppText variant="caption" tone="muted" style={styles.center}>
+      <Button size="lg" isDisabled={busy} onPress={submit}>
+        {busy ? <ButtonSpinner color={p.onAccent} /> : null}
+        <ButtonText>{busy ? 'Entrando…' : 'Entrar'}</ButtonText>
+      </Button>
+      <Text size="sm" className="text-center text-muted-foreground">
         Protótipo: qualquer e-mail e senha entram, e a conta fica só neste aparelho.
-      </AppText>
+      </Text>
     </AuthLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  center: { textAlign: 'center' },
-});
