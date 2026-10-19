@@ -8,6 +8,7 @@
     "scheme": "agrogest",
     "userInterfaceStyle": "automatic",
     "android": {
+      "package": "com.agrogest.app",
       "adaptiveIcon": {
         "backgroundColor": "#0C502F",
         "foregroundImage": "./assets/images/v2/android-icon-foreground-v2.png",
@@ -47,6 +48,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "freitasbtw",
+    "extra": {
+      "eas": {
+        "projectId": "3fe8f7f0-0ee6-40bf-90e5-d6d03cb9a623"
+      }
     }
   }
 }

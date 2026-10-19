@@ -4,14 +4,46 @@
     {
       "name": "agrogest-mobile-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "agrogest-app/apps/mobile", "run", "web", "--", "--port", "8081"],
+      "runtimeArgs": [
+        "--prefix",
+        "agrogest-app/apps/mobile",
+        "run",
+        "web",
+        "--",
+        "--port",
+        "8081"
+      ],
       "port": 8081
     },
     {
       "name": "agrogest-mobile-tunnel",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "agrogest-app/apps/mobile", "start", "--", "--tunnel"],
+      "runtimeArgs": [
+        "--prefix",
+        "agrogest-app/apps/mobile",
+        "start",
+        "--",
+        "--tunnel"
+      ],
       "port": 8081
+    },
+    {
+      "name": "agrogest-mobile-web-prototipo",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "agrogest-app/apps/mobile",
+        "run",
+        "web",
+        "--",
+        "--port",
+        "8082"
+      ],
+      "port": 8082,
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": ""
+      }
     }
   ]
 }
