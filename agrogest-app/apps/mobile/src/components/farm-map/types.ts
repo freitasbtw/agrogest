@@ -18,6 +18,8 @@ export interface FarmMapHandle {
   clear: () => void;
   fit: () => void;
   center: (position: Position, zoom?: number) => void;
+  /** Enquadra um lugar buscado e deixa um marcador nele. */
+  focus: (position: Position, bounds: [number, number, number, number] | null) => void;
 }
 
 export interface FarmMapProps {

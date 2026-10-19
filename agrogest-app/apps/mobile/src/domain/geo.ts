@@ -166,3 +166,16 @@ export function formatHectares(ha: number): string {
   const digits = ha < 10 ? 2 : ha < 1000 ? 1 : 0;
   return `${ha.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ha`;
 }
+
+/**
+ * Coordenadas digitadas: "-20.45, -54.6" ou "-20,45 -54,6" (latitude primeiro, como no Google Maps).
+ * Devolve [lng, lat] ou null quando o texto não é uma coordenada válida.
+ */
+export function parseCoordinates(text: string): Position | null {
+  const numbers = text.trim().match(/^(-?\d{1,2}(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:[.,]\d+)?)$/);
+  if (!numbers) return null;
+  const lat = Number(numbers[1].replace(',', '.'));
+  const lng = Number(numbers[2].replace(',', '.'));
+  const position: Position = [lng, lat];
+  return isValidPosition(position) ? position : null;
+}

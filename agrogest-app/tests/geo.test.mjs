@@ -4,6 +4,7 @@ import {
   closeRing,
   isSimpleRing,
   openRing,
+  parseCoordinates,
   pointInRing,
   ringAreaHa,
   ringCentroid,
@@ -47,4 +48,12 @@ test('centroid and point-in-polygon work for lot pins', () => {
   const c = ringCentroid(square);
   assert.ok(pointInRing(c, square));
   assert.equal(pointInRing([-54.7, lat], square), false);
+});
+
+test('typed coordinates are read as latitude, longitude', () => {
+  assert.deepEqual(parseCoordinates('-20.45, -54.6'), [-54.6, -20.45]);
+  assert.deepEqual(parseCoordinates('-20,45 -54,6'), [-54.6, -20.45]);
+  assert.deepEqual(parseCoordinates(' -19.75;-47.93 '), [-47.93, -19.75]);
+  assert.equal(parseCoordinates('Uberaba, MG'), null);
+  assert.equal(parseCoordinates('95, 10'), null);
 });

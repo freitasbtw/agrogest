@@ -5,7 +5,7 @@ import { cattleSvg } from '@/components/cattle-icon';
  * no WebView (Android/iOS) e num iframe (web); o app conversa com ela por mensagens.
  *
  * Entrada  (app → mapa): { type: 'state', boundary, pins, mode, accent }, { type: 'undo' | 'clear' | 'fit' },
- *                       { type: 'center', position, zoom }.
+ *                       { type: 'center', position, zoom }, { type: 'focus', position, bounds }.
  * Saída    (mapa → app): { type: 'ready' }, { type: 'draft', points, closed }, { type: 'tap', position },
  *                       { type: 'pin', id }.
  */
@@ -80,6 +80,7 @@ export function farmMapHtml(apiKey?: string): string {
   var pinLayer = L.layerGroup().addTo(map);
   var fitted = false;
   var shape = null;
+  var found = null;
 
   function latlng(p) { return [p[1], p[0]]; }
   function position(ll) { return [Math.round(ll.lng * 1e7) / 1e7, Math.round(ll.lat * 1e7) / 1e7]; }
@@ -190,6 +191,14 @@ export function farmMapHtml(apiKey?: string): string {
     } else if (message.type === 'center') {
       fitted = true;
       map.setView(latlng(message.position), message.zoom || 16);
+    } else if (message.type === 'focus') {
+      // Lugar buscado: enquadra a área dele (município, distrito) ou aproxima no ponto, e marca.
+      fitted = true;
+      var b = message.bounds;
+      if (b && (b[2] - b[0] > 0.0005 || b[3] - b[1] > 0.0005)) map.fitBounds([[b[1], b[0]], [b[3], b[2]]], { maxZoom: 16 });
+      else map.setView(latlng(message.position), 16);
+      if (found) map.removeLayer(found);
+      found = L.circleMarker(latlng(message.position), { radius: 9, color: '#fff', weight: 3, fillColor: '#FF7A2E', fillOpacity: 1, interactive: false }).addTo(map);
     }
   }
   window.__agrogestMap = handle;

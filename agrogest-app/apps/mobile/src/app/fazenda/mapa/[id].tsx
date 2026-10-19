@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CategoryIcon, categoryKind } from '@/components/cattle-icon';
 import { FarmMap } from '@/components/farm-map/farm-map';
+import { PlaceSearch } from '@/components/farm-map/place-search';
 import type { FarmMapHandle, MapMode, MapPin } from '@/components/farm-map/types';
 import { formatGmd, weightLabel } from '@/components/rows';
 import { Button, Chip, ChipRow, IconButton, Note } from '@/components/ui/controls';
@@ -14,20 +15,9 @@ import { haptics } from '@/components/ui/motion';
 import { AppText } from '@/components/ui/text';
 import { plural } from '@/domain/format';
 import { closeRing, formatHectares, isSimpleRing, ringAreaHa, ringPerimeterM, type Position } from '@/domain/geo';
+import { searchPlaces } from '@/services/geocoding';
 import { useApp } from '@/state/app-state';
 import { radius, space, usePalette } from '@/theme';
-
-/** Busca aproximada da cidade no OpenStreetMap (Nominatim) para começar o desenho perto da fazenda. */
-async function geocodeCity(city: string): Promise<Position | null> {
-  try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(city)}`;
-    const response = await fetch(url, { headers: { Accept: 'application/json' } });
-    const [hit] = (await response.json()) as { lat: string; lon: string }[];
-    return hit ? [Number(hit.lon), Number(hit.lat)] : null;
-  } catch {
-    return null;
-  }
-}
 
 /** Mapa da fazenda no satélite: ver a área, desenhar o contorno e posicionar os lotes. */
 export default function FarmMapScreen() {
@@ -67,9 +57,11 @@ export default function FarmMapScreen() {
   useEffect(() => {
     if (!city || !empty) return;
     let alive = true;
-    geocodeCity(city).then((position) => {
-      if (alive && position) map.current?.center(position, 13);
-    });
+    searchPlaces(city)
+      .then(([place]) => {
+        if (alive && place) map.current?.center(place.position, 13);
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
@@ -149,6 +141,9 @@ export default function FarmMapScreen() {
           }}
           onError={() => setMapFailed(true)}
         />
+        <View style={styles.search}>
+          <PlaceSearch onPick={(place) => map.current?.focus(place.position, place.bounds)} />
+        </View>
         <View style={styles.tools}>
           <IconButton icon="crosshairs-gps" accessibilityLabel="Minha localização" onPress={() => void locate()} />
           <IconButton icon="fit-to-screen-outline" accessibilityLabel="Enquadrar a fazenda" onPress={() => map.current?.fit()} />
@@ -274,7 +269,8 @@ export default function FarmMapScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  tools: { position: 'absolute', right: space.md, top: space.md, gap: space.sm },
+  search: { position: 'absolute', left: space.md, right: space.md, top: space.md },
+  tools: { position: 'absolute', right: space.md, top: space.md + 64, gap: space.sm },
   panel: {
     gap: space.sm + 2,
     padding: space.lg,

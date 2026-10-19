@@ -22,6 +22,7 @@ export function FarmMap({ ref, ...props }: FarmMapProps & { ref?: Ref<FarmMapHan
     clear: () => post({ type: 'clear' }),
     fit: () => post({ type: 'fit' }),
     center: (position, zoom) => post({ type: 'center', position, zoom }),
+    focus: (position, bounds) => post({ type: 'focus', position, bounds }),
   }));
 
   useEffect(() => {
