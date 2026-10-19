@@ -92,3 +92,17 @@ Sócios corrigem os dados de raiz do lote depois do cadastro pelo comando `updat
 A migração `20261019002750_update_lot.sql`, aplicada no projeto novo `aomkvgosqgfuhzllnmic`, renomeia a implementação anterior para `private.command_base` e cria um `private.command` que trata apenas `update_lot` e delega os demais comandos sem mudança. O comando é idempotente e auditado como os outros, bloqueia a operação e exige o estado anterior (`previous`) igual ao do servidor; se o lote mudou em outro aparelho, a edição é recusada. O servidor recusa reduzir as cabeças abaixo das vendidas, mortas ou aguardando aprovação e mover a entrada para depois do primeiro lançamento do lote. O código continua único por operação. O app aplica as mesmas regras offline (`src/domain/lot-edit.ts`), contando também os lançamentos ainda não enviados.
 
 Os testes locais cobrem permissão de funcionário, conflito de versão, saldo de cabeças, data, código duplicado, documentos inválidos, repetição do comando e projeção sem custos para funcionário.
+
+## Mapa da fazenda: 19/10/2026
+
+A migração `20261019012509_farm_map.sql`, aplicada no projeto novo `aomkvgosqgfuhzllnmic`, adiciona `private.farms.boundary` (anel GeoJSON fechado de `[lng, lat]`, 3 a 500 vértices, validado por `private.valid_ring`) e a posição do lote em `lots.data.location` (validada por `private.valid_position`). `private.workspace()` passa a devolver `boundary` em cada fazenda, para todos os membros: não é dado financeiro. A implementação anterior fica em `private.workspace_base`.
+
+`private.command` (o mesmo despachante do `update_lot`) ganha:
+
+- `update_farm_boundary` `{ id, operationId, boundary | null, previous }`: só sócio; `previous` precisa ser igual ao contorno atual (ou `null`), senão a edição é recusada por conflito.
+- `place_lot` `{ id, operationId, location | null }`: qualquer membro da operação; `null` tira o pino. `update_lot` preserva a posição.
+
+A área em hectares é calculada no app (`src/domain/geo.ts`, fórmula geodésica do Turf) e não é guardada. O servidor valida forma e coordenadas; cruzamento de linhas é barrado no app. SQLite v5 adiciona `farms.boundary` e `lots.location` como JSON, preservando lotes e fila das versões anteriores.
+
+Imagens: Esri World Imagery. Sem chave, o protótipo usa o endpoint público; para uso comercial, criar conta grátis no ArcGIS Location Platform e definir `EXPO_PUBLIC_ARCGIS_API_KEY` (o app passa a usar `ibasemaps-api.arcgis.com` com token). Atribuição exibida no mapa: Esri, Maxar, Earthstar Geographics.
+

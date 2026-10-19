@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 
-import { Button } from '@/components/ui/controls';
+import { Button, IconButton } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { formatNumber, plural } from '@/domain/format';
+import { formatHectares, ringAreaHa } from '@/domain/geo';
 import { useApp } from '@/state/app-state';
 
 export default function FazendasScreen() {
@@ -24,8 +25,23 @@ export default function FazendasScreen() {
                   key={farm.id}
                   icon="barn"
                   title={farm.name}
-                  subtitle={`${app.farmCaption(farm)}\n${lots.length > 0 ? `${plural(lots.length, 'lote', 'lotes')} · ${formatNumber(heads)} cabeças` : 'Sem lotes'}`}
-                  onPress={() => router.push({ pathname: '/fazenda/nova', params: { id: farm.id } })}
+                  subtitle={`${app.farmCaption(farm)}\n${[
+                    farm.boundary ? formatHectares(ringAreaHa(farm.boundary)) : null,
+                    lots.length > 0 ? `${plural(lots.length, 'lote', 'lotes')} · ${formatNumber(heads)} cabeças` : 'Sem lotes',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}`}
+                  right={
+                    !app.cloudMode || app.canSeeFinance(farm.operationId) ? (
+                      <IconButton
+                        icon="pencil-outline"
+                        accessibilityLabel={`Editar ${farm.name}`}
+                        onPress={() => router.push({ pathname: '/fazenda/nova', params: { id: farm.id } })}
+                      />
+                    ) : undefined
+                  }
+                  accessibilityLabel={`Mapa da ${farm.name}`}
+                  onPress={() => router.push({ pathname: '/fazenda/mapa/[id]', params: { id: farm.id } })}
                 />
               );
             })}

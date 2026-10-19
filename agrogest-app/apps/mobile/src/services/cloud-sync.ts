@@ -8,7 +8,7 @@ import type { Entry } from '@/domain/types';
 import { cloudToken, requireSupabase } from './supabase';
 import type { Json } from './database.types';
 
-export type CloudCommandKind = 'create_farm' | 'update_farm' | 'create_lot' | 'update_lot' | 'invite' | 'accept_invite' | 'cancel_invite' | 'save_entry' | 'decide_entry' | 'discard_entry';
+export type CloudCommandKind = 'create_farm' | 'update_farm' | 'create_lot' | 'update_lot' | 'update_farm_boundary' | 'place_lot' | 'invite' | 'accept_invite' | 'cancel_invite' | 'save_entry' | 'decide_entry' | 'discard_entry';
 export interface CloudCommand { id: string; kind: CloudCommandKind; payload: Record<string, unknown>; error: string | null }
 type CommandRow = Omit<CloudCommand, 'payload'> & { payload: string };
 type Workspace = Omit<repo.Snapshot, 'settings'>;

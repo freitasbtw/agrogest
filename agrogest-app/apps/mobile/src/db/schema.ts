@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 /** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 const TABLES = ['users', 'operations', 'memberships', 'farms', 'lots', 'entries', 'invites', 'settings'];
 
@@ -12,10 +12,18 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
   if ((row?.user_version ?? 0) >= 2) {
     // Additive, atomic upgrades preserve lots and pending cloud commands.
     await db.withTransactionAsync(async () => {
-      if ((row?.user_version ?? 0) < 3) await db.execAsync(OUTBOX);
+      const version = row?.user_version ?? 0;
+      if (version < 3) await db.execAsync(OUTBOX);
+      if (version < 4) {
+        await db.execAsync(`
+          ALTER TABLE lots ADD COLUMN gta_numbers TEXT NOT NULL DEFAULT '[]';
+          ALTER TABLE lots ADD COLUMN invoice_numbers TEXT NOT NULL DEFAULT '[]';
+        `);
+      }
+      // v5: contorno da fazenda e posição do lote no mapa, em JSON.
       await db.execAsync(`
-        ALTER TABLE lots ADD COLUMN gta_numbers TEXT NOT NULL DEFAULT '[]';
-        ALTER TABLE lots ADD COLUMN invoice_numbers TEXT NOT NULL DEFAULT '[]';
+        ALTER TABLE farms ADD COLUMN boundary TEXT;
+        ALTER TABLE lots ADD COLUMN location TEXT;
         PRAGMA user_version = ${SCHEMA_VERSION};
       `);
     });
@@ -40,7 +48,8 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       name TEXT NOT NULL,
       operation_id TEXT NOT NULL,
       pasture_rent_cents INTEGER NOT NULL,
-      city TEXT
+      city TEXT,
+      boundary TEXT
     );
     CREATE TABLE lots (
       id TEXT PRIMARY KEY NOT NULL,
@@ -57,7 +66,8 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       commission_cents INTEGER NOT NULL,
       freight_cents INTEGER NOT NULL,
       gta_numbers TEXT NOT NULL DEFAULT '[]',
-      invoice_numbers TEXT NOT NULL DEFAULT '[]'
+      invoice_numbers TEXT NOT NULL DEFAULT '[]',
+      location TEXT
     );
     CREATE TABLE entries (
       id TEXT PRIMARY KEY NOT NULL,

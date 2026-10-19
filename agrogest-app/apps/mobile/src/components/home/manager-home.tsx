@@ -1,51 +1,28 @@
-import { Fragment } from 'react';
-
 import { BarChart } from '@/components/bar-chart';
 import { Alert } from '@/components/gluestack/alert';
 import { Card } from '@/components/gluestack/card';
-import { Divider } from '@/components/gluestack/divider';
 import { Heading } from '@/components/gluestack/heading';
 import { Text } from '@/components/gluestack/text';
 import { VStack } from '@/components/gluestack/vstack';
 import { Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { Icon } from '@/components/ui/text';
-import { formatCents, formatCentsCompact, formatCentsShort, formatNumber } from '@/domain/format';
+import { formatCents, formatCentsShort } from '@/domain/format';
 import { monthlyCosts, summarizePortfolio } from '@/domain/lot-metrics';
 import { useApp } from '@/state/app-state';
 import { usePalette } from '@/theme';
 
 import { AttentionRows } from './attention';
+import { FarmMapCard, HerdToday, MonthCard } from './blocks';
 
-/** Faixa de indicadores separados por linhas finas. */
-export function StatsStrip({ items }: { items: { label: string; value: string }[] }) {
-  return (
-    <Card className="flex-row items-center gap-0 px-0 py-3">
-      {items.map((item, i) => (
-        <Fragment key={item.label}>
-          {i > 0 ? <Divider orientation="vertical" className="h-auto self-stretch" /> : null}
-          <VStack className="flex-1 items-center gap-0.5 px-1">
-            <Heading size="md" numberOfLines={1} className="font-semibold tabular-nums">
-              {item.value}
-            </Heading>
-            <Text size="sm" className="text-muted-foreground">
-              {item.label}
-            </Text>
-          </VStack>
-        </Fragment>
-      ))}
-    </Card>
-  );
-}
-
-/** Home Gerencial: resultado real × ajustado, indicadores, custos e pendências. */
+/** Home Gerencial: o número que importa, o rebanho, o mês, os custos e o mapa. */
 export function ManagerHome() {
   const app = useApp();
   const p = usePalette();
   const financeLots = app.lotSummaries.filter((s) => app.canSeeFinance(s.lot.operationId));
   const hasFinance = financeLots.length > 0;
-  const herd = summarizePortfolio(app.lotSummaries);
   const finance = summarizePortfolio(financeLots);
+  const sold = financeLots.some((s) => s.sales.length > 0);
   const financeOps = new Set(app.scopedFarms.map((f) => f.operationId).filter((id) => app.canSeeFinance(id)));
   const farmIds = new Set(app.scopedFarms.map((f) => f.id));
   const months = monthlyCosts(app.visibleEntries, financeOps, farmIds, app.today);
@@ -55,13 +32,15 @@ export function ManagerHome() {
       {hasFinance ? (
         <FadeIn index={1} style={{ gap: 2 }}>
           <Text size="sm" className="text-muted-foreground">
-            Resultado real das vendas
+            {sold ? 'Resultado real das vendas' : 'Investido no rebanho'}
           </Text>
           <Heading size="3xl" className="tracking-tight tabular-nums">
-            {formatCents(finance.realResultCents)}
+            {formatCents(sold ? finance.realResultCents : finance.remainingCostCents)}
           </Heading>
           <Text size="sm" className="text-muted-foreground">
-            {formatCents(finance.adjustedResultCents)} com aluguel de pastagem
+            {sold
+              ? `${formatCents(finance.adjustedResultCents)} com aluguel de pastagem`
+              : `${formatCents(finance.avgCostPerHeadCents)} por cabeça · o resultado aparece com a primeira venda`}
           </Text>
         </FadeIn>
       ) : (
@@ -79,19 +58,19 @@ export function ManagerHome() {
       )}
 
       <FadeIn index={2}>
-        <StatsStrip
-          items={[
-            { label: 'cabeças', value: formatNumber(herd.heads) },
-            { label: 'lotes ativos', value: String(herd.activeLots) },
-            ...(hasFinance
-              ? [{ label: 'custo/cabeça', value: formatCentsCompact(finance.avgCostPerHeadCents) }]
-              : []),
-          ]}
-        />
+        <AttentionRows />
       </FadeIn>
 
-      {hasFinance ? (
-        <FadeIn index={3}>
+      <FadeIn index={3}>
+        <HerdToday />
+      </FadeIn>
+
+      <FadeIn index={4}>
+        <MonthCard />
+      </FadeIn>
+
+      {hasFinance && months.some((m) => m.cents > 0) ? (
+        <FadeIn index={5}>
           <Section title="Custos por mês">
             <Card>
               <BarChart
@@ -104,8 +83,8 @@ export function ManagerHome() {
         </FadeIn>
       ) : null}
 
-      <FadeIn index={4}>
-        <AttentionRows />
+      <FadeIn index={6}>
+        <FarmMapCard />
       </FadeIn>
     </>
   );

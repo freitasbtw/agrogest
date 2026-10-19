@@ -262,3 +262,70 @@ export function monthlyCosts(
   }
   return buckets;
 }
+
+export interface HerdSummary {
+  heads: number;
+  activeLots: number;
+  /** Peso médio atual ponderado pelas cabeças; null sem lotes ativos. */
+  avgWeightKg: number | null;
+  /** GMD médio ponderado pelas cabeças dos lotes já pesados; null antes da primeira pesagem. */
+  avgGmdKg: number | null;
+  /** Algum peso ou GMD da média vem de estimativa visual. */
+  estimated: boolean;
+}
+
+/** Rebanho de hoje: só lotes com animais. */
+export function summarizeHerd(lots: LotSummary[]): HerdSummary {
+  const active = lots.filter((s) => s.headsCurrent > 0);
+  const heads = active.reduce((acc, s) => acc + s.headsCurrent, 0);
+  const weighted = (pick: (s: LotSummary) => number | null) => {
+    const usable = active.filter((s) => pick(s) !== null);
+    const base = usable.reduce((acc, s) => acc + s.headsCurrent, 0);
+    return base > 0 ? usable.reduce((acc, s) => acc + (pick(s) ?? 0) * s.headsCurrent, 0) / base : null;
+  };
+  return {
+    heads,
+    activeLots: active.length,
+    avgWeightKg: weighted((s) => s.lastWeighing.kg),
+    avgGmdKg: weighted((s) => s.gmdKg),
+    estimated: active.some((s) => s.lastWeighing.method === 'estimado'),
+  };
+}
+
+export interface MonthSummary {
+  /** AAAA-MM */
+  month: string;
+  headsSold: number;
+  arrobasSold: number;
+  revenueCents: number;
+  realResultCents: number;
+  costsCents: number;
+  previousCostsCents: number;
+}
+
+/** Vendas aprovadas e custos apropriados no mês de `today`, com os custos do mês anterior. */
+export function monthSummary(
+  lots: LotSummary[],
+  entries: Entry[],
+  operationIds: Set<string>,
+  farmIds: Set<string>,
+  today: string,
+): MonthSummary {
+  const month = today.slice(0, 7);
+  const sales = lots.flatMap((s) => s.sales).filter((sale) => sale.date.startsWith(month));
+  const [previous, current] = monthlyCosts(entries, operationIds, farmIds, today, 2);
+  return {
+    month,
+    headsSold: sales.reduce((acc, s) => acc + s.heads, 0),
+    arrobasSold: sales.reduce((acc, s) => acc + s.arrobas, 0),
+    revenueCents: sales.reduce((acc, s) => acc + s.grossCents, 0),
+    realResultCents: sales.reduce((acc, s) => acc + s.realResultCents, 0),
+    costsCents: current.cents,
+    previousCostsCents: previous.cents,
+  };
+}
+
+/** Lotes com animais sem pesagem há `days` dias ou mais (o peso de entrada conta como a primeira). */
+export function staleLots(lots: LotSummary[], today: string, days = 30): LotSummary[] {
+  return lots.filter((s) => s.headsCurrent > 0 && daysBetween(s.lastWeighing.date, today) >= days);
+}

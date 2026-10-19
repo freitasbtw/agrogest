@@ -27,6 +27,17 @@ const OX: [string, string][] = [
 
 export type CattleKind = 'vaca' | 'boi';
 
+/** Mesmo desenho como texto SVG, para o mapa (HTML dentro do WebView). */
+export function cattleSvg(kind: CattleKind, size: number): string {
+  const paths = (kind === 'vaca' ? COW : OX).map(([fill, d]) => `<path fill="${fill}" d="${d}"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">${paths}</svg>`;
+}
+
+/** Boi ou vaca da categoria do lote. Categoria livre (lotes antigos) vira boi. */
+export function categoryKind(category: string): CattleKind {
+  return CATTLE_CATEGORIES.find((c) => c.label === category)?.kind ?? 'boi';
+}
+
 export function CattleIcon({ kind, size = 32 }: { kind: CattleKind; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 32 32">

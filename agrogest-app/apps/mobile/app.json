@@ -43,7 +43,13 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O AgroGest usa sua localização para centralizar o mapa da fazenda."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

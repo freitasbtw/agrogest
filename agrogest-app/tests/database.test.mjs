@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../apps/mobile/src/db/schema.ts';
-import { insertLot, loadSnapshot } from '../apps/mobile/src/db/repo.ts';
+import { insertLot, loadSnapshot, saveFarm, setFarmBoundary, setLotLocation } from '../apps/mobile/src/db/repo.ts';
 
 // Real PostgreSQL execution in WASM. The Auth schema is a fixture, so these
 // tests prove SQL authorization/invariants, not hosted GoTrue or network races.
@@ -49,19 +49,19 @@ function sqliteAdapter(db) {
 
 test('SQLite upgrade preserves existing v2 lots and creates the durable outbox', async () => {
   const db = new DatabaseSync(':memory:');
-  db.exec("create table settings(key text primary key,value text); insert into settings values('sentinel','keep'); create table lots(id text primary key); insert into lots values('existing'); pragma user_version=2;");
+  db.exec("create table settings(key text primary key,value text); insert into settings values('sentinel','keep'); create table farms(id text primary key); create table lots(id text primary key); insert into lots values('existing'); pragma user_version=2;");
   await migrate(sqliteAdapter(db));
   assert.equal(db.prepare("select value from settings where key='sentinel'").get().value, 'keep');
-  assert.equal(db.prepare('pragma user_version').get().user_version, 4);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 5);
   assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 0);
-  assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]' });
+  assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]', location: null });
   await migrate(sqliteAdapter(db)); // Reopening a migrated database is safe.
   db.close();
 });
 
 test('SQLite v3 upgrade preserves pending commands and document numbers round-trip', async () => {
   const db = new DatabaseSync(':memory:');
-  db.exec("create table lots(id text primary key); insert into lots values('existing'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); pragma user_version=3;");
+  db.exec("create table farms(id text primary key); create table lots(id text primary key); insert into lots values('existing'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); pragma user_version=3;");
   await migrate(sqliteAdapter(db));
   assert.equal(db.prepare('select payload from cloud_outbox').get().payload, 'keep');
   assert.equal(db.prepare('select gta_numbers from lots').get().gta_numbers, '[]');
@@ -79,6 +79,23 @@ test('SQLite v3 upgrade preserves pending commands and document numbers round-tr
   assert.deepEqual(lots[1].gtaNumbers, []);
   assert.deepEqual(lots[1].invoiceNumbers, []);
   fresh.close();
+});
+
+test('SQLite v4 upgrade adds the farm boundary and lot location', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec("create table farms(id text primary key, name text, operation_id text, pasture_rent_cents integer, city text); insert into farms values('f','Fazenda','op',0,null); create table lots(id text primary key, gta_numbers text, invoice_numbers text); insert into lots values('l','[]','[]'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); pragma user_version=4;");
+  const adapter = sqliteAdapter(db);
+  await migrate(adapter);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 5);
+  assert.equal(db.prepare('select payload from cloud_outbox').get().payload, 'keep');
+  const ring = [[-54.6, -20.45], [-54.59, -20.45], [-54.59, -20.44], [-54.6, -20.45]];
+  await setFarmBoundary(adapter, 'f', ring);
+  await setLotLocation(adapter, 'l', [-54.595, -20.447]);
+  assert.deepEqual(JSON.parse(db.prepare('select boundary from farms').get().boundary), ring);
+  assert.deepEqual(JSON.parse(db.prepare('select location from lots').get().location), [-54.595, -20.447]);
+  await saveFarm(adapter, { id: 'f', name: 'Renomeada', operationId: 'op', pastureRentCents: 0, city: null, boundary: ring });
+  assert.deepEqual(JSON.parse(db.prepare('select boundary from farms').get().boundary), ring);
+  db.close();
 });
 
 async function asUser(user, query, params = []) {
@@ -221,6 +238,36 @@ test('AgroGest command API: isolation, replay, approvals and balances', async (t
     assert.deepEqual({ heads: partner.headsPurchased, gta: partner.gtaNumbers, cents: partner.purchaseCents }, { heads: 12, gta: ['000999/MS'], cents: 120000 });
     assert.equal((await workspace(employee)).lots.find((item) => item.id === lot).purchaseCents, 0);
     await assert.rejects(command(alice, 'update_lot', edit), /mudou em outro aparelho/);
+  });
+  await t.test('farm boundary and lot pins: roles, validation, conflicts and projection', async () => {
+    const ring = [[-54.6, -20.45], [-54.59, -20.45], [-54.59, -20.44], [-54.6, -20.44], [-54.6, -20.45]];
+    const draw = { id: farm, operationId: operation, boundary: ring, previous: null };
+    await assert.rejects(command(employee, 'update_farm_boundary', draw), /exige um sócio/);
+    await assert.rejects(command(alice, 'update_farm_boundary', { ...draw, boundary: ring.slice(0, 3) }), /Área inválida/);
+    await assert.rejects(command(alice, 'update_farm_boundary', { ...draw, boundary: [...ring.slice(0, 4), [0, 0]] }), /Área inválida/);
+    await assert.rejects(command(alice, 'update_farm_boundary', { ...draw, boundary: ring.map(([x]) => [x, 95]) }), /Área inválida/);
+    await assert.rejects(command(alice, 'update_farm_boundary', { id: farm, operationId: operation, boundary: ring }), /Área inválida/);
+    const id = randomUUID();
+    await command(alice, 'update_farm_boundary', draw, id);
+    assert.deepEqual(await command(alice, 'update_farm_boundary', draw, id), { id: farm, boundary: ring });
+    await assert.rejects(command(alice, 'update_farm_boundary', draw), /mudou em outro aparelho/);
+    assert.deepEqual((await workspace(employee)).farms[0].boundary, ring);
+    assert.equal((await workspace(employee)).farms[0].pastureRentCents, 0);
+
+    const pin = { id: lot, operationId: operation, location: [-54.595, -20.447] };
+    await assert.rejects(command(alice, 'place_lot', { ...pin, location: [200, 0] }), /Posição inválida/);
+    await assert.rejects(command(alice, 'place_lot', { id: lot, operationId: operation }), /Posição inválida/);
+    await assert.rejects(command(outsider, 'place_lot', pin), /Sem acesso/);
+    await command(employee, 'place_lot', pin);
+    assert.deepEqual((await workspace(alice)).lots.find((item) => item.id === lot).location, pin.location);
+    // Editing the lot keeps its pin; removing the pin keeps the lot.
+    const current = (await workspace(alice)).lots.find((item) => item.id === lot);
+    await command(alice, 'update_lot', { ...current, previous: current, supplier: 'Com pino' });
+    assert.deepEqual((await workspace(alice)).lots.find((item) => item.id === lot).location, pin.location);
+    await command(alice, 'place_lot', { ...pin, location: null });
+    assert.equal((await workspace(alice)).lots.find((item) => item.id === lot).location, undefined);
+    await command(alice, 'update_farm_boundary', { ...draw, boundary: null, previous: ring });
+    assert.equal((await workspace(alice)).farms[0].boundary, null);
   });
   await t.test('unrelated accounts still have no access after sharing and approvals', async () => {
     const data = await workspace(outsider);

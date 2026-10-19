@@ -102,6 +102,7 @@ function RootStack() {
         <Stack.Screen name="contexto" options={{ presentation: 'card', animation: motion ? 'fade' : 'none', animationDuration: 160, title: 'Onde você está' }} />
         <Stack.Screen name="fazendas" options={{ title: 'Fazendas' }} />
         <Stack.Screen name="fazenda/nova" options={{ presentation: 'modal', title: 'Fazenda' }} />
+        <Stack.Screen name="fazenda/mapa/[id]" options={{ title: 'Mapa da fazenda' }} />
         <Stack.Screen name="pessoas/index" options={{ title: 'Pessoas' }} />
         <Stack.Screen name="pessoas/nova" options={{ presentation: 'modal', title: 'Convidar pessoa' }} />
         <Stack.Screen name="pessoas/convite/[id]" options={{ title: 'Convite' }} />

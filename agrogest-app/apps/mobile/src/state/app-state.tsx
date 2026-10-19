@@ -10,6 +10,7 @@ import { wipeDatabase } from '@/db/schema';
 import * as sample from '@/db/seed';
 import { approvalBlockReason, eligibleApprovers, requiresApproval } from '@/domain/approval';
 import { nowISO, todayISO } from '@/domain/dates';
+import { closeRing, isSimpleRing, isValidPosition, type Position } from '@/domain/geo';
 import { lotEditLimits, type LotEditLimits } from '@/domain/lot-edit';
 import { summarizeLot, type LotSummary } from '@/domain/lot-metrics';
 import type {
@@ -152,6 +153,10 @@ interface AppContextValue {
   updateFarm: (farmId: string, input: FarmInput) => Promise<void>;
   createLot: (input: LotInput) => Promise<Lot>;
   updateLot: (lotId: string, input: LotEditInput) => Promise<void>;
+  /** Contorno da fazenda no mapa; `null` apaga. Só sócio. */
+  updateFarmBoundary: (farmId: string, boundary: Position[] | null) => Promise<void>;
+  /** Posição do lote no mapa; `null` tira o pino. Qualquer pessoa da operação. */
+  placeLot: (lotId: string, location: Position | null) => Promise<void>;
   lotEditLimits: (lotId: string) => LotEditLimits;
   invitePerson: (input: InviteInput) => Promise<Invite>;
   cancelInvite: (inviteId: string) => Promise<void>;
@@ -590,6 +595,37 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await reload();
     },
     lotEditLimits: (lotId) => lotEditLimits(lotId, entries),
+    updateFarmBoundary: async (farmId, boundary) => {
+      const current = farms.find((f) => f.id === farmId);
+      if (!current) throw new Error('Fazenda não encontrada.');
+      if (roleIn(current.operationId) !== 'socio') throw new Error('Somente um sócio pode desenhar a área da fazenda.');
+      const ring = boundary ? closeRing(boundary) : null;
+      if (ring && !isSimpleRing(ring)) throw new Error('A área precisa de pelo menos 3 pontos e não pode se cruzar.');
+      if (cloudEnabled) {
+        await persistCloud(
+          'update_farm_boundary',
+          { id: farmId, operationId: current.operationId, boundary: ring, previous: current.boundary ?? null },
+          () => repo.setFarmBoundary(db, farmId, ring),
+        );
+        return;
+      }
+      await repo.setFarmBoundary(db, farmId, ring);
+      await reload();
+    },
+    placeLot: async (lotId, location) => {
+      const current = lots.find((l) => l.id === lotId);
+      if (!current) throw new Error('Lote não encontrado.');
+      if (!roleIn(current.operationId)) throw new Error('Sem acesso a este lote.');
+      if (location && !isValidPosition(location)) throw new Error('Posição inválida.');
+      if (cloudEnabled) {
+        await persistCloud('place_lot', { id: lotId, operationId: current.operationId, location }, () =>
+          repo.setLotLocation(db, lotId, location),
+        );
+        return;
+      }
+      await repo.setLotLocation(db, lotId, location);
+      await reload();
+    },
     invitePerson: async (input) => {
       const invite: Invite = { id: randomUUID(), createdAt: nowISO(), createdBy: user.id, ...input };
       if (cloudEnabled) {

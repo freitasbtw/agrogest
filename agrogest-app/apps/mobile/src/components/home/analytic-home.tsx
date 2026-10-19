@@ -1,149 +1,115 @@
 import { router } from 'expo-router';
-import { ScrollView, View } from 'react-native';
 
-import { Card } from '@/components/gluestack/card';
-import { HStack } from '@/components/gluestack/hstack';
-import { Pressable } from '@/components/gluestack/pressable';
 import { Text } from '@/components/gluestack/text';
-import { VStack } from '@/components/gluestack/vstack';
-import { formatGmd } from '@/components/rows';
-import { HISTORY_LABEL } from '@/components/status';
 import { Group, ListRow, Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { CRITERION_LABEL } from '@/domain/allocation';
-import { formatDateShort, formatDateTime } from '@/domain/dates';
-import { formatCents, formatNumber } from '@/domain/format';
-import { byOccurrence, lotAllocations } from '@/domain/lot-metrics';
+import { formatDateShort } from '@/domain/dates';
+import { formatCents, formatCentsCompact, formatNumber } from '@/domain/format';
+import { byOccurrence, lotAllocations, summarizeHerd, summarizePortfolio } from '@/domain/lot-metrics';
 import { useApp } from '@/state/app-state';
 
-const COLUMNS = [
-  { key: 'lote', label: 'Lote', width: 52 },
-  { key: 'cab', label: 'Cab.', width: 48 },
-  { key: 'peso', label: 'Peso', width: 64 },
-  { key: 'gmd', label: 'GMD', width: 96 },
-  { key: 'custo', label: 'Custo/cab.', width: 104 },
-  { key: 'real', label: 'Real', width: 104 },
-  { key: 'ajust', label: 'C/ pastagem', width: 108 },
-];
+import { CompareLots, FarmMapCard, Metric, MetricGrid, MonthCard } from './blocks';
 
-/** Home Analítica: tabela densa, rateios e trilha de auditoria. */
+/**
+ * Home Analítica: indicadores do rebanho e do dinheiro, comparação entre lotes em barras e os
+ * rateios recentes. Nada de tabela que rola para o lado; o detalhe fica no lote e no histórico.
+ */
 export function AnalyticHome() {
   const app = useApp();
   const farmIds = new Set(app.scopedFarms.map((f) => f.id));
-  const scoped = app.visibleEntries.filter((e) => farmIds.has(e.farmId));
-  const allocationsRecent = scoped
-    .filter((e) => e.status === 'aprovado' && lotAllocations(e).length > 0)
+  const herd = summarizeHerd(app.lotSummaries);
+  const financeLots = app.lotSummaries.filter((s) => app.canSeeFinance(s.lot.operationId));
+  const finance = summarizePortfolio(financeLots);
+  const hasFinance = financeLots.length > 0;
+  const approx = herd.estimated ? '≈' : '';
+  const allocationsRecent = app.visibleEntries
+    .filter((e) => farmIds.has(e.farmId) && e.status === 'aprovado' && lotAllocations(e).length > 0)
     .sort(byOccurrence)
     .reverse()
-    .slice(0, 4);
-  const trail = scoped
-    .flatMap((entry) => entry.history.map((item) => ({ entry, item })))
-    .sort((a, b) => b.item.at.localeCompare(a.item.at))
-    .slice(0, 6);
+    .slice(0, 3);
 
   return (
     <>
       <FadeIn index={1}>
-        <Section title="Lotes de origem">
-          <Card className="gap-0 overflow-hidden p-0">
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View>
-                <HStack className="px-2">
-                  {COLUMNS.map((c) => (
-                    <Text key={c.key} size="sm" className="px-1.5 py-2.5 text-faint" style={{ width: c.width }}>
-                      {c.label}
-                    </Text>
-                  ))}
-                </HStack>
-                {app.lotSummaries.map((s) => {
-                  const finance = app.canSeeFinance(s.lot.operationId);
-                  const cells = [
-                    s.lot.code,
-                    String(s.headsCurrent),
-                    `${s.lastWeighing.method === 'estimado' ? '≈' : ''}${formatNumber(s.lastWeighing.kg)}`,
-                    formatGmd(s),
-                    finance ? (s.headsCurrent > 0 ? formatCents(s.costPerHeadCents) : '—') : '•••',
-                    finance ? (s.sales.length > 0 ? formatCents(s.realResultCents) : '—') : '•••',
-                    finance ? (s.sales.length > 0 ? formatCents(s.adjustedResultCents) : '—') : '•••',
-                  ];
-                  return (
-                    <Pressable
-                      key={s.lot.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Abrir origem ${s.lot.code}`}
-                      onPress={() => router.push({ pathname: '/lote/[id]', params: { id: s.lot.id } })}
-                      className="flex-row border-t border-border px-2 data-[active=true]:bg-secondary">
-                      {cells.map((cell, i) => (
-                        <Text key={COLUMNS[i].key} className="px-1.5 py-2.5 tabular-nums" style={{ width: COLUMNS[i].width }}>
-                          {cell}
-                        </Text>
-                      ))}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </ScrollView>
-          </Card>
-          <Text size="sm" className="text-faint">
-            ≈ peso estimado. Resultados só das vendas aprovadas.
-          </Text>
+        <Section title="Indicadores">
+          <MetricGrid>
+            <Metric wide label="Cabeças" value={formatNumber(herd.heads)} hint={`${herd.activeLots} lotes ativos`} />
+            <Metric
+              wide
+              label="Ganho diário"
+              value={herd.avgGmdKg === null ? '—' : `${approx}${formatNumber(herd.avgGmdKg, 2)} kg`}
+              hint="média ponderada"
+            />
+            <Metric
+              wide
+              label="Peso médio"
+              value={herd.avgWeightKg === null ? '—' : `${approx}${formatNumber(herd.avgWeightKg)} kg`}
+              hint={herd.avgWeightKg === null ? undefined : `${formatNumber(herd.avgWeightKg / 30, 1)} @ vivas`}
+            />
+            {hasFinance ? (
+              <>
+                <Metric wide label="Custo/cabeça" value={formatCentsCompact(finance.avgCostPerHeadCents)} hint="dos animais no lote" />
+                <Metric
+                  wide
+                  label="Resultado real"
+                  value={finance.arrobasSold > 0 ? formatCentsCompact(finance.realResultCents) : '—'}
+                  tone={finance.arrobasSold > 0 ? (finance.realResultCents >= 0 ? 'success' : 'danger') : undefined}
+                  hint={finance.arrobasSold > 0 ? `${formatCentsCompact(finance.adjustedResultCents)} c/ pastagem` : 'sem vendas ainda'}
+                />
+                <Metric
+                  wide
+                  label="Preço médio"
+                  value={finance.arrobasSold > 0 ? `${formatCentsCompact(Math.round(finance.revenueCents / finance.arrobasSold))}/@` : '—'}
+                  hint={finance.arrobasSold > 0 ? `${formatNumber(finance.arrobasSold, 0)} @ vendidas` : 'por arroba vendida'}
+                />
+              </>
+            ) : null}
+          </MetricGrid>
         </Section>
       </FadeIn>
 
       <FadeIn index={2}>
-        <Section title="Rateios recentes">
-          <Group>
-            {allocationsRecent.map((entry) => (
-              <ListRow
-                key={entry.id}
-                title={
-                  <Text numberOfLines={1} className="font-semibold">
-                    {entry.title}
-                  </Text>
-                }
-                subtitle={`${'criterion' in entry.payload ? CRITERION_LABEL[entry.payload.criterion] : ''} · ${lotAllocations(entry)
-                  .map((a) => app.lotSummary(a.lotId)?.lot.code)
-                  .join(', ')} · ${formatDateShort(entry.occurredAt)}`}
-                right={
-                  app.canSeeFinance(entry.operationId) ? (
-                    <Text className="font-semibold tabular-nums">
-                      {formatCents(lotAllocations(entry).reduce((acc, a) => acc + a.cents, 0))}
-                    </Text>
-                  ) : undefined
-                }
-                onPress={() => router.push({ pathname: '/lancamento/[id]', params: { id: entry.id } })}
-              />
-            ))}
-          </Group>
-        </Section>
+        <CompareLots />
       </FadeIn>
 
       <FadeIn index={3}>
-        <Section title="Trilha de auditoria">
-          <Card>
-            {trail.map(({ entry, item }, i) => (
-              <Pressable
-                key={`${entry.id}-${i}`}
-                accessibilityRole="link"
-                onPress={() => router.push({ pathname: '/lancamento/[id]', params: { id: entry.id } })}
-                className="flex-row gap-3 data-[active=true]:opacity-70">
-                <View className={i === 0 ? 'mt-[5px] h-2 w-2 rounded-full bg-primary' : 'mt-[5px] h-2 w-2 rounded-full bg-fill-strong'} />
-                <VStack className="flex-1">
-                  <Text size="sm">
-                    <Text size="sm" className="font-semibold">
-                      {app.userName(item.by).split(' ')[0]}
-                    </Text>{' '}
-                    {HISTORY_LABEL[item.action]} · {entry.title}
-                  </Text>
-                  <Text size="sm" className="text-faint">
-                    {formatDateTime(item.at)}
-                  </Text>
-                </VStack>
-              </Pressable>
-            ))}
-          </Card>
-        </Section>
+        <MonthCard />
       </FadeIn>
+
+      <FadeIn index={4}>
+        <FarmMapCard />
+      </FadeIn>
+
+      {allocationsRecent.length > 0 ? (
+        <FadeIn index={5}>
+          <Section title="Rateios recentes" action={{ label: 'Histórico', onPress: () => router.push('/historico') }}>
+            <Group>
+              {allocationsRecent.map((entry) => (
+                <ListRow
+                  key={entry.id}
+                  title={
+                    <Text numberOfLines={1} className="font-semibold">
+                      {entry.title}
+                    </Text>
+                  }
+                  subtitle={`${'criterion' in entry.payload ? CRITERION_LABEL[entry.payload.criterion] : ''} · ${lotAllocations(entry)
+                    .map((a) => app.lotSummary(a.lotId)?.lot.code)
+                    .join(', ')} · ${formatDateShort(entry.occurredAt)}`}
+                  right={
+                    app.canSeeFinance(entry.operationId) ? (
+                      <Text className="font-semibold tabular-nums">
+                        {formatCents(lotAllocations(entry).reduce((acc, a) => acc + a.cents, 0))}
+                      </Text>
+                    ) : undefined
+                  }
+                  onPress={() => router.push({ pathname: '/lancamento/[id]', params: { id: entry.id } })}
+                />
+              ))}
+            </Group>
+          </Section>
+        </FadeIn>
+      ) : null}
     </>
   );
 }

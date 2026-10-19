@@ -1,3 +1,5 @@
+import type { Position } from './geo';
+
 export type Mode = 'essencial' | 'gerencial' | 'analitico';
 export type MemberRole = 'socio' | 'funcionario';
 export type EntryKind = 'pesagem' | 'despesa' | 'mortalidade' | 'venda' | 'nota_fiscal';
@@ -39,6 +41,8 @@ export interface Farm {
   /** Aluguel simbólico da pastagem, em centavos por cabeça/mês. */
   pastureRentCents: number;
   city: string | null;
+  /** Contorno da área desenhado no mapa: anel GeoJSON fechado de [lng, lat]. */
+  boundary?: Position[] | null;
 }
 
 /** Convite para entrar numa operação. Só vira vínculo (e passa a aprovar) quando aceito. */
@@ -72,6 +76,8 @@ export interface Lot {
   /** Documentos da compra, opcionais. Strings preservam zeros e séries. */
   gtaNumbers?: string[];
   invoiceNumbers?: string[];
+  /** Onde o lote está no mapa da fazenda, [lng, lat]. */
+  location?: Position | null;
 }
 
 /** Parte de um custo apropriada a um lote. `basis` guarda a base usada: cabeças, kg ou %. */

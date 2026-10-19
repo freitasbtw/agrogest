@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { IllustrationHeader } from '@/components/illustration-header';
 import { Button, Note } from '@/components/ui/controls';
 import { Field, MoneyField, TextField } from '@/components/ui/form';
-import { Screen } from '@/components/ui/layout';
+import { Group, ListRow, Screen } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
+import { formatHectares, ringAreaHa } from '@/domain/geo';
 import { useApp } from '@/state/app-state';
 
 /** Criar (ou editar, com ?id=) uma fazenda. Só o nome é obrigatório. */
@@ -66,6 +67,17 @@ export default function FazendaScreen() {
           hint="Por cabeça ao mês, como custo de oportunidade. Não sai do caixa: entra só no resultado ajustado.">
           <MoneyField accessibilityLabel="Aluguel de pastagem por cabeça ao mês" cents={rentCents} onChange={setRentCents} />
         </Field>
+        {existing ? (
+          <Group>
+            <ListRow
+              icon="map-outline"
+              iconTone="accent"
+              title="Mapa da fazenda"
+              subtitle={existing.boundary ? `${formatHectares(ringAreaHa(existing.boundary))} desenhados no satélite` : 'Desenhe a área no satélite'}
+              onPress={() => router.push({ pathname: '/fazenda/mapa/[id]', params: { id: existing.id } })}
+            />
+          </Group>
+        ) : null}
       </FadeIn>
     </Screen>
   );

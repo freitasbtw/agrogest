@@ -82,15 +82,17 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
   const memberships = await db.getAllAsync<Membership>(
     'SELECT operation_id AS operationId, user_id AS userId, role, share_pct AS sharePct FROM memberships',
   );
-  const farms = await db.getAllAsync<Farm>(
-    'SELECT id, name, operation_id AS operationId, pasture_rent_cents AS pastureRentCents, city FROM farms ORDER BY name',
+  const farms = await db.getAllAsync<Omit<Farm, 'boundary'> & { boundary: string | null }>(
+    'SELECT id, name, operation_id AS operationId, pasture_rent_cents AS pastureRentCents, city, boundary FROM farms ORDER BY name',
   );
-  const lots = await db.getAllAsync<Omit<Lot, 'gtaNumbers' | 'invoiceNumbers'> & { gtaNumbers: string; invoiceNumbers: string }>(
+  const lots = await db.getAllAsync<
+    Omit<Lot, 'gtaNumbers' | 'invoiceNumbers' | 'location'> & { gtaNumbers: string; invoiceNumbers: string; location: string | null }
+  >(
     `SELECT id, code, operation_id AS operationId, farm_id AS farmId, management_group AS managementGroup,
        supplier, category, purchased_at AS purchasedAt, heads_purchased AS headsPurchased,
        entry_weight_kg AS entryWeightKg, purchase_cents AS purchaseCents,
        commission_cents AS commissionCents, freight_cents AS freightCents,
-       gta_numbers AS gtaNumbers, invoice_numbers AS invoiceNumbers
+       gta_numbers AS gtaNumbers, invoice_numbers AS invoiceNumbers, location
      FROM lots ORDER BY code`,
   );
   const entryRows = await db.getAllAsync<EntryRow>('SELECT * FROM entries ORDER BY created_at DESC');
@@ -104,8 +106,13 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
     users,
     operations,
     memberships,
-    farms,
-    lots: lots.map((lot) => ({ ...lot, gtaNumbers: JSON.parse(lot.gtaNumbers), invoiceNumbers: JSON.parse(lot.invoiceNumbers) })),
+    farms: farms.map((farm) => ({ ...farm, boundary: farm.boundary ? JSON.parse(farm.boundary) : null })),
+    lots: lots.map((lot) => ({
+      ...lot,
+      gtaNumbers: JSON.parse(lot.gtaNumbers),
+      invoiceNumbers: JSON.parse(lot.invoiceNumbers),
+      location: lot.location ? JSON.parse(lot.location) : null,
+    })),
     entries: entryRows.map(rowToEntry),
     invites,
     settings: Object.fromEntries(settingRows.map((r) => [r.key, r.value])),
@@ -173,16 +180,24 @@ export async function insertMembership(db: SQLiteDatabase, m: Membership): Promi
 
 export async function saveFarm(db: SQLiteDatabase, f: Farm): Promise<void> {
   await db.runAsync(
-    'INSERT OR REPLACE INTO farms (id, name, operation_id, pasture_rent_cents, city) VALUES (?, ?, ?, ?, ?)',
-    [f.id, f.name, f.operationId, f.pastureRentCents, f.city],
+    'INSERT OR REPLACE INTO farms (id, name, operation_id, pasture_rent_cents, city, boundary) VALUES (?, ?, ?, ?, ?, ?)',
+    [f.id, f.name, f.operationId, f.pastureRentCents, f.city, f.boundary ? JSON.stringify(f.boundary) : null],
   );
+}
+
+export async function setFarmBoundary(db: SQLiteDatabase, farmId: string, boundary: Farm['boundary']): Promise<void> {
+  await db.runAsync('UPDATE farms SET boundary = ? WHERE id = ?', [boundary ? JSON.stringify(boundary) : null, farmId]);
+}
+
+export async function setLotLocation(db: SQLiteDatabase, lotId: string, location: Lot['location']): Promise<void> {
+  await db.runAsync('UPDATE lots SET location = ? WHERE id = ?', [location ? JSON.stringify(location) : null, lotId]);
 }
 
 export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
   await db.runAsync(
     `INSERT INTO lots (id, code, operation_id, farm_id, management_group, supplier, category, purchased_at,
-       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents, gta_numbers, invoice_numbers)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents, gta_numbers, invoice_numbers, location)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       l.id,
       l.code,
@@ -199,6 +214,7 @@ export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
       l.freightCents,
       JSON.stringify(l.gtaNumbers ?? []),
       JSON.stringify(l.invoiceNumbers ?? []),
+      l.location ? JSON.stringify(l.location) : null,
     ],
   );
 }
