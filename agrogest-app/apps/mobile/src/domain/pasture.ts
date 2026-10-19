@@ -341,10 +341,7 @@ export function lotPastureTimeline(lot: Lot, events: Entry[], name: (pastureId: 
           fail(`Em ${formatDate(at)}, ${label(target)} não tem animais deste lote.`);
           break;
         }
-        if (entry.payload.headsWeighed > segment.heads) {
-          fail(`Em ${formatDate(at)}, ${label(target)} tem ${plural(segment.heads, 'cabeça', 'cabeças')} deste lote; a pesagem informa ${entry.payload.headsWeighed}.`);
-          break;
-        }
+        // Cabeças avaliadas não mexem no saldo: uma pesagem nunca vira conflito por isso.
         segment.points.push({
           date: at,
           kg: entry.payload.avgWeightKg,

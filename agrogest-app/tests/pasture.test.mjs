@@ -82,6 +82,8 @@ test('moves above the pasture balance, to the same pasture, before entry or cont
   // Retroactive move: emptying Pasto 02 before the later recorded move from it is impossible.
   assert.match(pastureConflict(lot, [move('2026-03-01', P1, P2, 40), move('2026-04-01', P2, P3, 40)],
     move('2026-03-15', P2, P1, 5, 'aguardando_envio'), CONFIRMED, name), /Pasto 02 tem 35/);
+  // The number of head weighed never makes a weighing conflict (pending deaths may reserve heads).
+  assert.equal(pastureConflict(lot, [loss('2026-02-01', 1, P1)], weigh('2026-02-02', 230, null, 40), CONFIRMED, name), null);
   // Death charged to an explicit pasture must fit that group.
   assert.match(pastureConflict(lot, base, loss('2026-02-03', 11, P1), CONFIRMED, name), /Pasto 01 tem 10/);
 });
