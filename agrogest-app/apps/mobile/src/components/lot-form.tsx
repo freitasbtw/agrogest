@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { FieldInput, FormField, MoneyInput, QuantityStepper, ToggleGroup } from '@/components/fields';
+import { AGE_SCALE, CATTLE_CATEGORIES, CattleIcon, type CattleCategory } from '@/components/cattle-icon';
 import { Button, ButtonSpinner, ButtonText } from '@/components/gluestack/button';
 import { Card } from '@/components/gluestack/card';
 import { Divider } from '@/components/gluestack/divider';
@@ -19,15 +20,6 @@ import type { LotEditLimits } from '@/domain/lot-edit';
 import type { Lot } from '@/domain/types';
 import { usePalette } from '@/theme';
 
-const CATEGORIES: { label: string; icon: IconName }[] = [
-  { label: 'Bezerros', icon: 'baby-face-outline' },
-  { label: 'Bezerras', icon: 'flower-outline' },
-  { label: 'Garrotes', icon: 'horse-variant' },
-  { label: 'Novilhas', icon: 'sprout-outline' },
-  { label: 'Bois', icon: 'gender-male' },
-  { label: 'Vacas', icon: 'cow' },
-];
-
 const PURCHASE_UNITS: { value: 'total' | 'cabeca'; label: string }[] = [
   { value: 'total', label: 'Total' },
   { value: 'cabeca', label: 'Por cabeça' },
@@ -39,30 +31,56 @@ export type LotFormResult = Omit<Lot, 'id' | 'operationId' | 'farmId'>;
 /** Remove vazios e repetições exatas; preserva zeros, séries e separadores. */
 const cleanNumbers = (values: string[]) => [...new Set(values.map((value) => value.trim()).filter(Boolean))];
 
-/** Categoria em cartão com ícone: grade de 3 colunas que se ajusta à largura da tela. */
-function CategoryTile({ label, icon, selected, onPress }: { label: string; icon: IconName; selected: boolean; onPress: () => void }) {
-  const p = usePalette();
+/** Categoria em cartão: o desenho mostra o sexo (boi ou vaca) e cresce com a idade. */
+function CategoryTile({ category, selected, onPress }: { category: CattleCategory; selected: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
       aria-selected={selected}
-      accessibilityLabel={label}
+      accessibilityLabel={`${category.label}, ${category.sex === 'macho' ? 'machos' : 'fêmeas'} ${category.hint}`}
       onPress={() => {
         haptics.tap();
         onPress();
       }}
       className={
         selected
-          ? 'min-w-24 grow basis-[30%] items-center gap-2 rounded-2xl border-[1.5px] border-primary bg-accent py-3 data-[active=true]:opacity-80'
-          : 'min-w-24 grow basis-[30%] items-center gap-2 rounded-2xl border-[1.5px] border-transparent bg-secondary py-3 data-[active=true]:opacity-80'
+          ? 'flex-1 items-center gap-0.5 rounded-2xl border-2 border-primary bg-accent px-1 pb-2.5 pt-2 data-[active=true]:opacity-80'
+          : 'flex-1 items-center gap-0.5 rounded-2xl border-2 border-transparent bg-secondary px-1 pb-2.5 pt-2 data-[active=true]:opacity-80'
       }>
-      <VStack className={selected ? 'h-11 w-11 items-center justify-center rounded-xl bg-primary' : 'h-11 w-11 items-center justify-center rounded-xl bg-card'}>
-        <Icon name={icon} size={22} color={selected ? p.onAccent : p.text} />
+      <VStack className="h-14 w-full items-center justify-end">
+        <CattleIcon kind={category.kind} size={Math.round(52 * AGE_SCALE[category.age])} />
       </VStack>
-      <Text size="sm" className={selected ? 'font-semibold text-accent-foreground' : 'font-semibold'}>
-        {label}
+      <Text size="sm" numberOfLines={1} className={selected ? 'font-semibold text-accent-foreground' : 'font-semibold'}>
+        {category.label}
+      </Text>
+      <Text size="xs" numberOfLines={1} className={selected ? 'text-accent-foreground' : 'text-muted-foreground'}>
+        {category.hint}
       </Text>
     </Pressable>
+  );
+}
+
+/** Grade 2 × 3: uma linha de machos, outra de fêmeas, idade da esquerda para a direita. */
+function CategoryPicker({ value, onChange }: { value: string; onChange: (category: string) => void }) {
+  const p = usePalette();
+  return (
+    <VStack className="gap-3">
+      {(['macho', 'femea'] as const).map((sex) => (
+        <VStack key={sex} className="gap-1.5">
+          <HStack className="items-center gap-1">
+            <Icon name={sex === 'macho' ? 'gender-male' : 'gender-female'} size={16} color={p.textMuted} />
+            <Text size="sm" className="text-muted-foreground">
+              {sex === 'macho' ? 'Machos' : 'Fêmeas'}
+            </Text>
+          </HStack>
+          <HStack className="gap-2">
+            {CATTLE_CATEGORIES.filter((c) => c.sex === sex).map((c) => (
+              <CategoryTile key={c.label} category={c} selected={value === c.label} onPress={() => onChange(c.label)} />
+            ))}
+          </HStack>
+        </VStack>
+      ))}
+    </VStack>
   );
 }
 
@@ -309,11 +327,7 @@ export function LotForm({
 
       <FormSection icon="cow" title="Animais" summary={editing ? undefined : 'Categoria, quantidade e peso na entrada'}>
         <FormField label="Categoria" error={shown('category')}>
-          <HStack className="flex-wrap gap-2">
-            {CATEGORIES.map((c) => (
-              <CategoryTile key={c.label} label={c.label} icon={c.icon} selected={category === c.label} onPress={() => setCategory(c.label)} />
-            ))}
-          </HStack>
+          <CategoryPicker value={category} onChange={setCategory} />
         </FormField>
         <FormField label="Cabeças" error={shown('heads')}>
           <FieldInput keyboardType="number-pad" suffix="cab." placeholder="Ex.: 40" value={headsText} onChangeText={setHeadsText} />

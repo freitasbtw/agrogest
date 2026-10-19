@@ -6,7 +6,9 @@ import { formatCents, formatNumber } from '@/domain/format';
 import type { LotSummary } from '@/domain/lot-metrics';
 import type { Entry } from '@/domain/types';
 import { useApp } from '@/state/app-state';
+import { usePalette } from '@/theme';
 
+import { CategoryIcon } from './cattle-icon';
 import { EntryStatusText, KIND_META } from './status';
 import { StatusText } from './ui/controls';
 import { ListRow } from './ui/layout';
@@ -57,11 +59,16 @@ export function EntryRow({ entry }: { entry: Entry }) {
 }
 
 export function LotRow({ summary }: { summary: LotSummary }) {
+  const p = usePalette();
   const { lot } = summary;
   return (
     <ListRow
-      icon="cow"
-      accessibilityLabel={`Origem ${lot.code}, ${summary.headsCurrent} cabeças`}
+      leading={
+        <View style={[styles.lotIcon, { backgroundColor: p.fill }]}>
+          <CategoryIcon category={lot.category} size={32} />
+        </View>
+      }
+      accessibilityLabel={`Origem ${lot.code}, ${lot.category.toLowerCase()}, ${summary.headsCurrent} cabeças`}
       title={`Origem ${lot.code}`}
       subtitle={`${lot.managementGroup} · ${weightLabel(summary)} · ${formatGmd(summary)}`}
       right={
@@ -84,4 +91,5 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sub: { gap: 3, marginTop: 1 },
   right: { alignItems: 'flex-end' },
+  lotIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 3 },
 });

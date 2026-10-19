@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BarChart } from '@/components/bar-chart';
+import { CategoryIcon } from '@/components/cattle-icon';
 import { formatGmd } from '@/components/rows';
 import { WeightTag } from '@/components/status';
 import { Badge, Button, IconButton, Note, Segmented } from '@/components/ui/controls';
@@ -14,7 +15,7 @@ import { formatDate, formatDateShort } from '@/domain/dates';
 import { formatCents, formatNumber, plural } from '@/domain/format';
 import type { LotSummary } from '@/domain/lot-metrics';
 import { useApp } from '@/state/app-state';
-import { space, usePalette } from '@/theme';
+import { radius, space, usePalette } from '@/theme';
 
 type Tab = 'resumo' | 'custos' | 'peso' | 'venda';
 
@@ -34,6 +35,7 @@ const restricted = (
 export default function LoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const app = useApp();
+  const p = usePalette();
   const [tab, setTab] = useState<Tab>('resumo');
   const s = app.lotSummary(id);
 
@@ -75,9 +77,12 @@ export default function LoteScreen() {
       <FadeIn index={0}>
         <Card style={styles.hero}>
           <View style={styles.heroTop}>
+            <View style={[styles.heroIcon, { backgroundColor: p.fill }]}>
+              <CategoryIcon category={lot.category} size={48} />
+            </View>
             <View style={styles.heroTitle}>
               <View style={styles.badges}>
-                <Badge label={lot.category} tone="accent" icon="cow" />
+                <Badge label={lot.category} tone="accent" />
                 {s.headsCurrent === 0 ? <Badge label="Encerrado" /> : null}
               </View>
               <AppText variant="largeTitle">Origem {lot.code}</AppText>
@@ -338,6 +343,7 @@ function Venda({ s }: { s: LotSummary }) {
 const styles = StyleSheet.create({
   hero: { gap: space.md },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  heroIcon: { width: 60, height: 60, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 4 },
   heroTitle: { flex: 1, gap: space.xs },
   badges: { flexDirection: 'row', gap: space.xs, marginBottom: 2 },
   stats: { flexDirection: 'row' },
