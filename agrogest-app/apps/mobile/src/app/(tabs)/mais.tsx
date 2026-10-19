@@ -61,6 +61,18 @@ export default function MaisScreen() {
               subtitle={farmSubtitle}
               onPress={() => router.push('/fazendas')}
             />
+            {app.visibleFarms.length > 0 ? (
+              <ListRow
+                icon="grass"
+                title="Pastos e manejo"
+                subtitle={
+                  app.pastures.length === 0
+                    ? 'Cadastre área e capim de cada pasto'
+                    : `${plural(app.pastures.filter((p) => p.active).length, 'pasto ativo', 'pastos ativos')} · ocupação e GMD`
+                }
+                onPress={() => router.push('/pastos')}
+              />
+            ) : null}
             <ListRow
               icon="account-multiple-outline"
               title="Pessoas"

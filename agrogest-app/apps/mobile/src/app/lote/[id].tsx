@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { BarChart } from '@/components/bar-chart';
 import { CategoryIcon } from '@/components/cattle-icon';
-import { formatGmd } from '@/components/rows';
+import { formatGmd, pastureLabel } from '@/components/rows';
 import { WeightTag } from '@/components/status';
 import { Badge, Button, IconButton, Note, Segmented } from '@/components/ui/controls';
 import { Card, Divider, EmptyState, Group, KV, ListRow, Screen, Section } from '@/components/ui/layout';
@@ -53,6 +53,7 @@ export default function LoteScreen() {
   const weighed = hasWeighing(s);
   const days = Math.max(0, daysBetween(lot.purchasedAt, app.today));
   const last = s.lastWeighing;
+  const groups = app.lotGroups(lot.id);
 
   // Só aparecem as abas que têm o que mostrar; sem nenhuma, o resumo basta.
   const tabs: { value: Tab; label: string }[] = [
@@ -107,7 +108,7 @@ export default function LoteScreen() {
           </View>
 
           <View style={styles.facts}>
-            <Fact icon="map-marker-outline" text={lot.managementGroup} />
+            <Fact icon="map-marker-outline" text={pastureLabel(app, s)} />
             <Fact icon="calendar-outline" text={`Entrada em ${formatDate(lot.purchasedAt)} · ${days === 0 ? 'hoje' : `há ${plural(days, 'dia', 'dias')}`}`} />
           </View>
 
@@ -137,6 +138,24 @@ export default function LoteScreen() {
       {lot.transfer?.incoming ? <Group><ListRow icon="truck-delivery-outline" title={`Recebido de ${lot.transfer.incoming.farmName}`}
         subtitle={`Transferência em ${formatDate(lot.transfer.incoming.at)} · custo acumulado na origem`}
         onPress={app.farm(lot.transfer.incoming.farmId) ? () => router.push({ pathname: '/lote/[id]', params: { id: lot.transfer!.incoming!.sourceLotId } }) : undefined} /></Group> : null}
+      {!lot.transfer?.outgoing && s.headsCurrent > 0 && app.farmPastures(lot.farmId).length > 1 ? (
+        <Group>
+          <ListRow
+            icon="swap-horizontal"
+            title="Mudar de pasto"
+            subtitle={groups.length > 1 ? `Dividido em ${groups.length} pastos · mover todos ou parte` : 'Mover todos ou parte dos animais na fazenda'}
+            onPress={() => router.push({ pathname: '/novo/manejo', params: { lote: lot.id } })}
+          />
+          {groups.length > 0 ? (
+            <ListRow
+              icon="grass"
+              title={groups.length === 1 ? `No ${app.pastureName(groups[0].pastureId)}` : `Em ${groups.length} pastos`}
+              subtitle="Ocupação e ganho de peso por pasto"
+              onPress={() => router.push({ pathname: '/pastos/[id]', params: { id: groups[0].pastureId } })}
+            />
+          ) : null}
+        </Group>
+      ) : null}
       {finance && !lot.transfer?.outgoing && s.headsCurrent > 0 && app.visibleFarms.length > 1 ?
         <Group><ListRow icon="truck-delivery-outline" title="Transferir para outra fazenda" subtitle="Mover todos os animais deste lote"
           onPress={() => router.push({ pathname: '/lote/transferir/[id]', params: { id: lot.id } })} /></Group> : null}

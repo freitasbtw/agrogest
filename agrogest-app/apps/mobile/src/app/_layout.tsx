@@ -103,6 +103,10 @@ function RootStack() {
         <Stack.Screen name="fazendas" options={{ title: 'Fazendas' }} />
         <Stack.Screen name="fazenda/nova" options={{ presentation: 'modal', title: 'Fazenda' }} />
         <Stack.Screen name="fazenda/mapa/[id]" options={{ title: 'Mapa da fazenda' }} />
+        <Stack.Screen name="pastos/index" options={{ title: 'Pastos' }} />
+        <Stack.Screen name="pastos/[id]" options={{ title: '' }} />
+        <Stack.Screen name="pastos/editar" options={{ presentation: 'modal', title: 'Pasto' }} />
+        <Stack.Screen name="pastos/relatorio" options={{ title: 'Relatório de pastos' }} />
         <Stack.Screen name="pessoas/index" options={{ title: 'Pessoas' }} />
         <Stack.Screen name="pessoas/nova" options={{ presentation: 'modal', title: 'Convidar pessoa' }} />
         <Stack.Screen name="pessoas/convite/[id]" options={{ title: 'Convite' }} />
@@ -118,6 +122,7 @@ function RootStack() {
         <Stack.Screen name="lote/editar/[id]" options={{ title: 'Editar lote' }} />
         <Stack.Screen name="lancamento/[id]" options={{ title: '' }} />
         <Stack.Screen name="novo/pesagem" options={{ title: 'Pesagem' }} />
+        <Stack.Screen name="novo/manejo" options={{ title: 'Mudança de pasto' }} />
         <Stack.Screen name="novo/despesa" options={{ title: 'Despesa' }} />
         <Stack.Screen name="novo/mortalidade" options={{ title: 'Mortalidade' }} />
         <Stack.Screen name="novo/venda" options={{ title: 'Venda' }} />

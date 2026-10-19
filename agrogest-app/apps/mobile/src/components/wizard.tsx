@@ -114,6 +114,7 @@ export function editHref(entry: Pick<Entry, 'id' | 'kind'>): Href {
     mortalidade: { pathname: '/novo/mortalidade', params },
     venda: { pathname: '/novo/venda', params },
     nota_fiscal: { pathname: '/novo/nota-fiscal', params },
+    manejo: { pathname: '/novo/manejo', params },
   };
   return routes[entry.kind];
 }

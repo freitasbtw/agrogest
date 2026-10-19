@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { IllustrationHeader } from '@/components/illustration-header';
-import { FarmPicker, LotPicker } from '@/components/pickers';
+import { FarmPicker, LotGroupPicker, LotPicker, useLotGroup } from '@/components/pickers';
 import { WeightTag } from '@/components/status';
 import { Note } from '@/components/ui/controls';
 import { DateField, Field, TextField } from '@/components/ui/form';
@@ -33,23 +33,27 @@ export default function PesagemScreen() {
   const [headsText, setHeadsText] = useState(initial ? String(initial.payload.headsWeighed) : '');
   const [date, setDate] = useState(initial?.occurredAt ?? app.today);
   const [notes, setNotes] = useState(initial?.payload.notes ?? '');
+  const [groupId, setGroupId] = useState<string | null>(initial?.payload.pastureId ?? null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Entry | null>(null);
 
   const summary = lotId ? app.lotSummary(lotId) : undefined;
+  const group = useLotGroup(lotId, groupId);
+  // Lote dividido: a pesagem é de um grupo, num pasto; o limite de cabeças é o do grupo.
+  const available = group.split ? (group.heads ?? 0) : (summary?.headsCurrent ?? 0);
   const weight = parseDecimal(weightText);
-  const heads = headsText ? parseInteger(headsText) : (summary?.headsCurrent ?? null);
+  const heads = headsText ? parseInteger(headsText) : group.split && group.heads === null ? null : available;
   const weightError =
     weightText && (weight === null || weight <= 0 || weight > 1500) ? 'Informe um peso entre 1 e 1.500 kg.' : null;
   const headsError =
-    headsText && (heads === null || heads <= 0 || (summary !== undefined && heads > summary.headsCurrent))
-      ? `De 1 a ${summary?.headsCurrent ?? 0} cabeças.`
+    headsText && (heads === null || heads <= 0 || (summary !== undefined && heads > available))
+      ? `De 1 a ${available} cabeças.`
       : null;
   const canNext =
     step === 0
       ? summary !== undefined && summary.lot.farmId === farmId
       : step === 1
-        ? method !== null && weight !== null && heads !== null && !weightError && !headsError
+        ? method !== null && weight !== null && heads !== null && !weightError && !headsError && (!group.split || group.pastureId !== null)
         : true;
 
   if (saved) {
@@ -67,7 +71,7 @@ export default function PesagemScreen() {
     const entry = await app.saveEntry(
       {
         kind: 'pesagem',
-        payload: { lotId: summary.lot.id, method, avgWeightKg: weight, headsWeighed: heads, notes: notes.trim() },
+        payload: { lotId: summary.lot.id, method, avgWeightKg: weight, headsWeighed: heads, notes: notes.trim(), pastureId: group.pastureId },
         operationId: farm.operationId,
         farmId: farm.id,
         title: `${method === 'medido' ? 'Pesagem' : 'Estimativa de peso'} — Origem ${summary.lot.code}`,
@@ -115,6 +119,7 @@ export default function PesagemScreen() {
 
         {step === 1 ? (
           <>
+            {lotId ? <LotGroupPicker lotId={lotId} value={group.pastureId} onChange={setGroupId} title="Qual grupo foi pesado?" /> : null}
             <Section title="Como foi pesado">
               <Group>
                 <ListRow
@@ -139,11 +144,11 @@ export default function PesagemScreen() {
             <Field
               label={method === 'estimado' ? 'Cabeças avaliadas' : 'Cabeças pesadas'}
               error={headsError}
-              hint={summary ? `Em branco = todas as ${summary.headsCurrent}.` : undefined}>
+              hint={summary && (!group.split || group.heads !== null) ? `Em branco = todas as ${available}${group.split ? ' do pasto' : ''}.` : undefined}>
               <TextField
                 keyboardType="number-pad"
                 suffix="cab."
-                placeholder={summary ? String(summary.headsCurrent) : ''}
+                placeholder={summary ? String(available) : ''}
                 value={headsText}
                 onChangeText={setHeadsText}
               />
@@ -159,6 +164,7 @@ export default function PesagemScreen() {
           <>
             <Card>
               <KV label="Lote" value={`Origem ${summary.lot.code}`} />
+              {group.pastureId ? <KV label="Pasto" value={app.pastureName(group.pastureId)} /> : null}
               <KV label="Operação" value={app.operation(summary.lot.operationId)?.name ?? ''} />
               <KV label="Método" value={<WeightTag method={method} />} />
               <KV label="Peso médio" value={`${formatNumber(weight, 1)} kg`} strong />

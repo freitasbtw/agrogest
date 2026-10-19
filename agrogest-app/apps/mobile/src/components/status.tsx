@@ -30,6 +30,7 @@ export const KIND_META: Record<EntryKind, { label: string; icon: IconName }> = {
   mortalidade: { label: 'Mortalidade', icon: 'heart-broken-outline' },
   venda: { label: 'Venda', icon: 'truck-outline' },
   nota_fiscal: { label: 'Nota fiscal', icon: 'file-document-outline' },
+  manejo: { label: 'Mudança de pasto', icon: 'swap-horizontal' },
 };
 
 export const HISTORY_LABEL: Record<HistoryAction, string> = {

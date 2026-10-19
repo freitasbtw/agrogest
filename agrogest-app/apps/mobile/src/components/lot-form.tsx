@@ -9,6 +9,7 @@ import { HStack } from '@/components/gluestack/hstack';
 import { Pressable } from '@/components/gluestack/pressable';
 import { Text } from '@/components/gluestack/text';
 import { VStack } from '@/components/gluestack/vstack';
+import { PasturePicker } from '@/components/pasture-form';
 import { Note } from '@/components/ui/controls';
 import { DateField } from '@/components/ui/form';
 import { Screen } from '@/components/ui/layout';
@@ -18,6 +19,7 @@ import { formatDate } from '@/domain/dates';
 import { formatCents, parseDecimal, parseInteger, plural } from '@/domain/format';
 import type { LotEditLimits } from '@/domain/lot-edit';
 import type { Lot } from '@/domain/types';
+import { useApp } from '@/state/app-state';
 import { usePalette } from '@/theme';
 
 const PURCHASE_UNITS: { value: 'total' | 'cabeca'; label: string }[] = [
@@ -219,6 +221,7 @@ function DocumentNumbers({
  * já feitos (edição) e impede deixar o lote com menos cabeças ou entrada depois deles.
  */
 export function LotForm({
+  farmId,
   initial,
   finance,
   limits,
@@ -226,6 +229,8 @@ export function LotForm({
   submitLabel,
   onSubmit,
 }: {
+  /** Fazenda do lote: o pasto é escolhido entre os dela. */
+  farmId: string;
   initial: LotFormResult;
   finance: boolean;
   limits?: LotEditLimits;
@@ -241,7 +246,7 @@ export function LotForm({
   const [weightText, setWeightText] = useState(initial.entryWeightKg > 0 ? String(initial.entryWeightKg).replace('.', ',') : '');
   const [date, setDate] = useState(initial.purchasedAt);
   const [code, setCode] = useState(initial.code);
-  const [pasture, setPasture] = useState(initial.managementGroup);
+  const [pastureId, setPastureId] = useState<string | null>(initial.pastureId ?? null);
   const [supplier, setSupplier] = useState(initial.supplier);
   const [purchaseCents, setPurchaseCents] = useState(initial.purchaseCents);
   const [purchaseUnit, setPurchaseUnit] = useState<'total' | 'cabeca'>('total');
@@ -256,6 +261,10 @@ export function LotForm({
   const [failure, setFailure] = useState<string | null>(null);
 
   const heads = parseInteger(headsText);
+  const app = useApp();
+  // O pasto escolhido precisa ser desta fazenda; trocar de fazenda pede outra escolha.
+  const pasture = pastureId ? app.pasture(pastureId) : undefined;
+  const pastureValid = !!pasture && pasture.farmId === farmId && (pasture.active || pasture.id === initial.pastureId);
   const weight = parseDecimal(weightText);
   const errors = {
     category: category ? null : 'Escolha a categoria.',
@@ -271,6 +280,7 @@ export function LotForm({
         ? `A entrada precisa ser até ${formatDate(limits.latestPurchasedAt)}, data do primeiro lançamento.`
         : null,
     code: code.trim() ? null : 'Dê um código para o lote.',
+    pasture: pastureValid ? null : 'Escolha o pasto onde os animais entram.',
   };
   const shown = (key: keyof typeof errors) => (touched ? errors[key] : null);
   // O valor digitado pode ser por cabeça: nesse caso o total é valor × cabeças.
@@ -290,12 +300,13 @@ export function LotForm({
   const save = async () => {
     setTouched(true);
     setFailure(null);
-    if (Object.values(errors).some(Boolean) || heads === null || weight === null) return;
+    if (Object.values(errors).some(Boolean) || heads === null || weight === null || !pasture) return;
     setBusy(true);
     try {
       await onSubmit({
         code: code.trim(),
-        managementGroup: pasture.trim() || 'Pasto principal',
+        managementGroup: pasture.name,
+        pastureId: pasture.id,
         supplier: supplier.trim(),
         category,
         purchasedAt: date,
@@ -340,11 +351,15 @@ export function LotForm({
       </FormSection>
 
       <FormSection icon="tag-outline" title="Identificação" summary={editing ? undefined : 'Código, pasto e origem'}>
+        <PasturePicker
+          farmId={farmId}
+          value={pastureValid ? pastureId : null}
+          onChange={setPastureId}
+          title={editing ? 'Pasto de entrada' : 'Pasto onde os animais entram'}
+          error={shown('pasture')}
+        />
         <FormField label="Código do lote" error={shown('code')} hint={editing ? undefined : 'Sugerido em sequência. Pode trocar.'}>
           <FieldInput value={code} onChangeText={setCode} autoCapitalize="characters" />
-        </FormField>
-        <FormField label="Pasto" hint="Onde os animais estão agora.">
-          <FieldInput value={pasture} onChangeText={setPasture} placeholder="Pasto principal" autoCapitalize="words" />
         </FormField>
         <FormField label="Origem (opcional)" hint="De quem os animais vieram.">
           <FieldInput value={supplier} onChangeText={setSupplier} placeholder="Fornecedor ou cria própria" autoCapitalize="words" />

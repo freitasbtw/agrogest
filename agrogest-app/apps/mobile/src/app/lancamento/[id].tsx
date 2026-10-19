@@ -52,7 +52,7 @@ export default function LancamentoScreen() {
   const approvers = app.approversFor(entry);
   const awaiting = entry.status === 'aguardando_aprovacao' || entry.status === 'aguardando_envio';
   const canEdit = isAuthor && (entry.status === 'rascunho' || entry.status === 'rejeitado' || entry.status === 'conflito');
-  const lotId = entry.kind === 'pesagem' || entry.kind === 'mortalidade' || entry.kind === 'venda' ? entry.payload.lotId : null;
+  const lotId = entry.kind === 'pesagem' || entry.kind === 'mortalidade' || entry.kind === 'venda' || entry.kind === 'manejo' ? entry.payload.lotId : null;
   const nfWaiting = entry.kind === 'nota_fiscal' && entry.payload.stage === 'aguardando_conexao';
 
   const decide = async (decision: Decision) => {

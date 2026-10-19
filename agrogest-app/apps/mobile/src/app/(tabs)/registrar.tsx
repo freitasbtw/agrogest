@@ -6,7 +6,7 @@ import { AppHeader } from '@/components/header';
 import { Badge, Button } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { FadeIn, PressableScale } from '@/components/ui/motion';
-import { AppText } from '@/components/ui/text';
+import { AppText, Icon } from '@/components/ui/text';
 import { useApp } from '@/state/app-state';
 import { radius, space, usePalette } from '@/theme';
 
@@ -63,6 +63,18 @@ export default function RegistrarScreen() {
             />
             {hasLots ? (
               <ListRow
+                leading={
+                  <View style={[styles.tile, { backgroundColor: p.accentSoft }]}>
+                    <Icon name="swap-horizontal" size={30} color={p.accent} />
+                  </View>
+                }
+                title="Mudança de pasto"
+                subtitle="Mover todos ou parte dos animais na mesma fazenda"
+                onPress={() => router.push('/novo/manejo')}
+              />
+            ) : null}
+            {hasLots ? (
+              <ListRow
                 leading={<AppLottie name="loss" size={68} animated={false} />}
                 title="Mortalidade"
                 subtitle="Baixa de animais do lote"
@@ -105,4 +117,5 @@ export default function RegistrarScreen() {
 const styles = StyleSheet.create({
   hero: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.xl, padding: space.lg + 4, gap: space.sm },
   heroCopy: { flex: 1, alignItems: 'flex-start', gap: space.sm },
+  tile: { width: 68, height: 68, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
 });

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { IllustrationHeader } from '@/components/illustration-header';
-import { FarmPicker, LotPicker } from '@/components/pickers';
+import { FarmPicker, LotGroupPicker, LotPicker, useLotGroup } from '@/components/pickers';
 import { Chip, ChipWrap, Note } from '@/components/ui/controls';
 import { DateField, Field, TextField } from '@/components/ui/form';
 import { Screen } from '@/components/ui/layout';
@@ -30,16 +30,20 @@ export default function MortalidadeScreen() {
   const [date, setDate] = useState(initial?.occurredAt ?? app.today);
   const [cause, setCause] = useState(initial?.payload.cause ?? '');
   const [notes, setNotes] = useState(initial?.payload.notes ?? '');
+  const [groupId, setGroupId] = useState<string | null>(initial?.payload.pastureId ?? null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Entry | null>(null);
 
   const summary = lotId ? app.lotSummary(lotId) : undefined;
+  const group = useLotGroup(lotId, groupId);
+  const available = group.split ? (group.heads ?? 0) : (summary?.headsCurrent ?? 0);
   const heads = parseInteger(headsText);
   const headsError =
-    summary && (heads === null || heads <= 0 || heads > summary.headsCurrent)
-      ? `De 1 a ${summary.headsCurrent} cabeças (saldo confirmado).`
+    summary && (!group.split || group.pastureId) && (heads === null || heads <= 0 || heads > available)
+      ? `De 1 a ${available} cabeças (saldo confirmado${group.split ? ' no pasto' : ''}).`
       : null;
-  const valid = summary !== undefined && summary.lot.farmId === farmId && heads !== null && !headsError && cause !== '';
+  const valid =
+    summary !== undefined && summary.lot.farmId === farmId && heads !== null && !headsError && cause !== '' && (!group.split || group.pastureId !== null);
 
   if (saved) {
     return (
@@ -56,7 +60,7 @@ export default function MortalidadeScreen() {
     const entry = await app.saveEntry(
       {
         kind: 'mortalidade',
-        payload: { lotId: summary.lot.id, heads, cause, notes: notes.trim() },
+        payload: { lotId: summary.lot.id, heads, cause, notes: notes.trim(), pastureId: group.pastureId },
         operationId: farm.operationId,
         farmId: farm.id,
         title: `Mortalidade — Origem ${summary.lot.code}`,
@@ -92,6 +96,7 @@ export default function MortalidadeScreen() {
       </FadeIn>
       {summary ? (
         <FadeIn>
+          <LotGroupPicker lotId={summary.lot.id} value={group.pastureId} onChange={setGroupId} />
           <Field label="Cabeças" error={headsText ? headsError : null}>
             <TextField keyboardType="number-pad" suffix="cab." value={headsText} onChangeText={setHeadsText} />
           </Field>

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { IllustrationHeader } from '@/components/illustration-header';
-import { FarmPicker, LotPicker } from '@/components/pickers';
+import { FarmPicker, LotGroupPicker, LotPicker, useLotGroup } from '@/components/pickers';
 import { Note } from '@/components/ui/controls';
 import { DateField, Field, MoneyField, TextField } from '@/components/ui/form';
 import { Card, Divider, KV, Screen, Section } from '@/components/ui/layout';
@@ -30,21 +30,25 @@ export default function VendaScreen() {
   const [carcassText, setCarcassText] = useState(initial ? formatNumber(initial.payload.carcassKg, 1) : '');
   const [priceCents, setPriceCents] = useState(initial?.payload.pricePerArrobaCents ?? 0);
   const [deductionsCents, setDeductionsCents] = useState(initial?.payload.deductionsCents ?? 0);
+  const [groupId, setGroupId] = useState<string | null>(initial?.payload.pastureId ?? null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Entry | null>(null);
 
   const summary = lotId ? app.lotSummary(lotId) : undefined;
   const finance = summary ? app.canSeeFinance(summary.lot.operationId) : false;
+  const group = useLotGroup(lotId, groupId);
+  const available = group.split ? (group.heads ?? 0) : (summary?.headsCurrent ?? 0);
   const heads = parseInteger(headsText);
   const carcassKg = parseDecimal(carcassText);
   const headsError =
-    summary && headsText && (heads === null || heads <= 0 || heads > summary.headsCurrent)
-      ? `De 1 a ${summary.headsCurrent} cabeças (saldo confirmado).`
+    summary && headsText && (heads === null || heads <= 0 || heads > available)
+      ? `De 1 a ${available} cabeças (saldo confirmado${group.split ? ' no pasto' : ''}).`
       : null;
   const carcassError = carcassText && (carcassKg === null || carcassKg <= 0) ? 'Informe o peso total de carcaça.' : null;
   const valid =
     summary !== undefined &&
     summary.lot.farmId === farmId &&
+    (!group.split || group.pastureId !== null) &&
     buyer.trim() !== '' &&
     heads !== null &&
     !headsError &&
@@ -71,7 +75,7 @@ export default function VendaScreen() {
     const entry = await app.saveEntry(
       {
         kind: 'venda',
-        payload: { lotId: summary.lot.id, buyer: buyer.trim(), heads, carcassKg, pricePerArrobaCents: priceCents, deductionsCents },
+        payload: { lotId: summary.lot.id, buyer: buyer.trim(), heads, carcassKg, pricePerArrobaCents: priceCents, deductionsCents, pastureId: group.pastureId },
         operationId: farm.operationId,
         farmId: farm.id,
         title: `Venda de ${heads} cabeças — Origem ${summary.lot.code}`,
@@ -112,6 +116,7 @@ export default function VendaScreen() {
       </FadeIn>
       {summary ? (
         <FadeIn>
+          <LotGroupPicker lotId={summary.lot.id} value={group.pastureId} onChange={setGroupId} title="De qual pasto saem os animais?" />
           <Field label="Frigorífico">
             <TextField value={buyer} onChangeText={setBuyer} placeholder="Frigorífico Vale do Rio" />
           </Field>

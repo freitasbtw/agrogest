@@ -19,6 +19,14 @@ export function formatGmd(summary: LotSummary): string {
   return `${summary.gmdEstimated ? '≈' : ''}${formatNumber(summary.gmdKg, 2)} kg/dia`;
 }
 
+/** Onde os animais do lote estão hoje: "Pasto 01" ou "Pasto 01 (25) · Pasto 02 (15)". */
+export function pastureLabel(app: Pick<ReturnType<typeof useApp>, 'lotGroups' | 'pastureName'>, summary: LotSummary): string {
+  const groups = app.lotGroups(summary.lot.id);
+  if (groups.length === 0) return summary.headsCurrent > 0 ? summary.lot.managementGroup : 'Sem animais';
+  if (groups.length === 1) return app.pastureName(groups[0].pastureId);
+  return groups.map((g) => `${app.pastureName(g.pastureId)} (${g.heads})`).join(' · ');
+}
+
 export function weightLabel(summary: LotSummary): string {
   const w = summary.lastWeighing;
   return `${w.method === 'estimado' ? '≈' : ''}${formatNumber(w.kg)} kg ${w.method === 'estimado' ? 'estimado' : 'medido'}`;
@@ -98,7 +106,7 @@ export function LotRow({ summary }: { summary: LotSummary }) {
       subtitle={
         <View style={styles.sub}>
           <AppText variant="caption" tone="muted" numberOfLines={1}>
-            {lot.category} · {lot.managementGroup}
+            {lot.category} · {pastureLabel(app, summary)}
           </AppText>
           {active ? (
             <AppText variant="caption" tone="muted" numeric numberOfLines={1}>
