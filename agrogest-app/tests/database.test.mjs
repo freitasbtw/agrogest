@@ -5,7 +5,8 @@ import { after, before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../apps/mobile/src/db/schema.ts';
-import { insertInvite, insertLot, loadSnapshot, setLotTransfer, saveFarm, setFarmBoundary, setLotLocation } from '../apps/mobile/src/db/repo.ts';
+import { insertInvite, insertLot, loadSnapshot, setLotTransfer, saveFarm, savePasture, setFarmBoundary, setLotLocation } from '../apps/mobile/src/db/repo.ts';
+import { legacyPastureId } from '../apps/mobile/src/domain/pasture.ts';
 
 // Real PostgreSQL execution in WASM. The Auth schema is a fixture, so these
 // tests prove SQL authorization/invariants, not hosted GoTrue or network races.
@@ -52,9 +53,9 @@ test('SQLite upgrade preserves existing v2 lots and creates the durable outbox',
   db.exec("create table settings(key text primary key,value text); insert into settings values('sentinel','keep'); create table farms(id text primary key); create table lots(id text primary key); insert into lots values('existing'); create table invites(id text primary key); pragma user_version=2;");
   await migrate(sqliteAdapter(db));
   assert.equal(db.prepare("select value from settings where key='sentinel'").get().value, 'keep');
-  assert.equal(db.prepare('pragma user_version').get().user_version, 7);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 8);
   assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 0);
-  assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]', location: null, transfer: '{}' });
+  assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]', location: null, transfer: '{}', pasture_id: null });
   await migrate(sqliteAdapter(db)); // Reopening a migrated database is safe.
   db.close();
 });
@@ -86,7 +87,7 @@ test('SQLite v4 upgrade adds the farm boundary and lot location', async () => {
   db.exec("create table farms(id text primary key, name text, operation_id text, pasture_rent_cents integer, city text); insert into farms values('f','Fazenda','op',0,null); create table lots(id text primary key, gta_numbers text, invoice_numbers text); insert into lots values('l','[]','[]'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); create table invites(id text primary key); pragma user_version=4;");
   const adapter = sqliteAdapter(db);
   await migrate(adapter);
-  assert.equal(db.prepare('pragma user_version').get().user_version, 7);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 8);
   assert.equal(db.prepare('select payload from cloud_outbox').get().payload, 'keep');
   const ring = [[-54.6, -20.45], [-54.59, -20.45], [-54.59, -20.44], [-54.6, -20.45]];
   await setFarmBoundary(adapter, 'f', ring);
@@ -384,4 +385,203 @@ test('SQLite v6 upgrade preserves the outbox and round-trips both sides of a tra
   assert.equal(snapshot.lots.find(l=>l.id==='to').transfer.incoming.weightMethod,'estimado');
   assert.equal(db.prepare('select id from cloud_outbox').get().id,'pending');
   db.close();
+});
+
+test('SQLite v7 upgrade converts free-text pastures into farm pastures without losing the text', async () => {
+  const db = new DatabaseSync(':memory:');
+  const adapter = sqliteAdapter(db);
+  await migrate(adapter);
+  const base = { code: '001', operationId: 'op', farmId: 'farm', supplier: '', category: 'Bois', purchasedAt: '2026-10-01', headsPurchased: 10,
+    entryWeightKg: 300, purchaseCents: 100, commissionCents: 0, freightCents: 0 };
+  await insertLot(adapter, { ...base, id: 'a', managementGroup: 'Pasto do Córrego' });
+  await insertLot(adapter, { ...base, id: 'b', code: '002', managementGroup: ' pasto  do corrego ' });
+  await insertLot(adapter, { ...base, id: 'c', code: '003', managementGroup: 'Piquete 3' });
+  await insertLot(adapter, { ...base, id: 'd', code: '004', farmId: 'other', managementGroup: 'Piquete 3' });
+  db.exec("alter table lots drop column pasture_id; drop table pastures; insert into cloud_outbox values('pending','create_lot','{}','2026-10-19',null); pragma user_version=7;");
+  await migrate(adapter);
+  await migrate(adapter); // Reopening is idempotent.
+  const snapshot = await loadSnapshot(adapter);
+  const lot = (id) => snapshot.lots.find((l) => l.id === id);
+  assert.equal(lot('a').pastureId, legacyPastureId('farm', 'Pasto do Córrego'));
+  assert.equal(lot('b').pastureId, lot('a').pastureId);
+  assert.notEqual(lot('c').pastureId, lot('d').pastureId);
+  assert.equal(lot('b').managementGroup, ' pasto  do corrego ');
+  assert.equal(snapshot.pastures.length, 3);
+  const converted = snapshot.pastures.find((p) => p.id === lot('a').pastureId);
+  assert.deepEqual({ name: converted.name, area: converted.areaHa, forage: converted.forage, legacy: converted.legacy, active: converted.active },
+    { name: 'Pasto do Córrego', area: null, forage: '', legacy: true, active: true });
+  assert.equal(db.prepare('select id from cloud_outbox').get().id, 'pending');
+  await savePasture(adapter, { ...converted, areaHa: 20, forage: 'Brachiaria', legacy: false });
+  assert.equal((await loadSnapshot(adapter)).pastures.find((p) => p.id === converted.id).areaHa, 20);
+  db.close();
+});
+
+test('pastures and moves: registry, legacy conversion, balances per pasture, approvals and projection', async (t) => {
+  const farmA = { id: randomUUID(), operationId: randomUUID(), name: 'Fazenda pastos', city: null, pastureRentCents: 0 };
+  const op = farmA.operationId;
+  await command(alice, 'create_farm', farmA);
+  const today = (await pg.query("select to_char(clock_timestamp() at time zone 'America/Sao_Paulo','YYYY-MM-DD') as day")).rows[0].day;
+  const p1 = { id: randomUUID(), operationId: op, farmId: farmA.id, name: 'Pasto 01', areaHa: 20, forage: 'Brachiaria', notes: '' };
+  const p2 = { ...p1, id: randomUUID(), name: 'Pasto 02', areaHa: 12.5, forage: 'Mombaça' };
+  const p3 = { ...p1, id: randomUUID(), name: 'Pasto 03', areaHa: 5 };
+  const lotData = { id: randomUUID(), operationId: op, farmId: farmA.id, code: 'P-001', managementGroup: 'Pasto 01', pastureId: p1.id, supplier: '',
+    category: 'Novilhas', purchasedAt: '2026-10-01', headsPurchased: 40, entryWeightKg: 200, purchaseCents: 100000, commissionCents: 0, freightCents: 0 };
+  const moveId = () => randomUUID();
+  const move = (heads, from = p1.id, to = p2.id, occurredAt = today, id = moveId()) => ({ id, operationId: op, farmId: farmA.id, submit: true, expectedVersion: null,
+    entry: { kind: 'manejo', title: 'Movimentação', amountCents: null, occurredAt, payload: { lotId: lotData.id, fromPastureId: from, toPastureId: to, heads, notes: '' } } });
+
+  await t.test('partners register pastures; names are unique per farm and area/forage are validated', async () => {
+    const id = randomUUID();
+    const saved = await command(alice, 'create_pasture', p1, id);
+    assert.deepEqual({ name: saved.name, area: saved.areaHa, forage: saved.forage, active: saved.active }, { name: 'Pasto 01', area: 20, forage: 'Brachiaria', active: true });
+    assert.deepEqual(await command(alice, 'create_pasture', p1, id), saved);
+    await command(alice, 'create_pasture', p2);
+    await command(alice, 'create_pasture', p3);
+    await assert.rejects(command(alice, 'create_pasture', { ...p1, id: randomUUID(), name: ' pasto  01 ' }), /Já existe um pasto/);
+    await assert.rejects(command(alice, 'create_pasture', { ...p1, id: randomUUID(), name: 'Sem área', areaHa: 0 }), /área/);
+    await assert.rejects(command(alice, 'create_pasture', { ...p1, id: randomUUID(), name: 'Sem área', areaHa: '20' }), /área/);
+    await assert.rejects(command(alice, 'create_pasture', { ...p1, id: randomUUID(), name: 'Sem capim', forage: ' ' }), /capim/);
+    await assert.rejects(command(alice, 'create_pasture', { ...p1, id: randomUUID(), name: 'Outra fazenda', farmId: farm }), /Fazenda fora/);
+    await assert.rejects(command(outsider, 'create_pasture', { ...p1, id: randomUUID(), name: 'Intruso' }), /Sem acesso/);
+    assert.deepEqual((await workspace(alice)).pastures.filter((p) => p.farmId === farmA.id).map((p) => p.name), ['Pasto 01', 'Pasto 02', 'Pasto 03']);
+    assert.equal((await workspace(bob)).pastures.some((p) => p.farmId === farmA.id), false);
+  });
+
+  await t.test('lots reference an active pasture of their farm; old clients get a converted pasture', async () => {
+    await assert.rejects(command(alice, 'create_lot', { ...lotData, pastureId: randomUUID() }), /pasto ativo/);
+    const created = await command(alice, 'create_lot', lotData);
+    assert.equal(created.pastureId, p1.id);
+    const legacy = await command(alice, 'create_lot', { ...lotData, id: randomUUID(), code: 'P-OLD', pastureId: undefined, managementGroup: 'Retiro Velho' });
+    assert.equal(legacy.pastureId, legacyPastureId(farmA.id, 'Retiro Velho'));
+    const converted = (await workspace(alice)).pastures.find((p) => p.id === legacy.pastureId);
+    assert.deepEqual({ area: converted.areaHa, forage: converted.forage, legacy: converted.legacy }, { area: null, forage: '', legacy: true });
+    // A second old lot with the same text reuses the converted pasture.
+    const again = await command(alice, 'create_lot', { ...lotData, id: randomUUID(), code: 'P-OLD2', pastureId: undefined, managementGroup: 'retiro  velho' });
+    assert.equal(again.pastureId, legacy.pastureId);
+  });
+
+  await t.test('employees move animals; partial and total moves keep the economic lot intact', async () => {
+    const invitation = randomUUID();
+    await command(alice, 'invite', { id: invitation, operationId: op, name: 'Campo', contact: `${employee}@example.invalid`, role: 'funcionario', sharePct: null });
+    await command(employee, 'accept_invite', { id: invitation });
+    await assert.rejects(command(employee, 'create_pasture', { ...p1, id: randomUUID(), name: 'Pasto do funcionário' }), /exige um sócio/);
+    const partial = move(15);
+    const sent = await command(employee, 'save_entry', partial);
+    assert.equal(sent.status, 'aguardando_aprovacao');
+    // The author cannot approve; the partner can, and replays do not duplicate the effect.
+    const decision = { id: partial.id, operationId: op, expectedVersion: 1, decision: 'aprovar', note: '' };
+    await assert.rejects(command(employee, 'decide_entry', decision), /outra pessoa/);
+    const decisionId = randomUUID();
+    const approved = await command(alice, 'decide_entry', decision, decisionId);
+    assert.equal(approved.status, 'aprovado');
+    assert.deepEqual(await command(alice, 'decide_entry', decision, decisionId), approved);
+    const lotNow = (await workspace(alice)).lots.find((l) => l.id === lotData.id);
+    assert.deepEqual({ heads: lotNow.headsPurchased, cost: lotNow.purchaseCents, pasture: lotNow.pastureId }, { heads: 40, cost: 100000, pasture: p1.id });
+    // Employees see every move of the operation, not only their own.
+    const byAlice = move(5, p2.id, p3.id);
+    await command(alice, 'save_entry', byAlice);
+    assert.ok((await workspace(employee)).entries.some((e) => e.id === byAlice.id));
+  });
+
+  await t.test('moves above the pasture balance, invalid pastures and future dates are refused or conflict', async () => {
+    const replay = async (sql) => (await pg.query(sql)).rows[0];
+    const balance = async (reserve) => (await replay(`select private.lot_pasture_replay('${op}','${lotData.id}',null,null,${reserve}) as r`)).r.heads;
+    assert.deepEqual(await balance(false), { [p1.id]: 25, [p2.id]: 15 });
+    assert.deepEqual(await balance(true), { [p1.id]: 25, [p2.id]: 10, [p3.id]: 5 });
+    const tooMany = await command(alice, 'save_entry', move(26));
+    assert.equal(tooMany.status, 'conflito');
+    assert.match(tooMany.conflictReason, /Pasto 01 tem 25 cabeças deste lote; a movimentação pede 26/);
+    await assert.rejects(command(alice, 'save_entry', move(1, p1.id, p1.id)), /diferente/);
+    await assert.rejects(command(alice, 'save_entry', move(1, p1.id, randomUUID())), /desta fazenda/);
+    await assert.rejects(command(alice, 'save_entry', move(1, p1.id, p2.id, '2999-01-01')), /data futura/);
+    const before = await command(alice, 'save_entry', move(1, p1.id, p2.id, '2026-09-30'));
+    assert.equal(before.status, 'conflito');
+    assert.match(before.conflictReason, /anterior à entrada/);
+  });
+
+  await t.test('two devices cannot reserve the same heads, and approval rechecks confirmed history', async () => {
+    const first = move(20, p1.id, p3.id);
+    const second = move(20, p1.id, p2.id);
+    const [a, b] = await Promise.all([command(employee, 'save_entry', first), command(employee, 'save_entry', second)]);
+    assert.deepEqual([a.status, b.status].sort(), ['aguardando_aprovacao', 'conflito']);
+    const accepted = a.status === 'aguardando_aprovacao' ? first : second;
+    await command(alice, 'decide_entry', { id: accepted.id, operationId: op, expectedVersion: 1, decision: 'aprovar', note: '' });
+    assert.equal((await workspace(alice)).entries.find((e) => e.id === accepted.id).status, 'aprovado');
+  });
+
+  await t.test('exits and weighings tied to a pasture must fit that group; retroactive moves cannot break later history', async () => {
+    const heads = (await pg.query(`select private.lot_pasture_replay('${op}','${lotData.id}',null,null,false) as r`)).rows[0].r.heads;
+    const p1Heads = heads[p1.id];
+    const death = { id: randomUUID(), operationId: op, farmId: farmA.id, submit: true, expectedVersion: null,
+      entry: { kind: 'mortalidade', title: 'Baixa', amountCents: null, occurredAt: today, payload: { lotId: lotData.id, heads: p1Heads + 1, cause: 'Doença', notes: '', pastureId: p1.id } } };
+    const conflict = await command(alice, 'save_entry', death);
+    assert.equal(conflict.status, 'conflito');
+    assert.match(conflict.conflictReason, /Pasto 01 tem/);
+    const weighing = { id: randomUUID(), operationId: op, farmId: farmA.id, submit: true, expectedVersion: null,
+      entry: { kind: 'pesagem', title: 'Pesagem', amountCents: null, occurredAt: today, payload: { lotId: lotData.id, method: 'medido', avgWeightKg: 230, headsWeighed: 5, notes: '', pastureId: randomUUID() } } };
+    await assert.rejects(command(alice, 'save_entry', weighing), /não é desta fazenda/);
+    // Lot edits are checked against the moves: fewer heads than already moved out of Pasto 01 is refused.
+    const current = (await workspace(alice)).lots.find((l) => l.id === lotData.id);
+    await assert.rejects(command(alice, 'update_lot', { ...current, previous: current, headsPurchased: 10 }), /Revise as movimentações/);
+    await assert.rejects(command(alice, 'update_lot', { ...current, previous: current, pastureId: p2.id }), /Revise as movimentações/);
+    // An old client that does not send the pasture cannot silently clear it.
+    const { pastureId, ...withoutPasture } = current;
+    await assert.rejects(command(alice, 'update_lot', { ...withoutPasture, previous: withoutPasture, supplier: 'Antigo' }), /mudou em outro aparelho/);
+    assert.equal(pastureId, p1.id);
+  });
+
+  await t.test('editing a pasture detects conflicts, renames the lot text and cannot inactivate an occupied pasture', async () => {
+    const stored = (await workspace(alice)).pastures.find((p) => p.id === p1.id);
+    const previous = { name: stored.name, areaHa: stored.areaHa, forage: stored.forage, notes: stored.notes, active: stored.active };
+    const edit = { id: p1.id, operationId: op, name: 'Pasto 01 - Baixada', areaHa: 22, forage: 'Brachiaria', notes: 'Cocho novo', active: true, previous };
+    await assert.rejects(command(employee, 'update_pasture', edit), /exige um sócio/);
+    await assert.rejects(command(alice, 'update_pasture', { ...edit, previous: { ...previous, areaHa: 21 } }), /mudou em outro aparelho/);
+    await assert.rejects(command(alice, 'update_pasture', { ...edit, name: 'Pasto 02' }), /Já existe um pasto/);
+    const renamed = await command(alice, 'update_pasture', edit);
+    assert.equal(renamed.name, 'Pasto 01 - Baixada');
+    assert.equal((await workspace(alice)).lots.find((l) => l.id === lotData.id).managementGroup, 'Pasto 01 - Baixada');
+    const next = { name: renamed.name, areaHa: renamed.areaHa, forage: renamed.forage, notes: renamed.notes, active: true };
+    await assert.rejects(command(alice, 'update_pasture', { ...edit, previous: next, active: false }), /Mova os animais/);
+    // An empty pasture can be inactivated; it keeps its history and cannot receive animals.
+    const empty = { ...p1, id: randomUUID(), name: 'Pasto vazio' };
+    const saved = await command(alice, 'create_pasture', empty);
+    const inactive = await command(alice, 'update_pasture', { ...empty, active: false,
+      previous: { name: saved.name, areaHa: saved.areaHa, forage: saved.forage, notes: saved.notes, active: true } });
+    assert.equal(inactive.active, false);
+    await assert.rejects(command(alice, 'save_entry', move(1, p1.id, empty.id)), /inativo/);
+    await assert.rejects(command(alice, 'create_lot', { ...lotData, id: randomUUID(), code: 'P-INATIVO', pastureId: empty.id }), /pasto ativo/);
+    assert.ok((await workspace(alice)).pastures.some((p) => p.id === empty.id && !p.active));
+  });
+
+  await t.test('the server conversion is idempotent and matches the app id for existing lots', async () => {
+    const legacyLot = randomUUID();
+    await pg.query(`insert into private.lots(id, operation_id, farm_id, data) values ($1, $2, $3, $4)`,
+      [legacyLot, op, farmA.id, JSON.stringify({ id: legacyLot, operationId: op, farmId: farmA.id, code: 'ANTIGO', managementGroup: 'Várzea Funda', headsPurchased: 3, purchasedAt: '2026-10-01' })]);
+    const migration = (await readdir(new URL('../supabase/migrations/', import.meta.url))).find((name) => name.endsWith('_pastures_manejo.sql'));
+    const sql = await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8');
+    const backfill = sql.slice(sql.indexOf('do $$'), sql.indexOf('end $$;', sql.indexOf('do $$')) + 'end $$;'.length);
+    await pg.exec(backfill);
+    await pg.exec(backfill);
+    const data = (await pg.query('select data from private.lots where id = $1', [legacyLot])).rows[0].data;
+    assert.equal(data.pastureId, legacyPastureId(farmA.id, 'Várzea Funda'));
+    assert.equal(data.managementGroup, 'Várzea Funda');
+    assert.equal((await pg.query('select count(*)::int as n from private.pastures where farm_id = $1 and name_key = private.pasture_key($2)', [farmA.id, 'Várzea Funda'])).rows[0].n, 1);
+  });
+
+  await t.test('a farm transfer lands in an active pasture of the destination farm', async () => {
+    const target = { id: randomUUID(), operationId: randomUUID(), name: 'Destino pastos', city: null, pastureRentCents: 0 };
+    await command(alice, 'create_farm', target);
+    const arrival = { id: randomUUID(), operationId: target.operationId, farmId: target.id, name: 'Chegada', areaHa: 30, forage: 'Tanzânia', notes: '' };
+    await command(alice, 'create_pasture', arrival);
+    const source = { ...lotData, id: randomUUID(), code: 'P-TRANSF', purchasedAt: today };
+    await command(alice, 'create_lot', source);
+    const payload = { id: source.id, operationId: op, sourceFarmId: farmA.id, destinationFarmId: target.id, destinationLotId: randomUUID(),
+      code: 'P-RECEBIDO', managementGroup: 'Chegada', pastureId: p1.id, date: today, expectedHeads: 40, expectedCostCents: 100000, expectedWeightKg: 200 };
+    await assert.rejects(command(alice, 'transfer_lot', payload), /pasto ativo da fazenda de destino/);
+    const requestId = randomUUID();
+    const moved = await command(alice, 'transfer_lot', { ...payload, pastureId: arrival.id }, requestId);
+    assert.equal(moved.lot.pastureId, arrival.id);
+    assert.deepEqual(await command(alice, 'transfer_lot', { ...payload, pastureId: arrival.id }, requestId), moved);
+    assert.equal((await workspace(alice)).lots.find((l) => l.id === payload.destinationLotId).pastureId, arrival.id);
+  });
 });
