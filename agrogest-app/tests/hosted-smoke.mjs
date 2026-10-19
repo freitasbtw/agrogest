@@ -94,4 +94,28 @@ const approved = await command(reviewer, 'decide_entry', decision);
 assert.equal(approved.status, 'aprovado');
 await assert.rejects(command(reviewer, 'decide_entry', decision), /não aguarda/);
 assert.equal((await workspace(outsider)).entries.length, 0);
-console.log(JSON.stringify({ passed: true, checks: ['real password login', 'anonymous denial', 'concurrent UUID replay', 'tenant isolation', 'verified invite recipient', 'employee redaction', 'concurrent head reservation', 'separate author approval', 'stale revision denial'], operation: fixture.operation, users: fixture.users.map(u => u.id) }));
+// Issue #43: two accounts on independent connections move the same heads between pastures.
+const pasture = (name) => ({ id: randomUUID(), operationId: fixture.operation, farmId: fixture.farm, name, areaHa: 20, forage: 'Brachiaria', notes: '' });
+const [p1, p2, p3] = [pasture('QA Pasto 01'), pasture('QA Pasto 02'), pasture('QA Pasto 03')];
+for (const p of [p1, p2, p3]) await command(owner, 'create_pasture', p);
+await assert.rejects(command(employee, 'create_pasture', pasture('QA funcionário')), /sócio/);
+const movedLot = randomUUID();
+await command(owner, 'create_lot', { id: movedLot, operationId: fixture.operation, farmId: fixture.farm, code: 'QA002', managementGroup: p1.name,
+  pastureId: p1.id, supplier: '', category: 'Novilhas', purchasedAt: '2026-10-01', headsPurchased: 20, entryWeightKg: 200,
+  purchaseCents: 100000, commissionCents: 0, freightCents: 0 });
+const move = (to) => ({ id: randomUUID(), operationId: fixture.operation, farmId: fixture.farm, submit: true, expectedVersion: null,
+  entry: { kind: 'manejo', title: 'QA mudança de pasto', amountCents: null, occurredAt: '2026-10-18',
+    payload: { lotId: movedLot, fromPastureId: p1.id, toPastureId: to, heads: 15, notes: '' } } });
+const moveRequests = [move(p2.id), move(p3.id)];
+const moves = await Promise.all([command(employee, 'save_entry', moveRequests[0]), command(partner, 'save_entry', moveRequests[1])]);
+assert.deepEqual(moves.map(e => e.status).sort(), ['aguardando_aprovacao', 'conflito']);
+assert.match(moves.find(e => e.status === 'conflito').conflictReason, /QA Pasto 01 tem 5 cabeças/);
+const accepted = moves.find(e => e.status === 'aguardando_aprovacao');
+const moveDecision = { id: accepted.id, operationId: fixture.operation, expectedVersion: 1, decision: 'aprovar', note: 'QA' };
+const decisionId = randomUUID();
+const approvedMove = await command(owner, 'decide_entry', moveDecision, decisionId);
+assert.equal(approvedMove.status, 'aprovado');
+assert.deepEqual(await command(owner, 'decide_entry', moveDecision, decisionId), approvedMove);
+assert.ok((await workspace(employee)).entries.some(e => e.id === accepted.id));
+assert.equal((await workspace(owner)).lots.find(l => l.id === movedLot).headsPurchased, 20);
+console.log(JSON.stringify({ passed: true, checks: ['real password login', 'anonymous denial', 'concurrent UUID replay', 'tenant isolation', 'verified invite recipient', 'employee redaction', 'concurrent head reservation', 'separate author approval', 'stale revision denial', 'pasture registry by partner', 'concurrent pasture moves', 'move approval replay'], operation: fixture.operation, users: fixture.users.map(u => u.id) }));
