@@ -19,7 +19,7 @@ const LEAFLET_JS_SRI = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
  * Sem chave, usa o endpoint público da Esri (bom para o protótipo). Com a chave do ArcGIS Location
  * Platform (plano grátis), usa o endpoint licenciado para uso comercial.
  */
-function satelliteUrl(apiKey: string | undefined): string {
+export function satelliteUrl(apiKey: string | undefined): string {
   return apiKey
     ? `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=${encodeURIComponent(apiKey)}`
     : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';

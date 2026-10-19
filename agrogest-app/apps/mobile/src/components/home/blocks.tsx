@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Polygon } from 'react-native-svg';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/cattle-icon';
+import { SatellitePreview } from '@/components/farm-map/satellite-preview';
 import { formatGmd, weightLabel } from '@/components/rows';
 import { Badge, Chip, ChipRow } from '@/components/ui/controls';
 import { Card, Group, ListRow, Section } from '@/components/ui/layout';
@@ -11,7 +11,7 @@ import { haptics } from '@/components/ui/motion';
 import { AppText, Icon, type IconName } from '@/components/ui/text';
 import { daysBetween, monthTitle } from '@/domain/dates';
 import { formatCents, formatCentsCompact, formatNumber, plural } from '@/domain/format';
-import { bounds, formatHectares, openRing, ringAreaHa, type Position } from '@/domain/geo';
+import { formatHectares, ringAreaHa } from '@/domain/geo';
 import { monthSummary, staleLots, summarizeHerd, type LotSummary } from '@/domain/lot-metrics';
 import type { Farm } from '@/domain/types';
 import { useApp } from '@/state/app-state';
@@ -49,16 +49,16 @@ export function HerdToday() {
   return (
     <Section title="Rebanho hoje" action={{ label: 'Ver lotes', onPress: () => router.navigate('/rebanho') }}>
       <MetricGrid>
-        <Metric label="Cabeças" value={formatNumber(herd.heads)} hint={plural(herd.activeLots, 'lote ativo', 'lotes ativos')} />
+        <Metric label="Cabeças" value={formatNumber(herd.heads)} hint={plural(herd.activeLots, 'lote', 'lotes')} />
         <Metric
           label="Peso médio"
           value={herd.avgWeightKg === null ? '—' : `${approx}${formatNumber(herd.avgWeightKg)} kg`}
           hint="por cabeça"
         />
         <Metric
-          label="Ganho diário"
+          label="Ganho/dia"
           value={herd.avgGmdKg === null ? '—' : `${approx}${formatNumber(herd.avgGmdKg, 2)} kg`}
-          hint={herd.avgGmdKg === null ? 'após a 1ª pesagem' : 'média do rebanho'}
+          hint={herd.avgGmdKg === null ? 'sem pesagem' : 'média'}
         />
       </MetricGrid>
     </Section>
@@ -157,48 +157,18 @@ function LotLine({ s, stale, today }: { s: LotSummary; stale: boolean; today: st
   );
 }
 
-/** Contorno da fazenda em SVG: funciona sem internet e não carrega o satélite na home. */
-function Outline({ boundary, pins, width, height }: { boundary: Position[]; pins: Position[]; width: number; height: number }) {
-  const p = usePalette();
-  const ring = openRing(boundary);
-  const box = bounds([...ring, ...pins]);
-  if (!box) return null;
-  const [w, s, e, n] = box;
-  // Equirretangular com correção do cosseno: proporção fiel na escala de uma fazenda.
-  const k = Math.cos((((s + n) / 2) * Math.PI) / 180);
-  const spanX = Math.max((e - w) * k, 1e-9);
-  const spanY = Math.max(n - s, 1e-9);
-  const pad = 10;
-  const scale = Math.min((width - pad * 2) / spanX, (height - pad * 2) / spanY);
-  const ox = (width - spanX * scale) / 2;
-  const oy = (height - spanY * scale) / 2;
-  const project = ([lng, lat]: Position) => [ox + (lng - w) * k * scale, oy + (n - lat) * scale] as const;
-  return (
-    <Svg width={width} height={height}>
-      <Polygon
-        points={ring.map((pt) => project(pt).join(',')).join(' ')}
-        fill={p.accentSoft}
-        stroke={p.accent}
-        strokeWidth={2.5}
-        strokeLinejoin="round"
-      />
-      {pins.map((pt, i) => {
-        const [x, y] = project(pt);
-        return <Circle key={i} cx={x} cy={y} r={5} fill={p.highlight} stroke={p.surface} strokeWidth={2} />;
-      })}
-    </Svg>
-  );
-}
-
 /** Mapa da fazenda na home: contorno, hectares e lotes posicionados. Toque abre o satélite. */
 export function FarmMapCard() {
   const app = useApp();
   const p = usePalette();
-  const [width, setWidth] = useState(0);
+  // Largura estimada pela tela até o onLayout medir de verdade (a animação de entrada pode atrasá-lo).
+  const { width: windowWidth } = useWindowDimensions();
+  const [measured, setWidth] = useState(0);
+  const width = measured || Math.min(windowWidth, 640) - 2 * (space.lg + 4) - 2 * space.md;
   const farm: Farm | undefined = app.contextFarm ?? app.scopedFarms.find((f) => f.boundary) ?? app.scopedFarms[0];
   if (!farm) return null;
   const lots = app.farmLotSummaries(farm.id).filter((s) => s.headsCurrent > 0);
-  const pins = lots.map((s) => s.lot.location).filter((pt): pt is Position => !!pt);
+  const pins = lots.flatMap((s) => (s.lot.location ? [{ position: s.lot.location, category: s.lot.category }] : []));
   const partner = app.canSeeFinance(farm.operationId);
   const open = () => {
     haptics.tap();
@@ -229,7 +199,7 @@ export function FarmMapCard() {
         onPress={open}
         style={({ pressed }) => [styles.mapCard, { backgroundColor: p.surface, borderColor: p.border, opacity: pressed ? 0.85 : 1 }]}>
         <View style={[styles.mapCanvas, { backgroundColor: p.fill }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-          {width > 0 ? <Outline boundary={farm.boundary} pins={pins} width={width} height={150} /> : null}
+          {width > 0 ? <SatellitePreview boundary={farm.boundary} pins={pins} width={width} height={170} /> : null}
         </View>
         <View style={styles.between}>
           <View style={styles.flex}>
@@ -333,7 +303,7 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth },
   lotIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 3 },
   mapCard: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.md, gap: space.md },
-  mapCanvas: { height: 150, borderRadius: radius.lg, overflow: 'hidden' },
+  mapCanvas: { height: 170, borderRadius: radius.lg, overflow: 'hidden' },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
   barLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, width: 68 },
   barTrack: { flex: 1, height: 12, borderRadius: 6, overflow: 'hidden' },
