@@ -18,11 +18,12 @@ const entries = [
   entry('mortalidade',{lotId:'source',heads:1},'2026-10-04','loss'),
   entry('pesagem',{lotId:'source',headsWeighed:7,avgWeightKg:350,method:'estimado'},'2026-10-05','weight'),
 ];
-const input = {destinationFarmId:'f2',code:'002',managementGroup:'Pasto novo',commandId:'request',destinationLotId:'received',expectedHeads:7,expectedCostCents:88000,expectedWeightKg:350,date:'2026-10-19'};
+const arrival = {id:'pd',farmId:'f2',operationId:'o2',name:'Pasto novo',areaHa:10,forage:'Brachiaria',notes:'',active:true,createdAt:'2026-10-01'};
+const input = {destinationFarmId:'f2',code:'002',managementGroup:'Pasto novo',pastureId:'pd',commandId:'request',destinationLotId:'received',expectedHeads:7,expectedCostCents:88000,expectedWeightKg:350,date:'2026-10-19'};
 
 test('a full transfer preserves total heads and invested capital without fabricating a sale or expense', () => {
   const before = summarizeLot(base,entries,300,'2026-10-19');
-  const result = prepareLotTransfer(before,sourceFarm,targetFarm,input);
+  const result = prepareLotTransfer(before,sourceFarm,targetFarm,input,arrival);
   const closed = summarizeLot({...base,transfer:result.sourceTransfer},entries,300,'2026-10-19');
   const received = summarizeLot(result.lot,[],500,'2026-10-19');
   assert.equal(closed.headsCurrent,0);
@@ -35,14 +36,15 @@ test('a full transfer preserves total heads and invested capital without fabrica
   const later = summarizeLot({...base,transfer:result.sourceTransfer},entries,300,'2026-11-19');
   assert.equal(later.pastureRentAccruedCents,closed.pastureRentAccruedCents);
   assert.equal(result.lot.transfer.incoming.sourceLotId,'source');
+  assert.equal(result.lot.pastureId,'pd');
 });
 
 test('the domain rejects same-farm, pending and stale transfer previews', () => {
   const summary = summarizeLot(base,entries,300,'2026-10-19');
-  assert.throws(()=>prepareLotTransfer(summary,sourceFarm,sourceFarm,input),/diferente/);
-  assert.throws(()=>prepareLotTransfer({...summary,pendingCount:1},sourceFarm,targetFarm,input),/pendentes/);
-  assert.throws(()=>prepareLotTransfer(summary,sourceFarm,targetFarm,{...input,expectedHeads:8}),/mudou/);
-  assert.throws(()=>prepareLotTransfer({...summary,lot:{...base,transfer:{outgoing:{}}}},sourceFarm,targetFarm,input),/já foi transferido/);
+  assert.throws(()=>prepareLotTransfer(summary,sourceFarm,sourceFarm,input,arrival),/diferente/);
+  assert.throws(()=>prepareLotTransfer({...summary,pendingCount:1},sourceFarm,targetFarm,input,arrival),/pendentes/);
+  assert.throws(()=>prepareLotTransfer(summary,sourceFarm,targetFarm,{...input,expectedHeads:8},arrival),/mudou/);
+  assert.throws(()=>prepareLotTransfer({...summary,lot:{...base,transfer:{outgoing:{}}}},sourceFarm,targetFarm,input,arrival),/já foi transferido/);
 });
 
 test('network snapshots cannot overwrite a transfer and a failed request releases the queue', async () => {

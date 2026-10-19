@@ -1,5 +1,6 @@
 import { approvalBlockReason, requiresApproval } from './approval';
 import { summarizeLot } from './lot-metrics';
+import { pastureConflict, RESERVING, CONFIRMED } from './pasture';
 import type {
   Decision,
   Entry,
@@ -9,6 +10,7 @@ import type {
   Lot,
   Membership,
   NfExtraction,
+  Pasture,
 } from './types';
 
 /** Simula o que o servidor teria em mãos ao validar comandos. */
@@ -17,6 +19,7 @@ export interface WorkflowContext {
   farms: Farm[];
   memberships: Membership[];
   entries: Entry[];
+  pastures: Pasture[];
   today: string;
   now: string;
 }
@@ -51,8 +54,19 @@ export function confirmedHeads(ctx: WorkflowContext, lotId: string, excludeEntry
   return summarizeLot(lot, entries, rent, ctx.today).headsCurrent;
 }
 
+/** Saldo por pasto: movimentações, baixas e pesagens precisam caber no grupo daquele pasto. */
+function pastureCheck(ctx: WorkflowContext, entry: Entry, reserve: boolean): string | null {
+  if (entry.kind !== 'manejo' && entry.kind !== 'mortalidade' && entry.kind !== 'venda' && entry.kind !== 'pesagem') return null;
+  const lot = ctx.lots.find((l) => l.id === entry.payload.lotId);
+  if (!lot) return null;
+  const name = (id: string) => ctx.pastures.find((p) => p.id === id)?.name ?? 'O pasto';
+  return pastureConflict(lot, ctx.entries, entry, reserve ? RESERVING : CONFIRMED, name);
+}
+
 /** Ao receber o comando: a baixa cabe no saldo, somando outras baixas já pendentes? (cenário E) */
 export function receiveConflict(ctx: WorkflowContext, entry: Entry): string | null {
+  const byPasture = pastureCheck(ctx, entry, true);
+  if (byPasture) return byPasture;
   const request = headsRequested(entry);
   if (!request) return null;
   const available = confirmedHeads(ctx, request.lotId, entry.id);
@@ -70,6 +84,8 @@ export function receiveConflict(ctx: WorkflowContext, entry: Entry): string | nu
 
 /** Na aprovação: o saldo confirmado ainda comporta a baixa? Nunca consolida saldo negativo (RN-12). */
 function approvalConflict(ctx: WorkflowContext, entry: Entry): string | null {
+  const byPasture = pastureCheck(ctx, entry, false);
+  if (byPasture) return byPasture;
   const request = headsRequested(entry);
   if (!request) return null;
   const available = confirmedHeads(ctx, request.lotId, entry.id);

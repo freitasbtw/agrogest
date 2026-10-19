@@ -15,9 +15,10 @@ export function lotEditLimits(lotId: string, entries: Entry[]): LotEditLimits {
   let latestPurchasedAt: string | null = null;
   for (const entry of entries) {
     if (!BINDING.includes(entry.status)) continue;
-    if (entry.kind !== 'pesagem' && entry.kind !== 'mortalidade' && entry.kind !== 'venda') continue;
+    if (entry.kind !== 'pesagem' && entry.kind !== 'mortalidade' && entry.kind !== 'venda' && entry.kind !== 'manejo') continue;
     if (entry.payload.lotId !== lotId) continue;
-    if (entry.kind !== 'pesagem') minHeads += entry.payload.heads;
+    // Movimentação entre pastos não tira cabeças do lote, mas fixa a data mínima.
+    if (entry.kind === 'mortalidade' || entry.kind === 'venda') minHeads += entry.payload.heads;
     if (latestPurchasedAt === null || entry.occurredAt < latestPurchasedAt) latestPurchasedAt = entry.occurredAt;
   }
   return { minHeads, latestPurchasedAt };

@@ -14,6 +14,18 @@ import { closeRing, isSimpleRing, isValidPosition, type Position } from '@/domai
 import { lotEditLimits, type LotEditLimits } from '@/domain/lot-edit';
 import { prepareLotTransfer, type TransferLotInput } from '@/domain/lot-transfer';
 import { entryLotIds, summarizeLot, type LotSummary } from '@/domain/lot-metrics';
+import {
+  buildPastureReports,
+  lotGroups as groupsOf,
+  lotTimelines,
+  pastureConflict,
+  pastureErrors,
+  RESERVING,
+  UNKNOWN_PASTURE,
+  type PastureFilter,
+  type PastureInput,
+  type PastureReportResult,
+} from '@/domain/pasture';
 import type {
   Decision,
   Entry,
@@ -24,6 +36,7 @@ import type {
   MemberRole,
   Mode,
   Operation,
+  Pasture,
   User,
 } from '@/domain/types';
 import {
@@ -120,6 +133,18 @@ interface AppContextValue {
   lotSummaries: LotSummary[];
   /** Lançamentos de todas as operações visíveis. */
   visibleEntries: Entry[];
+  /** Pastos das fazendas visíveis, ativos e inativos. */
+  pastures: Pasture[];
+  /** Pastos da fazenda; por padrão só os ativos. */
+  farmPastures: (farmId: string, includeInactive?: boolean) => Pasture[];
+  pasture: (id: string) => Pasture | undefined;
+  pastureName: (id: string | null | undefined) => string;
+  /** Grupos confirmados do lote por pasto, hoje. */
+  lotGroups: (lotId: string) => { pastureId: string; heads: number }[];
+  /** Ocupação, permanências e GMD por pasto nas fazendas pedidas. */
+  pastureReport: (farmIds: string[], filter: PastureFilter) => PastureReportResult;
+  /** Cadastra e edita pastos: só sócio da operação. */
+  canManagePastures: (operationId: string) => boolean;
   /** Convites pendentes das operações do usuário. */
   invites: Invite[];
   counts: { unsent: number; intents: number; toApprove: number; conflicts: number; drafts: number };
@@ -155,6 +180,8 @@ interface AppContextValue {
   updateFarm: (farmId: string, input: FarmInput) => Promise<void>;
   createLot: (input: LotInput) => Promise<Lot>;
   updateLot: (lotId: string, input: LotEditInput) => Promise<void>;
+  createPasture: (farmId: string, input: PastureInput) => Promise<Pasture>;
+  updatePasture: (pastureId: string, input: PastureInput) => Promise<void>;
   transferLot: (lotId: string, input: TransferLotInput) => Promise<Lot>;
   /** Contorno da fazenda no mapa; `null` apaga. Só sócio. */
   updateFarmBoundary: (farmId: string, boundary: Position[] | null) => Promise<void>;
@@ -268,7 +295,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     return <View style={[styles.loading, { backgroundColor: p.background }]} />;
   }
 
-  const { users, operations, memberships, farms, lots, entries, invites, settings } = snapshot;
+  const { users, operations, memberships, farms, pastures, lots, entries, invites, settings } = snapshot;
   const today = todayISO();
   const account = users.find((u) => u.id === (cloudEnabled ? cloudUser?.id : settings.accountId)) ?? null;
   const signedIn = account !== null;
@@ -283,6 +310,13 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   const scopedFarms = contextFarm ? [contextFarm] : visibleFarms;
   const scopedFarmIds = new Set(scopedFarms.map((f) => f.id));
   const visibleEntries = entries.filter((e) => visibleOperationIds.has(e.operationId));
+  const visiblePastures = pastures.filter((p) => visibleOperationIds.has(p.operationId));
+  const pastureName = (id: string | null | undefined) =>
+    !id || id === UNKNOWN_PASTURE ? 'Pasto não informado' : (pastures.find((p) => p.id === id)?.name ?? 'Pasto indisponível');
+  const visibleLots = lots.filter((l) => visibleOperationIds.has(l.operationId));
+  const timelines = lotTimelines(visibleLots, visibleEntries, pastureName);
+  /** Status que já contam ou vão contar: o app valida antes do servidor, como no lote. */
+  const binding: Entry['status'][] = [...RESERVING, 'aguardando_envio'];
 
   const summarize = (lotId: string) => {
     const lot = lots.find((l) => l.id === lotId);
@@ -321,6 +355,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     farms,
     memberships,
     entries,
+    pastures,
     today,
     now: nowISO(),
   });
@@ -380,6 +415,16 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     return farm.operationId;
   };
 
+  /** Pasto ativo da fazenda, para o lote entrar ou receber animais. */
+  const activePasture = (farmId: string, pastureId: string | null | undefined) => {
+    const found = pastures.find((p) => p.id === pastureId);
+    if (!found || found.farmId !== farmId) throw new Error('Escolha um pasto desta fazenda.');
+    if (!found.active) throw new Error(`${found.name} está inativo. Escolha um pasto ativo.`);
+    return found;
+  };
+
+  const canManagePastures = (operationId: string) => roleIn(operationId) === 'socio';
+
   const value: AppContextValue = {
     cloudMode: cloudEnabled,
     pendingCommands,
@@ -400,6 +445,23 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     scopedFarms,
     lotSummaries,
     visibleEntries,
+    pastures: visiblePastures,
+    farmPastures: (farmId, includeInactive = false) =>
+      visiblePastures
+        .filter((p) => p.farmId === farmId && (includeInactive || p.active))
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    pasture: (id) => pastures.find((p) => p.id === id),
+    pastureName,
+    lotGroups: (lotId) => groupsOf(timelines.get(lotId)),
+    pastureReport: (farmIds, filter) =>
+      buildPastureReports({
+        pastures: visiblePastures.filter((p) => farmIds.includes(p.farmId)),
+        lots: visibleLots.filter((l) => farmIds.includes(l.farmId)),
+        timelines,
+        today,
+        filter,
+      }),
+    canManagePastures,
     invites: invites.filter((i) => visibleOperationIds.has(i.operationId) || (cloudEnabled && i.contact === account?.email)),
     counts,
     defaultFarmId: contextFarm?.id ?? visibleFarms[0]?.id ?? '',
@@ -564,7 +626,8 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await reload();
     },
     createLot: async (input) => {
-      const lot: Lot = { id: randomUUID(), operationId: farmOperation(input.farmId), ...input };
+      const pasture = activePasture(input.farmId, input.pastureId);
+      const lot: Lot = { id: randomUUID(), operationId: farmOperation(input.farmId), ...input, managementGroup: pasture.name, pastureId: pasture.id };
       if (cloudEnabled) {
         if (roleIn(lot.operationId) !== 'socio') throw new Error('Peça a um sócio para cadastrar o lote.');
         await persistCloud('create_lot', { ...lot }, () => repo.insertLot(db, lot));
@@ -590,12 +653,91 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       if (lots.some((l) => l.id !== lotId && l.operationId === current.operationId && l.code.trim().toLowerCase() === code)) {
         throw new Error('Já existe outro lote com este código.');
       }
-      const lot: Lot = { ...current, ...input };
+      // Um pasto de entrada que foi inativado depois continua válido para quem não o troca.
+      const pasture =
+        input.pastureId && input.pastureId === current.pastureId
+          ? pastures.find((p) => p.id === input.pastureId)
+          : activePasture(current.farmId, input.pastureId);
+      const lot: Lot = { ...current, ...input, managementGroup: pasture?.name ?? input.managementGroup };
+      // Entrada, cabeças ou pasto de entrada não podem contradizer as movimentações já feitas.
+      const conflict = pastureConflict(lot, entries, null, binding, pastureName);
+      if (conflict) throw new Error(`${conflict} Revise as movimentações do lote antes de mudar a entrada.`);
       if (cloudEnabled) {
         await persistCloud('update_lot', { ...lot, previous: { ...current } }, () => repo.updateLot(db, lot));
         return;
       }
       await repo.updateLot(db, lot);
+      await reload();
+    },
+    createPasture: async (farmId, input) => {
+      const farm = farms.find((f) => f.id === farmId);
+      if (!farm) throw new Error('Fazenda não encontrada.');
+      if (!canManagePastures(farm.operationId)) throw new Error('Somente um sócio pode cadastrar pastos.');
+      const failure = Object.values(pastureErrors(input, pastures.filter((p) => p.farmId === farmId)))[0];
+      if (failure) throw new Error(failure);
+      const pasture: Pasture = {
+        id: randomUUID(),
+        operationId: farm.operationId,
+        farmId,
+        name: input.name.trim().replace(/\s+/g, ' '),
+        areaHa: input.areaHa,
+        forage: input.forage.trim(),
+        notes: input.notes.trim(),
+        active: true,
+        createdAt: nowISO(),
+      };
+      if (cloudEnabled) {
+        await persistCloud(
+          'create_pasture',
+          { id: pasture.id, operationId: pasture.operationId, farmId, name: pasture.name, areaHa: pasture.areaHa, forage: pasture.forage, notes: pasture.notes },
+          () => repo.savePasture(db, pasture),
+        );
+        return pasture;
+      }
+      await repo.savePasture(db, pasture);
+      await reload();
+      return pasture;
+    },
+    updatePasture: async (pastureId, input) => {
+      const current = pastures.find((p) => p.id === pastureId);
+      if (!current) throw new Error('Pasto não encontrado.');
+      if (!canManagePastures(current.operationId)) throw new Error('Somente um sócio pode editar pastos.');
+      const failure = Object.values(pastureErrors(input, pastures.filter((p) => p.farmId === current.farmId && p.id !== pastureId)))[0];
+      if (failure) throw new Error(failure);
+      if (current.active && !input.active) {
+        // Inativar preserva o histórico, mas o pasto não pode ficar com animais ou chegadas pendentes.
+        const occupied = [...timelines.values()].some((t) => (t.heads.get(pastureId) ?? 0) > 0);
+        const arriving = entries.some(
+          (e) => e.kind === 'manejo' && e.payload.toPastureId === pastureId && binding.includes(e.status) && e.status !== 'aprovado',
+        );
+        if (occupied || arriving) throw new Error('Mova os animais deste pasto antes de inativá-lo.');
+      }
+      const next: Pasture = {
+        ...current,
+        name: input.name.trim().replace(/\s+/g, ' '),
+        areaHa: input.areaHa,
+        forage: input.forage.trim(),
+        notes: input.notes.trim(),
+        active: input.active,
+      };
+      if (cloudEnabled) {
+        await persistCloud(
+          'update_pasture',
+          {
+            id: pastureId,
+            operationId: current.operationId,
+            name: next.name,
+            areaHa: next.areaHa,
+            forage: next.forage,
+            notes: next.notes,
+            active: next.active,
+            previous: { name: current.name, areaHa: current.areaHa, forage: current.forage, notes: current.notes, active: current.active },
+          },
+          () => repo.savePasture(db, next),
+        );
+        return;
+      }
+      await repo.savePasture(db, next);
       await reload();
     },
     transferLot: async (lotId, input) => {
@@ -608,7 +750,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       }
       if (input.date !== today) throw new Error('A data mudou. Reabra a transferência para revisar.');
       if (entries.some((e) => entryLotIds(e).includes(lotId) && e.status === 'aprovado' && e.occurredAt > today)) throw new Error('O lote tem lançamentos futuros. Revise antes de transferir.');
-      const prepared = prepareLotTransfer(summary, source, destination, input);
+      const prepared = prepareLotTransfer(summary, source, destination, input, pastures.find((p) => p.id === input.pastureId));
       if (lots.some((l) => l.operationId === destination.operationId && l.code.trim().toLowerCase() === input.code.trim().toLowerCase())) {
         throw new Error('Já existe um lote com este código na operação de destino.');
       }
@@ -768,6 +910,15 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         const related = lots.find((l) => l.id === relatedId);
         if (related?.transfer?.outgoing) throw new Error('Este lote já foi transferido. Registre na fazenda de destino.');
         if (related?.transfer?.incoming && occurredAt < related.transfer.incoming.at) throw new Error('A ocorrência não pode ser anterior à chegada do lote.');
+      }
+      // Pastos citados pertencem à fazenda do lançamento; o destino de uma movimentação está ativo.
+      if (kind === 'manejo') {
+        if (payload.fromPastureId === payload.toPastureId) throw new Error('Escolha um pasto de destino diferente da origem.');
+        if (pastures.find((p) => p.id === payload.fromPastureId)?.farmId !== farmId) throw new Error('O pasto de origem não é desta fazenda.');
+        activePasture(farmId, payload.toPastureId);
+        if (occurredAt > today) throw new Error('A movimentação não pode ter data futura.');
+      } else if ((kind === 'pesagem' || kind === 'mortalidade' || kind === 'venda') && payload.pastureId) {
+        if (pastures.find((p) => p.id === payload.pastureId)?.farmId !== farmId) throw new Error('O pasto informado não é desta fazenda.');
       }
       if (cloudEnabled) {
         if (kind === 'nota_fiscal') throw new Error('A leitura real de notas ainda está em preparação. Registre uma despesa manual.');

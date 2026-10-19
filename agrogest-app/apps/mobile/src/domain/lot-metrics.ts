@@ -76,6 +76,7 @@ export function entryLotIds(entry: Entry): string[] {
     case 'pesagem':
     case 'mortalidade':
     case 'venda':
+    case 'manejo':
       return [entry.payload.lotId];
     default:
       return lotAllocations(entry).map((a) => a.lotId);

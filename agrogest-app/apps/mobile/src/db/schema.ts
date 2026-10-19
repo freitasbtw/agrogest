@@ -1,9 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-/** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
-const SCHEMA_VERSION = 7;
+import { LEGACY_DEFAULT_PASTURE, legacyPastureId } from '@/domain/pasture';
 
-const TABLES = ['users', 'operations', 'memberships', 'farms', 'lots', 'entries', 'invites', 'settings'];
+/** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
+const SCHEMA_VERSION = 8;
+
+const TABLES = ['users', 'operations', 'memberships', 'farms', 'pastures', 'lots', 'entries', 'invites', 'settings'];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -26,7 +28,14 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
         ALTER TABLE lots ADD COLUMN location TEXT;
       `);
       if (version < 6) await db.execAsync('ALTER TABLE invites ADD COLUMN context TEXT');
-      await db.execAsync("ALTER TABLE lots ADD COLUMN transfer TEXT NOT NULL DEFAULT '{}'");
+      if (version < 7) await db.execAsync("ALTER TABLE lots ADD COLUMN transfer TEXT NOT NULL DEFAULT '{}'");
+      // v8: pastos estruturados; o nome em texto dos lotes vira referência, sem perder o texto.
+      if (version < 8) {
+        await db.execAsync(PASTURES);
+        const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(lots)');
+        if (!columns.some((c) => c.name === 'pasture_id')) await db.execAsync('ALTER TABLE lots ADD COLUMN pasture_id TEXT');
+        await convertLegacyPastures(db);
+      }
       await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     });
     return;
@@ -70,7 +79,8 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       gta_numbers TEXT NOT NULL DEFAULT '[]',
       invoice_numbers TEXT NOT NULL DEFAULT '[]',
       location TEXT,
-      transfer TEXT NOT NULL DEFAULT '{}'
+      transfer TEXT NOT NULL DEFAULT '{}',
+      pasture_id TEXT
     );
     CREATE TABLE entries (
       id TEXT PRIMARY KEY NOT NULL,
@@ -108,7 +118,44 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
     CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
   `);
   await db.execAsync(OUTBOX);
+  await db.execAsync(PASTURES);
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+}
+
+const PASTURES = `CREATE TABLE IF NOT EXISTS pastures (
+  id TEXT PRIMARY KEY NOT NULL,
+  operation_id TEXT NOT NULL,
+  farm_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  area_ha REAL,
+  forage TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  legacy INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);`;
+
+/**
+ * Cada nome de pasto em texto vira um pasto da fazenda, com o mesmo ID que o servidor gera
+ * (`legacyPastureId`). Área e capim ficam em branco: não são inferidos. Idempotente.
+ */
+async function convertLegacyPastures(db: SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(lots)');
+  const has = (name: string) => columns.some((c) => c.name === name);
+  if (!has('farm_id') || !has('management_group') || !has('operation_id')) return;
+  const lots = await db.getAllAsync<{ id: string; farm_id: string; operation_id: string; management_group: string }>(
+    'SELECT id, farm_id, operation_id, management_group FROM lots WHERE pasture_id IS NULL',
+  );
+  for (const lot of lots) {
+    const name = lot.management_group.trim().replace(/\s+/g, ' ') || LEGACY_DEFAULT_PASTURE;
+    const id = legacyPastureId(lot.farm_id, name);
+    await db.runAsync(
+      `INSERT OR IGNORE INTO pastures (id, operation_id, farm_id, name, area_ha, forage, notes, active, legacy, created_at)
+       VALUES (?, ?, ?, ?, NULL, '', '', 1, 1, ?)`,
+      [id, lot.operation_id, lot.farm_id, name, new Date().toISOString()],
+    );
+    await db.runAsync('UPDATE lots SET pasture_id = ? WHERE id = ?', [id, lot.id]);
+  }
 }
 
 const OUTBOX = `CREATE TABLE IF NOT EXISTS cloud_outbox (
