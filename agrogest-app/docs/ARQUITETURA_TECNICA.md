@@ -413,7 +413,7 @@ agrogest/                   # Raiz do repositório
 
 | Data e hora (Brasília) | Versão | Mudança | Classificação |
 | --- | --- | --- | --- |
-| 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 1.3.0 | Pastos estruturados, lançamento `manejo` e reconstrução da ocupação por pasto no app e no servidor; SQLite v8 e migração Supabase `20261019190000_pastures_manejo` (issue #43) | **Implementado; aplicação no projeto hospedado pendente** |
+| 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 1.3.0 | Pastos estruturados, lançamento `manejo` e reconstrução da ocupação por pasto no app e no servidor; SQLite v8 e migrações Supabase `20261019181210_pastures_manejo` e `20261019181253_pastures_farm_index` (issue #43) | **Implementado e aplicado no projeto novo** |
 | 14/10/2026 às 07:46 (America/Sao_Paulo, UTC−03:00) | 1.2.0 | Gateway OpenRouter selecionado para IA fiscal; parsing e OCR auxiliares, validação determinística, comparação de acurácia e privacidade | **Gateway escolhido / provedor, modelo e benchmark pendentes** |
 
 | 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | 1.1.0 | Adicionada arquitetura da IA fiscal como parte central da entrada de documentos, com processamento online após captura offline, revisão humana e aprovação obrigatória | **Requisito confirmado / implementação proposta** |

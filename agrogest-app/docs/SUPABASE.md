@@ -110,7 +110,7 @@ Imagens: Esri World Imagery. Sem chave, o protótipo usa o endpoint público; pa
 
 ## Pastos, movimentações de manejo e GMD por pasto: 19/10/2026
 
-Issue #43. A migração `20261019190000_pastures_manejo.sql` **está no repositório e foi testada localmente (PGlite), mas não foi aplicada no projeto hospedado**: aplicar no `aomkvgosqgfuhzllnmic` somente com autorização explícita, conferir o histórico remoto e registrar aqui. Nunca aplicar no legado/Noude.
+Issue #43. Com autorização do usuário, as migrações `20261019181210_pastures_manejo` e `20261019181253_pastures_farm_index` foram **aplicadas no projeto novo `aomkvgosqgfuhzllnmic` em 19/10/2026** e conferidas no histórico remoto (os arquivos usam as versões registradas lá). A conversão ligou os 2 lotes existentes a 2 pastos convertidos, com IDs iguais ao cálculo do app; RLS está habilitado em `private.pastures` e não há grant direto para `authenticated`. Advisor de segurança: só o aviso já conhecido de proteção de senhas vazadas (exige Pro). Advisor de performance apontou a FK `(farm_id, operation_id)` sem índice, corrigida pela segunda migração; os demais avisos são de índices ainda sem uso. Nunca aplicar no legado/Noude.
 
 ### Modelo
 
