@@ -2,13 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { getInviteDetails } from '@/components/invite-card';
-import { Button, Note, StatusText } from '@/components/ui/controls';
-import { Card, Divider, EmptyState, Screen } from '@/components/ui/layout';
-import { AppText, Avatar, Icon, type IconName } from '@/components/ui/text';
+import { getInviteDetails, InviteAvatar } from '@/components/invite-card';
+import { Badge, Button, Note } from '@/components/ui/controls';
+import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
+import { AppText, Avatar } from '@/components/ui/text';
 import { formatDateTime } from '@/domain/dates';
 import { firstName, useApp } from '@/state/app-state';
-import { space, usePalette } from '@/theme';
+import { space } from '@/theme';
 
 export default function ConviteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,6 +28,7 @@ export default function ConviteScreen() {
 
   const { inviter, farms, operation, role } = getInviteDetails(app, invite);
   const name = firstName(invite.name);
+  const place = farms.join(', ') || operation || 'uma operação compartilhada';
   const incoming = app.cloudMode && invite.contact === app.account?.email && !app.roleIn(invite.operationId);
   const accept = async () => {
     setBusy(true); setError(null);
@@ -40,7 +41,7 @@ export default function ConviteScreen() {
     <Screen
       footer={
         <>
-          {incoming ? <Button title={busy ? 'Aceitando…' : 'Aceitar convite'} disabled={busy} onPress={accept} /> : <Button
+          {incoming ? <Button title={busy ? 'Aceitando…' : 'Aceitar convite'} icon="account-check-outline" disabled={busy} onPress={accept} /> : <Button
             title={confirmCancel ? 'Confirmar' : 'Cancelar convite'}
             variant={confirmCancel ? 'danger' : 'secondary'}
             onPress={async () => {
@@ -54,31 +55,29 @@ export default function ConviteScreen() {
           />}
         </>
       }>
-      <View style={styles.intro}>
-        <AppText variant="label" tone="accent">{incoming ? 'VOCÊ FOI CONVIDADO' : 'CONVITE ENVIADO'}</AppText>
-        <AppText variant="title">{incoming ? `${inviter} convidou você` : `Convite para ${invite.name}`}</AppText>
-        <AppText tone="muted">{incoming ? 'Confira os detalhes antes de participar.' : 'A participação começa quando o convite for aceito.'}</AppText>
-      </View>
-      <Card style={styles.details}>
-        <View style={styles.header}>
-          <Avatar name={inviter} size={48} />
-          <View style={styles.headerText}>
-            <AppText variant="caption" tone="muted">Convidado por</AppText>
-            <AppText variant="heading">{inviter}</AppText>
-          </View>
+      <View style={styles.hero}>
+        {incoming ? <InviteAvatar name={inviter} size={72} /> : <Avatar name={invite.name} size={72} />}
+        <View style={styles.heroText}>
+          <AppText variant="title" style={styles.center}>{incoming ? `${inviter} convidou você` : `Convite para ${invite.name}`}</AppText>
+          <AppText tone="muted" style={styles.center}>
+            {incoming ? `Para participar de ${place} como ${role.toLowerCase()}.` : 'A participação começa quando o convite for aceito.'}
+          </AppText>
         </View>
-        <Divider />
-        <InviteField icon="barn" label={farms.length > 1 ? 'Fazendas da operação' : 'Fazenda'} value={farms.join(', ') || operation || 'Nome indisponível. Sincronize para atualizar.'} />
-        {operation && operation !== farms[0] ? <InviteField icon="account-group-outline" label="Operação" value={operation} /> : null}
-        <InviteField icon="shield-account-outline" label={incoming ? 'Seu papel' : 'Papel no convite'} value={role} />
-        {invite.sharePct !== null ? <InviteField icon="percent-outline" label="Participação na sociedade" value={`${invite.sharePct}%`} /> : null}
-        <Divider />
-        <InviteField icon="email-outline" label={incoming ? 'Enviado para seu e-mail' : 'Enviado para'} value={invite.contact} />
-        <InviteField icon="clock-outline" label="Enviado em" value={formatDateTime(invite.createdAt)} />
-        <StatusText label="Convite pendente" tone="warning" />
-      </Card>
-      {error ? <Note tone="danger">{error}</Note> : null}
-      <Note icon="information-outline">
+        <View><Badge label={incoming ? 'Aguardando sua resposta' : 'Aguardando resposta'} tone="warning" icon="clock-outline" /></View>
+      </View>
+      <Section title="Detalhes do convite">
+        <Group>
+          <ListRow icon="barn" title={place} subtitle={farms.length > 1 ? 'Fazendas da operação' : 'Fazenda'} />
+          {operation && operation !== farms[0] ? <ListRow icon="account-group-outline" title={operation} subtitle="Operação" /> : null}
+          <ListRow icon={invite.role === 'socio' ? 'handshake-outline' : 'account-hard-hat-outline'} title={role}
+            subtitle={invite.sharePct !== null ? `${incoming ? 'Seu papel' : 'Papel'} · ${invite.sharePct}% da sociedade` : incoming ? 'Seu papel' : 'Papel'} />
+          {!incoming ? <ListRow icon="account-arrow-right-outline" title={inviter} subtitle="Convidado por" /> : null}
+          <ListRow icon="email-outline" title={invite.contact} subtitle={incoming ? 'Enviado para seu e-mail' : 'Enviado para'} />
+          <ListRow icon="clock-outline" title={formatDateTime(invite.createdAt)} subtitle="Enviado em" />
+        </Group>
+      </Section>
+      {error ? <Note boxed tone="danger" icon="alert-circle-outline">{error}</Note> : null}
+      <Note icon={incoming ? 'shield-check-outline' : 'information-outline'}>
         {incoming ? 'Ao aceitar, você passa a acessar esta operação com o papel indicado.' : `Enquanto ${name} não aceitar, não vê nada da fazenda nem aprova lançamentos.`}
       </Note>
 
@@ -105,21 +104,9 @@ export default function ConviteScreen() {
   );
 }
 
-function InviteField({ icon, label, value }: { icon: IconName; label: string; value: string }) {
-  const p = usePalette();
-  return <View style={styles.field}>
-    <View style={styles.fieldLabel}><Icon name={icon} size={18} color={p.textMuted} /><AppText variant="caption" tone="muted">{label}</AppText></View>
-    <AppText selectable style={styles.fieldValue}>{value}</AppText>
-  </View>;
-}
-
 const styles = StyleSheet.create({
-  intro: { gap: space.sm },
-  details: { gap: space.lg },
-  field: { gap: space.xs, minWidth: 0 },
-  fieldLabel: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  fieldValue: { fontSize: 15, lineHeight: 22 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  headerText: { flex: 1, gap: space.xs },
+  hero: { alignItems: 'center', gap: space.md, paddingTop: space.sm },
+  heroText: { gap: space.xs, alignItems: 'center' },
+  center: { textAlign: 'center' },
   sim: { gap: space.sm },
 });
