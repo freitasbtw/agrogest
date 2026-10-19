@@ -11,20 +11,13 @@ import { Card, Divider, EmptyState, Group, KV, ListRow, Screen, Section } from '
 import { FadeIn } from '@/components/ui/motion';
 import { AppText, Icon } from '@/components/ui/text';
 import { CRITERION_LABEL } from '@/domain/allocation';
-import { formatDate, formatDateShort } from '@/domain/dates';
+import { daysBetween, formatDate, formatDateShort } from '@/domain/dates';
 import { formatCents, formatNumber, plural } from '@/domain/format';
 import type { LotSummary } from '@/domain/lot-metrics';
 import { useApp } from '@/state/app-state';
 import { radius, space, usePalette } from '@/theme';
 
-type Tab = 'resumo' | 'custos' | 'peso' | 'venda';
-
-const TABS: { value: Tab; label: string }[] = [
-  { value: 'resumo', label: 'Resumo' },
-  { value: 'custos', label: 'Custos' },
-  { value: 'peso', label: 'Peso' },
-  { value: 'venda', label: 'Venda' },
-];
+type Tab = 'resumo' | 'custos' | 'peso' | 'vendas';
 
 const restricted = (
   <Note icon="lock-outline" title="Valores restritos">
@@ -32,11 +25,14 @@ const restricted = (
   </Note>
 );
 
+/** O lote só tem o peso de entrada até a primeira pesagem aprovada. */
+const hasWeighing = (s: LotSummary) => s.weighings.length > 1;
+
 export default function LoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const app = useApp();
   const p = usePalette();
-  const [tab, setTab] = useState<Tab>('resumo');
+  const [selected, setSelected] = useState<Tab>('resumo');
   const s = app.lotSummary(id);
 
   if (!s) {
@@ -54,6 +50,22 @@ export default function LoteScreen() {
   // A operação criada junto com a fazenda tem o mesmo nome dela: não repete.
   const operationLabel = operationName !== farmName ? operationName : null;
   const edit = finance ? () => router.push({ pathname: '/lote/editar/[id]', params: { id: lot.id } }) : undefined;
+  const weighed = hasWeighing(s);
+  const days = Math.max(0, daysBetween(lot.purchasedAt, app.today));
+  const last = s.lastWeighing;
+
+  // Só aparecem as abas que têm o que mostrar; sem nenhuma, o resumo basta.
+  const tabs: { value: Tab; label: string }[] = [
+    { value: 'resumo', label: 'Resumo' },
+    ...(finance ? [{ value: 'custos' as const, label: 'Custos' }] : []),
+    ...(weighed ? [{ value: 'peso' as const, label: 'Peso' }] : []),
+    ...(finance && s.sales.length > 0 ? [{ value: 'vendas' as const, label: 'Vendas' }] : []),
+  ];
+  const tab = tabs.some((t) => t.value === selected) ? selected : 'resumo';
+  const exits = [
+    s.headsSold > 0 ? plural(s.headsSold, 'vendida', 'vendidas') : null,
+    s.headsDead > 0 ? plural(s.headsDead, 'morte', 'mortes') : null,
+  ].filter(Boolean);
 
   return (
     <Screen
@@ -87,18 +99,32 @@ export default function LoteScreen() {
               </View>
               <AppText variant="largeTitle">Origem {lot.code}</AppText>
               <AppText variant="caption" tone="muted">
-                {[farmName, operationLabel, lot.managementGroup].filter(Boolean).join(' · ')}
+                {[farmName, operationLabel].filter(Boolean).join(' · ')}
               </AppText>
             </View>
             {edit ? <IconButton icon="pencil-outline" accessibilityLabel="Editar lote" onPress={edit} /> : null}
           </View>
-          <Divider />
-          <View style={styles.stats}>
-            <Stat value={String(s.headsCurrent)} label="no lote" strong />
-            <Stat value={String(lot.headsPurchased)} label="na compra" />
-            <Stat value={String(s.headsSold)} label="vendidas" />
-            <Stat value={String(s.headsDead)} label="mortes" />
+
+          <View style={styles.facts}>
+            <Fact icon="map-marker-outline" text={lot.managementGroup} />
+            <Fact icon="calendar-outline" text={`Entrada em ${formatDate(lot.purchasedAt)} · ${days === 0 ? 'hoje' : `há ${plural(days, 'dia', 'dias')}`}`} />
           </View>
+
+          <View style={styles.metrics}>
+            <Metric label="Cabeças" value={String(s.headsCurrent)} hint={`de ${lot.headsPurchased}`} />
+            <Metric
+              label={weighed ? 'Peso médio' : 'Peso entrada'}
+              value={`${last.method === 'estimado' ? '≈' : ''}${formatNumber(last.kg)} kg`}
+              hint={weighed ? `em ${formatDateShort(last.date)}` : 'sem pesagem'}
+            />
+            {weighed ? <Metric label="Ganho diário" value={formatGmd(s).replace(' kg/dia', ' kg')} hint="média" /> : null}
+          </View>
+
+          {exits.length > 0 ? (
+            <AppText variant="caption" tone="muted">
+              Saíram do lote: {exits.join(' · ')}
+            </AppText>
+          ) : null}
         </Card>
       </FadeIn>
 
@@ -108,118 +134,201 @@ export default function LoteScreen() {
         </Note>
       ) : null}
 
-      <Segmented accessibilityLabel="Seções do lote" options={TABS} value={tab} onChange={setTab} />
+      {tabs.length > 1 ? <Segmented accessibilityLabel="Seções do lote" options={tabs} value={tab} onChange={setSelected} /> : null}
 
       <FadeIn key={tab}>
         <View style={styles.tab}>
           {tab === 'resumo' ? <Resumo s={s} finance={finance} onEdit={edit} /> : null}
-          {tab === 'custos' ? (finance ? <Custos s={s} /> : restricted) : null}
+          {tab === 'custos' ? <Custos s={s} /> : null}
           {tab === 'peso' ? <Peso s={s} /> : null}
-          {tab === 'venda' ? (finance ? <Venda s={s} /> : restricted) : null}
+          {tab === 'vendas' ? <Vendas s={s} /> : null}
         </View>
       </FadeIn>
     </Screen>
   );
 }
 
-function Stat({ value, label, strong }: { value: string; label: string; strong?: boolean }) {
+function Fact({ icon, text }: { icon: 'map-marker-outline' | 'calendar-outline'; text: string }) {
+  const p = usePalette();
   return (
-    <View style={styles.stat}>
-      <AppText variant={strong ? 'title' : 'heading'} numeric tone={strong ? undefined : 'muted'}>
+    <View style={styles.fact}>
+      <Icon name={icon} size={16} color={p.textMuted} />
+      <AppText variant="caption" tone="muted" numberOfLines={1} style={styles.flex}>
+        {text}
+      </AppText>
+    </View>
+  );
+}
+
+/** Indicador do cabeçalho: rótulo, número grande e contexto curto. */
+function Metric({ label, value, hint }: { label: string; value: string; hint: string }) {
+  const p = usePalette();
+  return (
+    <View style={[styles.metric, { backgroundColor: p.fill }]}>
+      <AppText variant="caption" tone="muted" numberOfLines={1}>
+        {label}
+      </AppText>
+      <AppText variant="heading" numeric numberOfLines={1}>
         {value}
       </AppText>
-      <AppText variant="caption" tone="faint">
-        {label}
+      <AppText variant="caption" tone="faint" numberOfLines={1}>
+        {hint}
       </AppText>
     </View>
   );
 }
 
 function Resumo({ s, finance, onEdit }: { s: LotSummary; finance: boolean; onEdit?: () => void }) {
-  const p = usePalette();
   const { lot } = s;
-  const first = s.weighings[0];
-  const last = s.lastWeighing;
   const gta = lot.gtaNumbers ?? [];
   const invoices = lot.invoiceNumbers ?? [];
   return (
     <>
-      <Section title="Desempenho">
-        <Card>
-          <View style={styles.weightRow}>
-            <View style={styles.weightCol}>
-              <AppText variant="caption" tone="faint">
-                Entrada · {formatDateShort(first.date)}
-              </AppText>
-              <AppText variant="title" numeric>
-                {formatNumber(first.kg)} kg
-              </AppText>
-              <WeightTag method={first.method} />
-            </View>
-            <Icon name="arrow-right" size={20} color={p.textFaint} />
-            <View style={styles.weightCol}>
-              <AppText variant="caption" tone="faint">
-                Último · {formatDateShort(last.date)}
-              </AppText>
-              <AppText variant="title" numeric>
-                {last.method === 'estimado' ? '≈' : ''}
-                {formatNumber(last.kg)} kg
-              </AppText>
-              <WeightTag method={last.method} />
-            </View>
-          </View>
-          <Divider />
-          <KV label="Ganho médio diário" value={formatGmd(s)} strong hint={s.gmdEstimated ? 'com base em estimativa' : undefined} />
-        </Card>
-      </Section>
+      {hasWeighing(s) ? (
+        <WeightGain s={s} />
+      ) : s.headsCurrent > 0 ? (
+        <Note icon="scale-balance" title="Nenhuma pesagem ainda" boxed>
+          {`O ganho de peso aparece depois da primeira pesagem. O lote entrou com ${formatNumber(lot.entryWeightKg)} kg em ${formatDate(lot.purchasedAt)}.`}
+        </Note>
+      ) : null}
 
-      {finance ? (
-        <Section title="Resultado">
-          <Card>
-            <KV label="Custo acumulado" value={formatCents(s.totalCostCents)} />
-            <KV label="Receita realizada" value={formatCents(s.revenueCents)} />
-            <Divider />
-            <KV label="Resultado real" value={s.sales.length > 0 ? formatCents(s.realResultCents) : '—'} strong hint="dos animais vendidos" />
-            <KV
-              label="Com aluguel de pastagem"
-              value={s.sales.length > 0 ? formatCents(s.adjustedResultCents) : '—'}
-              hint="custo de oportunidade, não é caixa"
-            />
-            {s.headsCurrent > 0 ? (
-              <KV label="Custo por cabeça hoje" value={formatCents(s.costPerHeadCents)} hint="dos remanescentes" />
-            ) : null}
-          </Card>
-        </Section>
-      ) : (
+      {!finance ? (
         restricted
+      ) : s.totalCostCents === 0 && s.sales.length === 0 ? (
+        <Note icon="cash" title="Nenhum custo lançado">
+          {onEdit ? 'Informe o custo de entrada em Editar ou lance despesas para acompanhar o investimento.' : 'Lance despesas para acompanhar o investimento.'}
+        </Note>
+      ) : (
+        <Money s={s} />
       )}
 
       <Section title="Dados da compra" action={onEdit ? { label: 'Editar', onPress: onEdit } : undefined}>
         <Group>
-          <ListRow icon="calendar-outline" title={formatDate(lot.purchasedAt)} subtitle="Data de entrada" />
           <ListRow
             icon="scale-balance"
             title={`${plural(lot.headsPurchased, 'cabeça', 'cabeças')} · ${formatNumber(lot.entryWeightKg)} kg`}
-            subtitle="Quantidade e peso médio na entrada"
+            subtitle={`Entrada em ${formatDate(lot.purchasedAt)}`}
           />
-          <ListRow icon="account-outline" title={lot.supplier || 'Não informada'} subtitle="Origem" />
-          <ListRow icon="map-marker-outline" title={lot.managementGroup} subtitle="Pasto atual" />
+          <ListRow icon="account-outline" title={lot.supplier || 'Não informada'} subtitle="Origem dos animais" />
           {finance ? (
-            <ListRow icon="cash" title={formatCents(s.acquisitionCents)} subtitle="Custo de entrada · animais, comissão e frete" />
+            <ListRow
+              icon="cash"
+              title={s.acquisitionCents > 0 ? formatCents(s.acquisitionCents) : 'Não informado'}
+              subtitle="Custo de entrada · animais, comissão e frete"
+            />
           ) : null}
-          <ListRow
-            icon="file-document-outline"
-            title={gta.length > 0 ? gta.join(', ') : 'Nenhuma'}
-            subtitle={gta.length > 1 ? `GTAs · ${gta.length}` : 'GTA'}
-          />
-          <ListRow
-            icon="receipt-text-outline"
-            title={invoices.length > 0 ? invoices.join(', ') : 'Nenhuma'}
-            subtitle={invoices.length > 1 ? `Notas fiscais · ${invoices.length}` : 'Nota fiscal'}
-          />
+          {gta.length === 0 && invoices.length === 0 ? (
+            <ListRow icon="file-document-outline" title="Nenhum documento" subtitle="GTA e nota fiscal" />
+          ) : null}
+          {gta.length > 0 ? (
+            <ListRow icon="file-document-outline" title={gta.join(', ')} subtitle={gta.length > 1 ? `${gta.length} GTAs` : 'GTA'} />
+          ) : null}
+          {invoices.length > 0 ? (
+            <ListRow
+              icon="receipt-text-outline"
+              title={invoices.join(', ')}
+              subtitle={invoices.length > 1 ? `${invoices.length} notas fiscais` : 'Nota fiscal'}
+            />
+          ) : null}
         </Group>
       </Section>
     </>
+  );
+}
+
+/** Ganho de peso: só com pesagem além da entrada. */
+function WeightGain({ s }: { s: LotSummary }) {
+  const p = usePalette();
+  const first = s.weighings[0];
+  const last = s.lastWeighing;
+  const gain = last.kg - first.kg;
+  return (
+    <Section title="Ganho de peso">
+      <Card>
+        <View style={styles.weightRow}>
+          <WeightPoint caption={`Entrada · ${formatDateShort(first.date)}`} kg={first.kg} estimated={false} />
+          <Icon name="arrow-right" size={20} color={p.textFaint} />
+          <WeightPoint caption={`Última · ${formatDateShort(last.date)}`} kg={last.kg} estimated={last.method === 'estimado'} />
+        </View>
+        <Divider />
+        <KV
+          label="Ganho médio diário"
+          value={formatGmd(s)}
+          strong
+          hint={s.gmdEstimated ? 'com base em estimativa' : undefined}
+        />
+        <KV
+          label="Ganho no período"
+          value={`${gain >= 0 ? '+' : '−'}${formatNumber(Math.abs(gain))} kg`}
+          hint={`em ${plural(daysBetween(first.date, last.date), 'dia', 'dias')}`}
+        />
+      </Card>
+    </Section>
+  );
+}
+
+function WeightPoint({ caption, kg, estimated }: { caption: string; kg: number; estimated: boolean }) {
+  return (
+    <View style={styles.weightCol}>
+      <AppText variant="caption" tone="faint">
+        {caption}
+      </AppText>
+      <AppText variant="title" numeric>
+        {estimated ? '≈' : ''}
+        {formatNumber(kg)} kg
+      </AppText>
+      <WeightTag method={estimated ? 'estimado' : 'medido'} />
+    </View>
+  );
+}
+
+/** Dinheiro do lote: antes da venda, quanto já custou; depois, o resultado. */
+function Money({ s }: { s: LotSummary }) {
+  const sold = s.sales.length > 0;
+  return (
+    <Section title={sold ? 'Resultado' : 'Investimento'}>
+      <Card>
+        {sold ? (
+          <>
+            <Highlight
+              label="Resultado real das vendas"
+              value={formatCents(s.realResultCents)}
+              tone={s.realResultCents >= 0 ? 'success' : 'danger'}
+            />
+            <Divider />
+            <KV label="Receita das vendas" value={formatCents(s.revenueCents)} />
+            <KV label="Custo acumulado" value={formatCents(s.totalCostCents)} />
+            <KV label="Com aluguel de pastagem" value={formatCents(s.adjustedResultCents)} hint="custo de oportunidade, não é caixa" />
+          </>
+        ) : (
+          <Highlight label="Custo acumulado" value={formatCents(s.totalCostCents)} />
+        )}
+        {s.headsCurrent > 0 ? (
+          <KV label="Custo por cabeça hoje" value={formatCents(s.costPerHeadCents)} hint={sold ? 'dos que continuam no lote' : undefined} />
+        ) : null}
+        {!sold && s.expensesCents > 0 ? (
+          <KV label="Despesas depois da compra" value={formatCents(s.expensesCents)} hint={plural(s.expenseItems.length, 'lançamento', 'lançamentos')} />
+        ) : null}
+        {!sold ? (
+          <AppText variant="caption" tone="faint">
+            O resultado aparece depois da primeira venda.
+          </AppText>
+        ) : null}
+      </Card>
+    </Section>
+  );
+}
+
+function Highlight({ label, value, tone }: { label: string; value: string; tone?: 'success' | 'danger' }) {
+  return (
+    <View style={styles.highlight}>
+      <AppText variant="caption" tone="muted">
+        {label}
+      </AppText>
+      <AppText variant="title" numeric tone={tone}>
+        {value}
+      </AppText>
+    </View>
   );
 }
 
@@ -240,6 +349,11 @@ function Custos({ s }: { s: LotSummary }) {
         value={perHead ? 'cabeca' : 'total'}
         onChange={(v) => setPerHead(v === 'cabeca')}
       />
+      <Card>
+        <KV label="Custo acumulado" value={fmt(s.totalCostCents)} strong />
+        {soldCost > 0 ? <KV label="Saiu com as vendas" value={`− ${fmt(soldCost)}`} /> : null}
+        {soldCost > 0 ? <KV label="Fica com os remanescentes" value={fmt(s.remainingCostCents)} strong /> : null}
+      </Card>
       <Section title="Compra">
         <Card>
           <KV label="Animais" value={fmt(s.lot.purchaseCents)} />
@@ -249,7 +363,7 @@ function Custos({ s }: { s: LotSummary }) {
       </Section>
       <Section title="Despesas apropriadas">
         {s.expenseItems.length === 0 ? (
-          <AppText tone="faint">Nenhuma aprovada ainda.</AppText>
+          <AppText tone="faint">Nenhuma despesa aprovada para este lote ainda.</AppText>
         ) : (
           <Group>
             {s.expenseItems.map((item) => (
@@ -268,14 +382,11 @@ function Custos({ s }: { s: LotSummary }) {
           </Group>
         )}
       </Section>
-      <Card>
-        <KV label="Custo acumulado" value={fmt(s.totalCostCents)} strong />
-        {soldCost > 0 ? <KV label="Saiu com as vendas" value={`− ${fmt(soldCost)}`} /> : null}
-        <KV label="Fica com os remanescentes" value={fmt(s.remainingCostCents)} strong />
-      </Card>
-      <Note icon="sprout-outline" title={`Aluguel simbólico: ${fmt(s.pastureRentAccruedCents)}`}>
-        Cabeça-dia × tarifa da fazenda. Só entra no resultado ajustado; não é caixa.
-      </Note>
+      {s.pastureRentAccruedCents > 0 ? (
+        <Note icon="sprout-outline" title={`Aluguel simbólico: ${fmt(s.pastureRentAccruedCents)}`}>
+          Cabeça-dia × tarifa da fazenda. Só entra no resultado ajustado; não é caixa.
+        </Note>
+      ) : null}
     </>
   );
 }
@@ -294,9 +405,11 @@ function Peso({ s }: { s: LotSummary }) {
           }))}
           formatValue={(v) => formatNumber(v)}
         />
-        <AppText variant="caption" tone="faint">
-          Barras vazadas com ≈ são estimativas visuais.
-        </AppText>
+        {s.weighings.some((w) => w.method === 'estimado') ? (
+          <AppText variant="caption" tone="faint">
+            Barras vazadas com ≈ são estimativas visuais.
+          </AppText>
+        ) : null}
       </Card>
       <Group>
         {[...s.weighings].reverse().map((w, i) => (
@@ -313,43 +426,47 @@ function Peso({ s }: { s: LotSummary }) {
   );
 }
 
-function Venda({ s }: { s: LotSummary }) {
-  if (s.sales.length === 0) {
-    return <EmptyState icon="truck-outline" title="Nenhuma venda aprovada" message="Vendas usam o romaneio e o preço negociado por @." />;
-  }
+function Vendas({ s }: { s: LotSummary }) {
   return (
     <>
       {s.sales.map((sale) => (
-        <Section key={sale.entryId} title={`${formatDate(sale.date)} · ${sale.heads} cab. · ${sale.buyer}`}>
+        <Section key={sale.entryId} title={`${formatDate(sale.date)} · ${plural(sale.heads, 'cabeça', 'cabeças')} · ${sale.buyer}`}>
           <Card>
-            <KV label="Carcaça" value={`${formatNumber(sale.carcassKg)} kg`} hint={`${formatNumber(sale.arrobas, 2)} @`} />
+            <Highlight
+              label="Resultado real"
+              value={formatCents(sale.realResultCents)}
+              tone={sale.realResultCents >= 0 ? 'success' : 'danger'}
+            />
+            <Divider />
+            <KV label="Carcaça" value={`${formatNumber(sale.carcassKg)} kg · ${formatNumber(sale.arrobas, 2)} @`} />
             <KV label="Preço negociado" value={`${formatCents(sale.pricePerArrobaCents)}/@`} />
             <KV label="Receita bruta" value={formatCents(sale.grossCents)} />
             <KV label="Deduções" value={`− ${formatCents(sale.deductionsCents)}`} />
             <KV label="Custo dos vendidos" value={`− ${formatCents(sale.soldCostCents)}`} />
-            <Divider />
-            <KV label="Resultado real" value={formatCents(sale.realResultCents)} strong />
             <KV label="Com aluguel de pastagem" value={formatCents(sale.adjustedResultCents)} hint={`− ${formatCents(sale.pastureRentCents)} simbólico`} />
           </Card>
         </Section>
       ))}
       {s.headsCurrent > 0 ? (
-        <Note>{`Venda parcial não encerra o lote: ${s.headsCurrent} cabeças seguem com ${formatCents(s.costPerHeadCents)} de custo cada.`}</Note>
+        <Note>{`Venda parcial não encerra o lote: ${plural(s.headsCurrent, 'cabeça segue', 'cabeças seguem')} com ${formatCents(s.costPerHeadCents)} de custo cada.`}</Note>
       ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   hero: { gap: space.md },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   heroIcon: { width: 60, height: 60, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 4 },
   heroTitle: { flex: 1, gap: space.xs },
   badges: { flexDirection: 'row', gap: space.xs, marginBottom: 2 },
-  stats: { flexDirection: 'row' },
-  stat: { flex: 1, alignItems: 'center', gap: 1 },
+  facts: { gap: space.xs },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  metrics: { flexDirection: 'row', gap: space.sm },
+  metric: { flex: 1, borderRadius: radius.lg, paddingHorizontal: space.sm + 2, paddingVertical: space.sm, gap: 2 },
+  highlight: { gap: 2 },
   tab: { gap: space.lg },
   weightRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   weightCol: { flex: 1, gap: space.xs },
 });
-
