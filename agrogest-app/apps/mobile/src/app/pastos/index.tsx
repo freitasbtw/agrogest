@@ -1,17 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { pastureCaption } from '@/components/pasture-form';
-import { MetricGrid, MetricTile, MoveRow } from '@/components/pasture-report';
+import { Headline, MoveRow, PastureListItem } from '@/components/pasture-report';
 import { FarmPicker } from '@/components/pickers';
-import { Badge, Button, Note } from '@/components/ui/controls';
-import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
+import { Button, Note } from '@/components/ui/controls';
+import { EmptyState, Group, Screen, Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { formatNumber, plural } from '@/domain/format';
-import { NO_FILTER, type PastureReport } from '@/domain/pasture';
+import { NO_FILTER, pastureStatus } from '@/domain/pasture';
 import { useApp } from '@/state/app-state';
 
-/** Pastos de uma fazenda: área, capim, ocupação de hoje e acesso a movimentações e relatório. */
+/**
+ * Pastos de uma fazenda. A pergunta da tela é "onde estão os animais e qual pasto está livre":
+ * o total de cabeças em destaque, depois os pastos com animais e os em descanso (o que está
+ * descansando há mais tempo primeiro, candidato natural à próxima mudança).
+ */
 export default function PastosScreen() {
   const app = useApp();
   const params = useLocalSearchParams<{ fazenda?: string }>();
@@ -32,12 +35,17 @@ export default function PastosScreen() {
   const { reports } = app.pastureReport([farm.id], NO_FILTER);
   const all = app.farmPastures(farm.id, true);
   const active = reports.filter((r) => r.pasture?.active);
+  const occupied = active.filter((r) => r.currentHeads > 0).sort((a, b) => b.currentHeads - a.currentHeads);
+  const resting = active
+    .filter((r) => r.currentHeads === 0)
+    .map((r) => ({ r, status: pastureStatus(r, app.today) }))
+    .sort((a, b) => (b.status.kind === 'descanso' ? b.status.days : -1) - (a.status.kind === 'descanso' ? a.status.days : -1))
+    .map(({ r }) => r);
   const inactive = reports.filter((r) => r.pasture && !r.pasture.active);
   // Lote sem referência estruturada aparece à parte, sem ser perdido.
   const unknown = reports.filter((r) => !r.pasture && r.currentHeads > 0);
   const area = all.filter((p) => p.active).reduce((acc, p) => acc + (p.areaHa ?? 0), 0);
   const heads = reports.reduce((acc, r) => acc + r.currentHeads, 0);
-  const incomplete = all.filter((p) => p.active && (!p.areaHa || !p.forage.trim())).length;
   const pending = app.visibleEntries
     .filter((e) => e.kind === 'manejo' && e.farmId === farm.id && (e.status === 'aguardando_aprovacao' || e.status === 'aguardando_envio' || e.status === 'conflito'))
     .slice(0, 5);
@@ -48,11 +56,14 @@ export default function PastosScreen() {
       footer={
         canMove || manage ? (
           <>
-            {canMove ? (
-              <Button title="Mover animais" variant="secondary" icon="swap-horizontal" onPress={() => router.push('/novo/manejo')} />
-            ) : null}
+            {canMove ? <Button title="Mover animais" icon="swap-horizontal" onPress={() => router.push('/novo/manejo')} /> : null}
             {manage ? (
-              <Button title="Novo pasto" icon="plus" onPress={() => router.push({ pathname: '/pastos/editar', params: { fazenda: farm.id } })} />
+              <Button
+                title="Novo pasto"
+                variant={canMove ? 'secondary' : 'primary'}
+                icon="plus"
+                onPress={() => router.push({ pathname: '/pastos/editar', params: { fazenda: farm.id } })}
+              />
             ) : null}
           </>
         ) : undefined
@@ -69,50 +80,27 @@ export default function PastosScreen() {
       ) : (
         <>
           <FadeIn index={0}>
-            <MetricGrid>
-              <MetricTile label="Pastos ativos" value={String(active.length)} hint={inactive.length > 0 ? `${inactive.length} inativos` : undefined} />
-              <MetricTile label="Área de pasto" value={`${formatNumber(area, 1)} ha`} hint="soma dos cadastrados" />
-              <MetricTile label="Cabeças hoje" value={formatNumber(heads)} hint={area > 0 ? `${formatNumber(heads / area, 2)} cab./ha` : undefined} />
-            </MetricGrid>
-          </FadeIn>
-          {incomplete > 0 ? (
-            <Note icon="pencil-outline" title={`${plural(incomplete, 'pasto sem área ou capim', 'pastos sem área ou capim')}`}>
-              Pastos convertidos do nome antigo do lote não têm área nem capim. Complete para entrarem nos indicadores por hectare e por capim.
-            </Note>
-          ) : null}
-
-          <FadeIn index={1}>
-            <Group>
-              <ListRow
-                icon="chart-bar"
-                iconTone="accent"
-                title="Relatório e ganho de peso"
-                subtitle="Ocupação, movimentações e GMD por pasto e capim"
-                onPress={() => router.push({ pathname: '/pastos/relatorio', params: { fazenda: farm.id } })}
-              />
-            </Group>
+            <Headline
+              label="Cabeças nos pastos hoje"
+              value={formatNumber(heads)}
+              caption={`${occupied.length} de ${plural(active.length, 'pasto ativo ocupado', 'pastos ativos ocupados')}`}
+              stats={[
+                { label: 'área de pasto', value: area > 0 ? `${formatNumber(area, 1)} ha` : '—' },
+                { label: 'lotação média', value: area > 0 ? `${formatNumber(heads / area, 1)} cab./ha` : '—' },
+              ]}
+              action={{
+                label: 'Relatório e ganho de peso (GMD)',
+                icon: 'chart-bar',
+                onPress: () => router.push({ pathname: '/pastos/relatorio', params: { fazenda: farm.id } }),
+              }}
+            />
           </FadeIn>
 
-          <FadeIn index={2}>
-            <Section title={plural(active.length, 'pasto ativo', 'pastos ativos')}>
-              <Group>
-                {active.map((report) => (
-                  <PastureRow key={report.pastureId} report={report} />
-                ))}
-              </Group>
-            </Section>
-          </FadeIn>
-          {unknown.length > 0 ? (
-            <Section title="Sem pasto informado">
-              <Group>
-                {unknown.map((report) => (
-                  <PastureRow key={report.pastureId || 'unknown'} report={report} />
-                ))}
-              </Group>
-            </Section>
-          ) : null}
           {pending.length > 0 ? (
-            <Section title="Mudanças aguardando">
+            <Section title="Precisa de atenção">
+              <Note boxed tone="warning" icon="clock-outline" title={plural(pending.length, 'mudança aguardando', 'mudanças aguardando')}>
+                Só entram na ocupação depois de aprovadas e enviadas.
+              </Note>
               <Group>
                 {pending.map((entry) => (
                   <MoveRow key={entry.id} entry={entry} />
@@ -120,11 +108,36 @@ export default function PastosScreen() {
               </Group>
             </Section>
           ) : null}
+
+          {occupied.length > 0 || unknown.length > 0 ? (
+            <FadeIn index={1}>
+              <Section title={`Com animais · ${occupied.length + unknown.length}`}>
+                <Group>
+                  {[...occupied, ...unknown].map((report) => (
+                    <PastureListItem key={report.pastureId || 'unknown'} report={report} />
+                  ))}
+                </Group>
+              </Section>
+            </FadeIn>
+          ) : null}
+
+          {resting.length > 0 ? (
+            <FadeIn index={2}>
+              <Section title={`Vazios · ${resting.length}`}>
+                <Group>
+                  {resting.map((report) => (
+                    <PastureListItem key={report.pastureId} report={report} />
+                  ))}
+                </Group>
+              </Section>
+            </FadeIn>
+          ) : null}
+
           {inactive.length > 0 ? (
-            <Section title="Inativos · histórico preservado">
+            <Section title={`Inativos · ${inactive.length}`}>
               <Group>
                 {inactive.map((report) => (
-                  <PastureRow key={report.pastureId} report={report} />
+                  <PastureListItem key={report.pastureId} report={report} />
                 ))}
               </Group>
             </Section>
@@ -132,25 +145,5 @@ export default function PastosScreen() {
         </>
       )}
     </Screen>
-  );
-}
-
-function PastureRow({ report }: { report: PastureReport }) {
-  const app = useApp();
-  const { pasture } = report;
-  const lots = report.currentLots.length;
-  const occupancy =
-    report.currentHeads > 0
-      ? `${plural(report.currentHeads, 'cabeça', 'cabeças')} · ${plural(lots, 'lote', 'lotes')}${report.headsPerHa !== null ? ` · ${formatNumber(report.headsPerHa, 2)} cab./ha` : ''}`
-      : 'Vazio hoje';
-  return (
-    <ListRow
-      icon="grass"
-      iconTone={report.currentHeads > 0 ? 'accent' : 'neutral'}
-      title={pasture?.name ?? app.pastureName(report.pastureId)}
-      subtitle={`${pasture ? pastureCaption(pasture) : 'Lotes antigos sem referência'}\n${occupancy}`}
-      right={pasture?.legacy && (!pasture.areaHa || !pasture.forage) ? <Badge label="Completar" tone="warning" /> : undefined}
-      onPress={pasture ? () => router.push({ pathname: '/pastos/[id]', params: { id: pasture.id } }) : undefined}
-    />
   );
 }

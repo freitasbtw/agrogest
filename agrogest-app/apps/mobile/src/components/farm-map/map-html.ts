@@ -4,10 +4,10 @@ import { cattleSvg } from '@/components/cattle-icon';
  * Página do mapa: Leaflet 1.9.4 (MIT) com o satélite World Imagery da Esri. A mesma página roda
  * no WebView (Android/iOS) e num iframe (web); o app conversa com ela por mensagens.
  *
- * Entrada  (app → mapa): { type: 'state', boundary, pins, mode, accent }, { type: 'undo' | 'clear' | 'fit' },
+ * Entrada  (app → mapa): { type: 'state', boundary, pins, mode, accent, areas, outline }, { type: 'undo' | 'clear' | 'fit' },
  *                       { type: 'center', position, zoom }, { type: 'focus', position, bounds }.
  * Saída    (mapa → app): { type: 'ready' }, { type: 'draft', points, closed }, { type: 'tap', position },
- *                       { type: 'pin', id }.
+ *                       { type: 'pin', id }, { type: 'area', id }.
  */
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist';
@@ -48,6 +48,9 @@ export function farmMapHtml(apiKey?: string): string {
   .pin.selected .bubble { border-color: var(--accent); }
   .pin .label { margin-top: 2px; padding: 1px 6px; border-radius: 8px; background: rgba(16,20,15,.85); color: #fff; font-weight: 700; font-size: 11px; white-space: nowrap; }
   .pin .tail { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 7px solid #fff; margin-top: -2px; }
+  .area-label { background: rgba(16,20,15,.82); border: 0; border-radius: 8px; box-shadow: none; color: #fff; padding: 3px 7px; text-align: center; font-weight: 700; font-size: 12px; line-height: 1.25; }
+  .area-label::before { display: none; }
+  .area-label small { display: block; font-weight: 600; font-size: 11px; opacity: .85; }
   .offline { position: absolute; z-index: 1000; left: 12px; right: 12px; top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(16,20,15,.9); color: #fff; display: none; }
 </style>
 </head><body>
@@ -73,9 +76,10 @@ export function farmMapHtml(apiKey?: string): string {
   tiles.on('tileerror', function () { tileErrors++; if (tileErrors > 4) document.getElementById('offline').style.display = 'block'; });
   tiles.on('tileload', function () { tileErrors = 0; document.getElementById('offline').style.display = 'none'; });
 
-  var state = { mode: 'view', boundary: null, pins: [], accent: '#3ecf8e' };
+  var state = { mode: 'view', boundary: null, pins: [], accent: '#3ecf8e', areas: [], outline: null };
   var draft = [];
   var closed = false;
+  var areaLayer = L.layerGroup().addTo(map);
   var layers = L.layerGroup().addTo(map);
   var pinLayer = L.layerGroup().addTo(map);
   var fitted = false;
@@ -90,6 +94,43 @@ export function farmMapHtml(apiKey?: string): string {
     return a[0] === b[0] && a[1] === b[1] ? ring.slice(0, -1) : ring.slice();
   }
   function emitDraft() { send({ type: 'draft', points: draft.slice(), closed: closed }); }
+
+  // Imã do pasto: com a fazenda de referência, o ponto nunca fica fora dela (vai para a borda
+  // mais próxima) e gruda em cantos e cercas próximos (da fazenda ou de outro pasto), para
+  // pastos vizinhos dividirem a mesma linha. Distâncias em pixels de tela.
+  var SNAP_VERTEX_PX = 16, SNAP_EDGE_PX = 12;
+  function screen(ring) { return openRing(ring).map(function (q) { return map.latLngToLayerPoint(latlng(q)); }); }
+  function inside(pt, pts) {
+    var hit = false;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      if ((pts[i].y > pt.y) !== (pts[j].y > pt.y) && pt.x < (pts[j].x - pts[i].x) * (pt.y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x) hit = !hit;
+    }
+    return hit;
+  }
+  function nearestEdge(pt, rings) {
+    var best = null;
+    rings.forEach(function (pts) {
+      for (var i = 0; i < pts.length; i++) {
+        var q = L.LineUtil.closestPointOnSegment(pt, pts[i], pts[(i + 1) % pts.length]);
+        var d = q.distanceTo(pt);
+        if (!best || d < best.d) best = { point: q, d: d };
+      }
+    });
+    return best;
+  }
+  function snap(ll) {
+    var farm = screen(state.outline);
+    if (state.mode !== 'draw' || farm.length < 3) return ll;
+    var pt = map.latLngToLayerPoint(ll);
+    var rings = [farm].concat(state.areas.map(function (a) { return screen(a.ring); }).filter(function (r) { return r.length >= 3; }));
+    var vertex = null, vd = SNAP_VERTEX_PX;
+    rings.forEach(function (pts) { pts.forEach(function (v) { var d = v.distanceTo(pt); if (d < vd) { vd = d; vertex = v; } }); });
+    if (vertex) return map.layerPointToLatLng(vertex);
+    var edge = nearestEdge(pt, rings);
+    if (edge && edge.d < SNAP_EDGE_PX) return map.layerPointToLatLng(edge.point);
+    if (!inside(pt, farm)) return map.layerPointToLatLng(nearestEdge(pt, [farm]).point);
+    return ll;
+  }
 
   function drawBoundary() {
     layers.clearLayers();
@@ -107,7 +148,12 @@ export function farmMapHtml(apiKey?: string): string {
           draggable: true,
           icon: L.divIcon({ className: '', html: '<div class="vertex' + (i === 0 ? ' first' : '') + '"></div>', iconSize: [0, 0] }),
         });
-        marker.on('drag', function (e) { draft[i] = position(e.target.getLatLng()); drawShapeOnly(); });
+        marker.on('drag', function (e) {
+          var ll = snap(e.target.getLatLng());
+          e.target.setLatLng(ll);
+          draft[i] = position(ll);
+          drawShapeOnly();
+        });
         marker.on('dragend', function () { drawBoundary(); emitDraft(); });
         marker.on('click', function () {
           if (i === 0 && !closed && draft.length >= 3) { closed = true; drawBoundary(); emitDraft(); }
@@ -126,6 +172,38 @@ export function farmMapHtml(apiKey?: string): string {
     if (shape) shape.setLatLngs(draft.map(latlng));
   }
 
+  // Pastos: coloridos e tocáveis na visualização; apagados (só referência) ao desenhar.
+  function drawAreas() {
+    areaLayer.clearLayers();
+    var drawing = state.mode === 'draw';
+    var outline = openRing(state.outline);
+    if (outline.length >= 3) {
+      // A fazenda continua com a mesma marcação de sempre: o pasto é desenhado dentro dela.
+      var farmColor = state.outlineColor || state.accent;
+      L.polygon(outline.map(latlng), { color: farmColor, weight: 3, fillColor: farmColor, fillOpacity: 0.15, interactive: false }).addTo(areaLayer);
+    }
+    state.areas.forEach(function (area) {
+      var ring = openRing(area.ring);
+      if (ring.length < 3) return;
+      var polygon = L.polygon(ring.map(latlng), {
+        color: area.selected ? '#ffffff' : area.color,
+        weight: area.selected ? 4 : 2,
+        fillColor: area.color,
+        fillOpacity: drawing ? 0.08 : area.selected ? 0.42 : 0.26,
+        opacity: drawing ? 0.6 : 1,
+        interactive: state.mode === 'view',
+      });
+      if (!drawing) {
+        var tip = document.createElement('div');
+        tip.textContent = area.label;
+        if (area.detail) { var small = document.createElement('small'); small.textContent = area.detail; tip.appendChild(small); }
+        polygon.bindTooltip(tip, { permanent: true, direction: 'center', className: 'area-label', interactive: false });
+      }
+      polygon.on('click', function (e) { L.DomEvent.stopPropagation(e); send({ type: 'area', id: area.id }); });
+      polygon.addTo(areaLayer);
+    });
+  }
+
   function drawPins() {
     pinLayer.clearLayers();
     state.pins.forEach(function (pin) {
@@ -142,7 +220,9 @@ export function farmMapHtml(apiKey?: string): string {
   }
 
   function fit() {
-    var points = openRing(state.boundary).map(latlng).concat(state.pins.map(function (p) { return latlng(p.position); }));
+    var points = openRing(state.boundary).map(latlng).concat(state.pins.map(function (p) { return latlng(p.position); }))
+      .concat(openRing(state.outline).map(latlng));
+    state.areas.forEach(function (area) { points = points.concat(openRing(area.ring).map(latlng)); });
     if (state.mode === 'draw') points = points.concat(draft.map(latlng));
     if (points.length === 1) map.setView(points[0], 16);
     else if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 18 });
@@ -151,7 +231,7 @@ export function farmMapHtml(apiKey?: string): string {
 
   map.on('click', function (e) {
     if (state.mode === 'draw' && !closed) {
-      draft.push(position(e.latlng));
+      draft.push(position(snap(e.latlng)));
       drawBoundary();
       emitDraft();
     } else if (state.mode === 'place') {
@@ -162,11 +242,15 @@ export function farmMapHtml(apiKey?: string): string {
   function handle(message) {
     if (!message || typeof message !== 'object') return;
     if (message.type === 'state') {
-      var enteringDraw = message.mode === 'draw' && state.mode !== 'draw';
+      var enteringDraw = message.mode === 'draw' && (state.mode !== 'draw' || message.drawKey !== state.drawKey);
+      state.drawKey = message.drawKey;
       state.mode = message.mode;
       state.boundary = message.boundary;
       state.pins = message.pins || [];
       state.accent = message.accent || state.accent;
+      state.areas = message.areas || [];
+      state.outline = message.outline || null;
+      state.outlineColor = message.outlineColor || null;
       document.documentElement.style.setProperty('--accent', state.accent);
       if (enteringDraw) {
         // Editar parte da área atual; sem área, começa do zero.
@@ -174,9 +258,12 @@ export function farmMapHtml(apiKey?: string): string {
         closed = draft.length >= 3;
         emitDraft();
       }
+      drawAreas();
       drawBoundary();
       drawPins();
-      if (!fitted) fitted = fit();
+      if (!fitted || enteringDraw) fitted = fit() || fitted;
+      // O painel do desenho é mais alto e encolhe o mapa logo depois: enquadra de novo.
+      if (enteringDraw) setTimeout(function () { map.invalidateSize(); fit(); }, 450);
     } else if (message.type === 'undo') {
       if (closed) closed = false; else draft.pop();
       drawBoundary();

@@ -34,10 +34,10 @@ export function FarmMap({ ref, ...props }: FarmMapProps & { ref?: Ref<FarmMapHan
     return () => window.removeEventListener('message', listener);
   }, []);
 
-  const { boundary, pins, mode, accent } = props;
+  const { boundary, pins, mode, accent, areas, outline, outlineColor, drawKey } = props;
   useEffect(() => {
-    if (ready) post({ type: 'state', boundary: boundary ?? null, pins, mode, accent });
-  }, [ready, boundary, pins, mode, accent]);
+    if (ready) post({ type: 'state', boundary: boundary ?? null, pins, mode, accent, areas: areas ?? [], outline: outline ?? null, outlineColor, drawKey: drawKey ?? '' });
+  }, [ready, boundary, pins, mode, accent, areas, outline, outlineColor, drawKey]);
 
   return (
     <View style={[{ flex: 1, backgroundColor: '#10140f' }, props.style]}>

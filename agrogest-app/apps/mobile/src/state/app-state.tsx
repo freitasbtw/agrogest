@@ -20,6 +20,7 @@ import {
   lotTimelines,
   pastureConflict,
   pastureErrors,
+  pastureInUse,
   RESERVING,
   UNKNOWN_PASTURE,
   type PastureFilter,
@@ -185,6 +186,11 @@ interface AppContextValue {
   transferLot: (lotId: string, input: TransferLotInput) => Promise<Lot>;
   /** Contorno da fazenda no mapa; `null` apaga. Só sócio. */
   updateFarmBoundary: (farmId: string, boundary: Position[] | null) => Promise<void>;
+  /** Pasto nunca usado por lote ou lançamento: pode ser excluído (os outros só inativam). */
+  canDeletePasture: (pastureId: string) => boolean;
+  deletePasture: (pastureId: string) => Promise<void>;
+  /** Contorno opcional do pasto no satélite; null apaga. */
+  updatePastureBoundary: (pastureId: string, boundary: Position[] | null) => Promise<void>;
   /** Posição do lote no mapa; `null` tira o pino. Qualquer pessoa da operação. */
   placeLot: (lotId: string, location: Position | null) => Promise<void>;
   lotEditLimits: (lotId: string) => LotEditLimits;
@@ -794,6 +800,39 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         return;
       }
       await repo.setFarmBoundary(db, farmId, ring);
+      await reload();
+    },
+    canDeletePasture: (pastureId) => {
+      const current = pastures.find((p) => p.id === pastureId);
+      return !!current && canManagePastures(current.operationId) && !pastureInUse(pastureId, lots, entries);
+    },
+    deletePasture: async (pastureId) => {
+      const current = pastures.find((p) => p.id === pastureId);
+      if (!current) throw new Error('Pasto não encontrado.');
+      if (!canManagePastures(current.operationId)) throw new Error('Somente um sócio pode excluir pastos.');
+      if (pastureInUse(pastureId, lots, entries)) throw new Error('Este pasto já tem lotes ou lançamentos. Inative-o para preservar o histórico.');
+      if (cloudEnabled) {
+        await persistCloud('delete_pasture', { id: pastureId, operationId: current.operationId }, () => repo.deletePasture(db, pastureId));
+        return;
+      }
+      await repo.deletePasture(db, pastureId);
+      await reload();
+    },
+    updatePastureBoundary: async (pastureId, boundary) => {
+      const current = pastures.find((p) => p.id === pastureId);
+      if (!current) throw new Error('Pasto não encontrado.');
+      if (!canManagePastures(current.operationId)) throw new Error('Somente um sócio pode desenhar o pasto.');
+      const ring = boundary ? closeRing(boundary) : null;
+      if (ring && !isSimpleRing(ring)) throw new Error('O contorno precisa de pelo menos 3 pontos e não pode se cruzar.');
+      if (cloudEnabled) {
+        await persistCloud(
+          'update_pasture_boundary',
+          { id: pastureId, operationId: current.operationId, boundary: ring, previous: current.boundary ?? null },
+          () => repo.setPastureBoundary(db, pastureId, ring),
+        );
+        return;
+      }
+      await repo.setPastureBoundary(db, pastureId, ring);
       await reload();
     },
     placeLot: async (lotId, location) => {

@@ -36,11 +36,17 @@ export function SatellitePreview({
   pins,
   width,
   height,
+  outline,
+  color = '#6EE7A0',
 }: {
   boundary: Position[];
   pins: PreviewPin[];
   width: number;
   height: number;
+  /** Área da fazenda ao fundo, na miniatura de um pasto. Não entra no enquadramento. */
+  outline?: Position[] | null;
+  /** Cor do contorno principal (amarelo/azul para um pasto, como no mapa). */
+  color?: string;
 }) {
   const p = usePalette();
   const ring = openRing(boundary);
@@ -94,10 +100,19 @@ export function SatellitePreview({
       ))}
       {ring.length >= 3 ? (
         <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+          {outline && outline.length >= 4 ? (
+            <Polygon
+              points={openRing(outline).map((pt) => local(pt).join(',')).join(' ')}
+              fill="rgba(74, 222, 128, 0.1)"
+              stroke="#4ADE80"
+              strokeWidth={2}
+            />
+          ) : null}
           <Polygon
             points={ring.map((pt) => local(pt).join(',')).join(' ')}
-            fill="rgba(110, 231, 160, 0.18)"
-            stroke="#6EE7A0"
+            fill={color}
+            fillOpacity={0.22}
+            stroke={color}
             strokeWidth={2.5}
             strokeLinejoin="round"
           />

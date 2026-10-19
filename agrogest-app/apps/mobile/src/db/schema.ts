@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { LEGACY_DEFAULT_PASTURE, legacyPastureId } from '@/domain/pasture';
 
 /** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 const TABLES = ['users', 'operations', 'memberships', 'farms', 'pastures', 'lots', 'entries', 'invites', 'settings'];
 
@@ -35,6 +35,11 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
         const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(lots)');
         if (!columns.some((c) => c.name === 'pasture_id')) await db.execAsync('ALTER TABLE lots ADD COLUMN pasture_id TEXT');
         await convertLegacyPastures(db);
+      }
+      // v9: contorno opcional do pasto no mapa, em JSON (a v8 acima já cria a tabela com ele).
+      if (version < 9) {
+        const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(pastures)');
+        if (!columns.some((c) => c.name === 'boundary')) await db.execAsync('ALTER TABLE pastures ADD COLUMN boundary TEXT');
       }
       await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     });
@@ -132,7 +137,8 @@ const PASTURES = `CREATE TABLE IF NOT EXISTS pastures (
   notes TEXT NOT NULL DEFAULT '',
   active INTEGER NOT NULL DEFAULT 1,
   legacy INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  boundary TEXT
 );`;
 
 /**

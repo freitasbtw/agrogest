@@ -23,10 +23,13 @@ export default function MaisScreen() {
   const account = app.account;
   const actingAsOther = account !== null && app.user.id !== account.id;
 
+  // Pessoas da fazenda em que se está trabalhando (ou de todas, sem fazenda escolhida).
+  const scopedOps = new Set(app.scopedFarms.map((f) => f.operationId));
   const others = new Set(
-    app.visibleFarms.flatMap((f) => app.peopleIn(f.operationId).map((m) => m.user.id)).filter((id) => id !== app.user.id),
+    app.scopedFarms.flatMap((f) => app.peopleIn(f.operationId).map((m) => m.user.id)).filter((id) => id !== app.user.id),
   ).size;
-  const peopleLabel = plural(app.invites.length, 'convite pendente', 'convites pendentes');
+  const scopedInvites = app.invites.filter((inv) => scopedOps.has(inv.operationId));
+  const peopleLabel = plural(scopedInvites.length, 'convite pendente', 'convites pendentes');
   const mapped = app.visibleFarms.filter((f) => f.boundary).length;
   const farmSubtitle =
     app.visibleFarms.length === 0
@@ -76,7 +79,15 @@ export default function MaisScreen() {
             <ListRow
               icon="account-multiple-outline"
               title="Pessoas"
-              subtitle={others > 0 ? `${others + 1} pessoas com acesso` : app.invites.length > 0 ? peopleLabel : 'Convide um sócio ou funcionário'}
+              subtitle={
+                others > 0
+                  ? `${others + 1} pessoas com acesso${app.contextFarm ? ` a ${app.contextFarm.name}` : ''}`
+                  : scopedInvites.length > 0
+                    ? peopleLabel
+                    : app.contextFarm
+                      ? `Só você em ${app.contextFarm.name}`
+                      : 'Convide um sócio ou funcionário'
+              }
               onPress={() => router.push('/pessoas')}
             />
           </Group>

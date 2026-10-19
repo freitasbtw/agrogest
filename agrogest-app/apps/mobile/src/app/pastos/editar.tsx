@@ -7,7 +7,10 @@ import { EmptyState, Group, ListRow, Screen } from '@/components/ui/layout';
 import { haptics } from '@/components/ui/motion';
 import { useApp } from '@/state/app-state';
 
-/** Cadastro e edição do pasto. Não há exclusão: inativar preserva o histórico de ocupação. */
+/**
+ * Cadastro e edição do pasto. Só um pasto nunca usado pode ser excluído (cadastro errado ou
+ * duplicado); com histórico, ele é inativado para preservar ocupação e GMD.
+ */
 export default function EditarPastoScreen() {
   const app = useApp();
   const params = useLocalSearchParams<{ id?: string; fazenda?: string }>();
@@ -18,6 +21,7 @@ export default function EditarPastoScreen() {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!farm || (params.id && !current)) {
     return (
@@ -52,6 +56,28 @@ export default function EditarPastoScreen() {
     }
   };
 
+  const deletable = current ? app.canDeletePasture(current.id) : false;
+  const remove = async () => {
+    if (!current) return;
+    if (!confirmDelete) {
+      haptics.tap();
+      setConfirmDelete(true);
+      return;
+    }
+    setBusy(true);
+    setFailure(null);
+    try {
+      await app.deletePasture(current.id);
+      haptics.success();
+      // O detalhe do pasto (embaixo desta tela) deixa de existir: volta para a lista.
+      router.dismissTo({ pathname: '/pastos', params: { fazenda: farm.id } });
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : 'Não foi possível excluir o pasto.');
+      setConfirmDelete(false);
+      setBusy(false);
+    }
+  };
+
   return (
     <Screen footer={<Button title={busy ? 'Salvando…' : current ? 'Salvar alterações' : 'Cadastrar pasto'} icon="check" size="lg" disabled={busy} onPress={save} />}>
       <Group>
@@ -70,6 +96,25 @@ export default function EditarPastoScreen() {
           value={draft.active}
           onValueChange={(active) => setDraft({ ...draft, active })}
         />
+      ) : null}
+      {current ? (
+        deletable ? (
+          <Group>
+            <ListRow
+              icon={confirmDelete ? 'alert-outline' : 'delete-outline'}
+              iconTone="danger"
+              title={confirmDelete ? 'Toque de novo para excluir' : 'Excluir pasto'}
+              subtitle={confirmDelete ? 'Não dá para desfazer.' : 'Nenhum lote ou lançamento usou este pasto ainda.'}
+              chevron={false}
+              onPress={() => void remove()}
+            />
+          </Group>
+        ) : (
+          <Note icon="archive-outline" title="Por que não dá para excluir">
+            Este pasto já teve animais ou lançamentos, e a ocupação e o ganho de peso dependem dele. Desligue “Pasto ativo” acima
+            para ele sair das escolhas, sem perder o histórico.
+          </Note>
+        )
       ) : null}
       {failure ? (
         <Note boxed tone="danger" icon="alert-circle-outline" title="Não foi possível salvar">

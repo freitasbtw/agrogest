@@ -11,7 +11,8 @@ const ROLE = { socio: 'Sócio', funcionario: 'Funcionário' } as const;
 
 export default function PessoasScreen() {
   const app = useApp();
-  const farms = app.visibleFarms;
+  // Segue a fazenda escolhida no topo do app; sem escolha, mostra todas.
+  const farms = app.scopedFarms;
   const alone = farms.every((f) => app.peopleIn(f.operationId).length <= 1);
   const incoming = app.cloudMode ? app.invites.filter((invite) => invite.contact === app.account?.email && !app.roleIn(invite.operationId)) : [];
 
@@ -31,6 +32,9 @@ export default function PessoasScreen() {
         </EmptyState>
       ) : (
         <>
+          {app.contextFarm && app.visibleFarms.length > 1 ? (
+            <Note icon="barn">{`Pessoas de ${app.contextFarm.name}. Troque a fazenda no topo do app para ver as outras.`}</Note>
+          ) : null}
           {alone ? (
             <Note boxed icon="account-check-outline" title="Só você por enquanto">
               O que você registra entra direto, sem esperar aprovação. Quando um sócio ou funcionário aceitar o convite,

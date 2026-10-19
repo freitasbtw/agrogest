@@ -87,9 +87,9 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
   const farms = await db.getAllAsync<Omit<Farm, 'boundary'> & { boundary: string | null }>(
     'SELECT id, name, operation_id AS operationId, pasture_rent_cents AS pastureRentCents, city, boundary FROM farms ORDER BY name',
   );
-  const pastures = await db.getAllAsync<Omit<Pasture, 'active' | 'legacy'> & { active: number; legacy: number }>(
+  const pastures = await db.getAllAsync<Omit<Pasture, 'active' | 'legacy' | 'boundary'> & { active: number; legacy: number; boundary: string | null }>(
     `SELECT id, operation_id AS operationId, farm_id AS farmId, name, area_ha AS areaHa, forage, notes, active, legacy,
-       created_at AS createdAt
+       created_at AS createdAt, boundary
      FROM pastures ORDER BY name`,
   );
   const lots = await db.getAllAsync<
@@ -114,7 +114,7 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
     operations,
     memberships,
     farms: farms.map((farm) => ({ ...farm, boundary: farm.boundary ? JSON.parse(farm.boundary) : null })),
-    pastures: pastures.map((p) => ({ ...p, active: p.active === 1, legacy: p.legacy === 1 })),
+    pastures: pastures.map((p) => ({ ...p, active: p.active === 1, legacy: p.legacy === 1, boundary: p.boundary ? JSON.parse(p.boundary) : null })),
     lots: lots.map((lot) => ({
       ...lot,
       gtaNumbers: JSON.parse(lot.gtaNumbers),
@@ -205,10 +205,20 @@ export async function setLotLocation(db: SQLiteDatabase, lotId: string, location
 /** Cadastro e edição de pasto. Não há exclusão: pastos com histórico só são inativados. */
 export async function savePasture(db: SQLiteDatabase, p: Pasture): Promise<void> {
   await db.runAsync(
-    `INSERT OR REPLACE INTO pastures (id, operation_id, farm_id, name, area_ha, forage, notes, active, legacy, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [p.id, p.operationId, p.farmId, p.name, p.areaHa, p.forage, p.notes, p.active ? 1 : 0, p.legacy ? 1 : 0, p.createdAt],
+    `INSERT OR REPLACE INTO pastures (id, operation_id, farm_id, name, area_ha, forage, notes, active, legacy, created_at, boundary)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [p.id, p.operationId, p.farmId, p.name, p.areaHa, p.forage, p.notes, p.active ? 1 : 0, p.legacy ? 1 : 0, p.createdAt,
+      p.boundary ? JSON.stringify(p.boundary) : null],
   );
+}
+
+/** Só para pasto nunca usado (ver `pastureInUse`). */
+export async function deletePasture(db: SQLiteDatabase, pastureId: string): Promise<void> {
+  await db.runAsync('DELETE FROM pastures WHERE id = ?', [pastureId]);
+}
+
+export async function setPastureBoundary(db: SQLiteDatabase, pastureId: string, boundary: Pasture['boundary']): Promise<void> {
+  await db.runAsync('UPDATE pastures SET boundary = ? WHERE id = ?', [boundary ? JSON.stringify(boundary) : null, pastureId]);
 }
 
 export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {

@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   closeRing,
+  distanceToRingM,
   isSimpleRing,
   openRing,
+  outsideRing,
   parseCoordinates,
   pointInRing,
   ringAreaHa,
@@ -48,6 +50,15 @@ test('centroid and point-in-polygon work for lot pins', () => {
   const c = ringCentroid(square);
   assert.ok(pointInRing(c, square));
   assert.equal(pointInRing([-54.7, lat], square), false);
+});
+
+test('a pasture point on the farm fence is not "outside"; one 50 m beyond it is', () => {
+  const onFence = [-54.6 + dLng / 2, lat - 1e-7];
+  assert.ok(distanceToRingM(onFence, square) < 0.05);
+  assert.equal(outsideRing(onFence, square), false);
+  const beyond = [-54.6 - 50 / (111_320 * Math.cos((lat * Math.PI) / 180)), lat + dLat / 2];
+  assert.ok(Math.abs(distanceToRingM(beyond, square) - 50) < 0.5);
+  assert.equal(outsideRing(beyond, square), true);
 });
 
 test('typed coordinates are read as latitude, longitude', () => {

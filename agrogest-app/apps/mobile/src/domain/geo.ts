@@ -146,6 +146,32 @@ export function pointInRing(point: Position, ring: Position[]): boolean {
   return inside;
 }
 
+/**
+ * Distância em metros do ponto até a borda do anel (projeção local plana, boa para fazendas).
+ * Serve de tolerância: um ponto preso na cerca pode cair milímetros fora por arredondamento.
+ */
+export function distanceToRingM(point: Position, ring: Position[]): number {
+  const pts = openRing(ring);
+  const kx = EARTH_RADIUS_M * RAD * Math.cos(point[1] * RAD);
+  const ky = EARTH_RADIUS_M * RAD;
+  const xy = (p: Position) => [(p[0] - point[0]) * kx, (p[1] - point[1]) * ky];
+  let best = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = xy(pts[i]);
+    const [bx, by] = xy(pts[(i + 1) % pts.length]);
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = dx || dy ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy))) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+
+/** Fora do anel por mais que `toleranceM` metros. */
+export function outsideRing(point: Position, ring: Position[], toleranceM = 1): boolean {
+  return !pointInRing(point, ring) && distanceToRingM(point, ring) > toleranceM;
+}
+
 /** Limites [oeste, sul, leste, norte]. */
 export function bounds(points: Position[]): [number, number, number, number] | null {
   if (points.length === 0) return null;

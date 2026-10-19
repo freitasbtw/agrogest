@@ -414,6 +414,7 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 | Data e hora (Brasília) | Versão | Alteração | Situação |
 | --- | --- | --- | --- |
+| 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.4.0 | Pastos com hierarquia visual: número principal em destaque, estado do pasto (ocupado/em descanso) como única cor da linha e filtros do relatório recolhidos. Desenho opcional do pasto no mapa, dentro da fazenda (pontos presos à borda e às cercas vizinhas), exclusão de pasto nunca usado e "Pessoas" seguindo a fazenda do contexto | **Implementado** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.3.0 | Mais › Pastos e manejo (lista, detalhe e relatório com filtros), seletor de pasto com cadastro no próprio formulário do lote e da transferência, assistente "Mudança de pasto" e escolha do grupo quando o lote está em mais de um pasto. GMD sempre com base de cálculo e "Dados insuficientes" | **Implementado** |
 | 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | 0.2.0 | Nova tela de importação de notas fiscais por IA, estados offline, pré-preenchimento e revisão antes de aprovação | **Necessidade confirmada / UX proposta** |
 | 13/10/2026 às 21:51 (America/Sao_Paulo, UTC−03:00) | 0.1.1 | Adicionada referência à documentação de identidade visual legada e proposta para o app | **Referência confirmada / aplicação proposta** |

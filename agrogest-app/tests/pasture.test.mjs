@@ -140,6 +140,25 @@ test('GMD is attributed only to weighings of the same group in the same pasture'
   assert.deepEqual(result.byForage.map((f) => f.label), ['Brachiaria', 'Mombaça']);
 });
 
+test('pasture status: occupied since the current lots arrived, resting since the last exit, or never used', () => {
+  const entries = [move('2026-01-31', P1, P2, 40), move('2026-03-02', P2, P3, 10)];
+  const result = buildPastureReports({ pastures, lots: [lot], timelines: lotTimelines([lot], entries, name), today: '2026-04-10', filter: NO_FILTER });
+  const status = (id) => pasture.pastureStatus(result.reports.find((r) => r.pastureId === id), '2026-04-10');
+  assert.deepEqual(status(P1), { kind: 'descanso', since: '2026-01-31', days: 69 });
+  assert.deepEqual(status(P2), { kind: 'ocupado', since: '2026-01-31', days: 69 });
+  assert.deepEqual(status(P3), { kind: 'ocupado', since: '2026-03-02', days: 39 });
+  assert.deepEqual(pasture.pastureStatus({ currentHeads: 0, stays: [] }, '2026-04-10'), { kind: 'nunca' });
+});
+
+test('a pasture can be deleted only while no lot or entry of any status uses it', () => {
+  const others = { id: 'lot2', pastureId: P2 };
+  assert.equal(pasture.pastureInUse(P3, [lot, others], []), false);
+  assert.equal(pasture.pastureInUse(P2, [lot, others], []), true);
+  assert.equal(pasture.pastureInUse(P3, [lot], [move('2026-02-01', P1, P3, 5, 'rascunho')]), true);
+  assert.equal(pasture.pastureInUse(P3, [lot], [loss('2026-02-01', 1, P3)]), true);
+  assert.equal(pasture.pastureInUse(P3, [lot], [weigh('2026-02-01', 250, P1, 40)]), false);
+});
+
 test('estimates are flagged, measured-only and period filters can leave "insufficient data"', () => {
   const entries = [weigh('2026-02-01', 230, P1, 40, 'estimado'), weigh('2026-03-03', 262, P1, 20)];
   const timelines = lotTimelines([lot], entries, name);

@@ -137,6 +137,22 @@ export function pastureErrors(input: PastureInput, others: Pick<Pasture, 'name'>
   return errors;
 }
 
+/**
+ * Pasto já usado por algum lote ou lançamento (de qualquer situação, inclusive rascunho ou
+ * pendente). Só um pasto nunca usado pode ser excluído; os demais são inativados, para não
+ * perder ocupação e GMD. Igual a `private.pasture_in_use` no servidor.
+ */
+export function pastureInUse(pastureId: string, lots: Pick<Lot, 'pastureId'>[], entries: Entry[]): boolean {
+  return (
+    lots.some((l) => l.pastureId === pastureId) ||
+    entries.some(
+      (e) =>
+        (e.kind === 'manejo' && (e.payload.fromPastureId === pastureId || e.payload.toPastureId === pastureId)) ||
+        ((e.kind === 'pesagem' || e.kind === 'mortalidade' || e.kind === 'venda') && e.payload.pastureId === pastureId),
+    )
+  );
+}
+
 /** Sugestões de forrageiras comuns; o produtor pode escrever outra. */
 export const FORAGE_SUGGESTIONS = ['Brachiaria', 'Marandu', 'Humidícola', 'Mombaça', 'Tanzânia', 'Massai', 'Tifton', 'Nativa'];
 
@@ -679,6 +695,25 @@ export function buildPastureReports(input: {
 
   reports.sort((a, b) => (a.pasture?.active === false ? 1 : 0) - (b.pasture?.active === false ? 1 : 0) || (a.pasture?.name ?? '').localeCompare(b.pasture?.name ?? '', 'pt-BR'));
   return { reports, byForage, unattributed, inconsistentLots };
+}
+
+export type PastureStatus =
+  | { kind: 'ocupado'; since: string; days: number }
+  | { kind: 'descanso'; since: string; days: number }
+  | { kind: 'nunca' };
+
+/**
+ * O que o produtor olha para rodar os pastos: ocupado desde a chegada dos lotes que estão lá,
+ * ou em descanso desde a última saída.
+ */
+export function pastureStatus(report: Pick<PastureReport, 'currentHeads' | 'stays'>, today: string): PastureStatus {
+  if (report.currentHeads > 0) {
+    const since = report.stays.filter((s) => s.end === null).reduce((min, s) => (s.start < min ? s.start : min), today);
+    return { kind: 'ocupado', since, days: daysBetween(since, today) };
+  }
+  if (report.stays.length === 0) return { kind: 'nunca' };
+  const since = report.stays.reduce((max, s) => ((s.end ?? today) > max ? (s.end ?? today) : max), report.stays[0].start);
+  return { kind: 'descanso', since, days: daysBetween(since, today) };
 }
 
 /** Grupos atuais (confirmados) do lote, do maior para o menor. */

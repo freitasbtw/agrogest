@@ -527,6 +527,7 @@ O Git registra o histórico técnico de commits; este quadro registra **decisõe
 
 | Data e hora (Brasília) | Requisito/escopo | Alteração | Status |
 | --- | --- | --- | --- |
+| 19/10/2026 (America/Sao_Paulo, UTC−03:00) | RF-01; RF-04; issue #43 | Pedido do produtor: desenhar os pastos no satélite (opcional, dentro da área da fazenda) e excluir pasto cadastrado por engano. Pasto com histórico continua só inativável, para preservar ocupação e GMD | **Implementado e aplicado no Supabase do novo AgroGest** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | RF-01; RF-04; RF-06; issue #43 | Demanda do produtor: cadastrar pastos com área e capim, registrar movimentações e comparar o GMD por pastagem. Implementados pastos por fazenda, mudança de pasto auditável (total ou parcial) e relatório de ocupação e GMD por pasto e capim | **Necessidade confirmada / implementação entregue e aplicada no Supabase do novo AgroGest** |
 | 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | RF-20; RN-17/RN-18; IA fiscal | Inclusão de leitura e extração de nota fiscal PDF/foto com IA, preenchimento assistido, revisão humana, proteção offline e aprovação obrigatória; documentação técnica dedicada | **Necessidade confirmada / implementação proposta** |
 | 14/10/2026 às 07:28 (America/Sao_Paulo, UTC−03:00) | ADR-001; arquitetura mobile/offline-first | Formalizada direção React Native + Expo + TypeScript, SQLite, PostgreSQL/Supabase, Supabase Auth e API TypeScript; PowerSync pendente de POC; Next.js para futuro painel web | **Stack-base definida / sincronização em avaliação** |

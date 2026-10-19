@@ -1,10 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BarChart } from '@/components/bar-chart';
-import { pastureCaption } from '@/components/pasture-form';
-import { formatPastureGmd, gmdBase, GmdCard, GmdReadingNote, MetricGrid, MetricTile, MoveRow } from '@/components/pasture-report';
+import { formatPastureGmd, gmdBase, GmdCard, GmdReadingNote, Headline, MoveRow, PastureListItem } from '@/components/pasture-report';
 import { Chip, ChipRow, Note, Segmented } from '@/components/ui/controls';
 import { DateField } from '@/components/ui/form';
 import { Card, EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
@@ -16,22 +15,25 @@ import type { PastureFilter } from '@/domain/pasture';
 import { useApp } from '@/state/app-state';
 import { space } from '@/theme';
 
-type Tab = 'ocupacao' | 'movimentacoes' | 'gmd';
+type Tab = 'gmd' | 'ocupacao' | 'movimentacoes';
 type Period = '30' | '90' | '365' | 'tudo' | 'outro';
 
 const PERIODS: { value: Period; label: string }[] = [
+  { value: 'tudo', label: 'Tudo' },
   { value: '30', label: '30 dias' },
   { value: '90', label: '90 dias' },
   { value: '365', label: '12 meses' },
-  { value: 'tudo', label: 'Tudo' },
   { value: 'outro', label: 'Escolher' },
 ];
 
-/** Ocupação, histórico de movimentações e comparação de GMD por pasto e capim, com filtros. */
+/**
+ * GMD por pasto e capim, ocupação e movimentações. O período fica sempre à mão; os demais
+ * filtros ficam recolhidos num resumo, para o resultado aparecer sem rolar a tela.
+ */
 export default function RelatorioPastosScreen() {
   const app = useApp();
   const params = useLocalSearchParams<{ fazenda?: string }>();
-  const [tab, setTab] = useState<Tab>('ocupacao');
+  const [tab, setTab] = useState<Tab>('gmd');
   const [farmId, setFarmId] = useState<string | null>(params.fazenda ?? app.contextFarm?.id ?? null);
   const [pastureId, setPastureId] = useState<string | null>(null);
   const [lotId, setLotId] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export default function RelatorioPastosScreen() {
   const [period, setPeriod] = useState<Period>('tudo');
   const [customFrom, setCustomFrom] = useState(() => addMonths(app.today, -3));
   const [customTo, setCustomTo] = useState(app.today);
+  const [showFilters, setShowFilters] = useState(false);
 
   const farms = farmId ? app.visibleFarms.filter((f) => f.id === farmId) : app.visibleFarms;
   const farmIds = farms.map((f) => f.id);
@@ -70,17 +73,22 @@ export default function RelatorioPastosScreen() {
   const heads = reports.reduce((acc, r) => acc + r.currentHeads, 0);
   const periodLabel = from || to ? `${from ? formatDate(from) : 'início'} a ${to ? formatDate(to) : 'hoje'}` : 'todo o histórico';
 
+  const lotLabel = lotId ? `Origem ${lots.find((s) => s.lot.id === lotId)?.lot.code ?? '—'}` : null;
+  const summary = [
+    app.visibleFarms.length > 1 ? (farms.length === 1 ? farms[0].name : 'Todas as fazendas') : null,
+    pastureId ? app.pastureName(pastureId) : 'Todos os pastos',
+    lotLabel,
+    category,
+    measuredOnly ? 'só balança' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const activeFilters = [farmId !== null && app.visibleFarms.length > 1, pastureId, lotId, category, measuredOnly].filter(Boolean).length;
+  const best = ranked[0];
+
   return (
     <Screen>
       <View style={styles.filters}>
-        {app.visibleFarms.length > 1 ? (
-          <ChipRow>
-            <Chip label="Todas as fazendas" selected={farmId === null} onPress={() => { setFarmId(null); setPastureId(null); setLotId(null); }} />
-            {app.visibleFarms.map((f) => (
-              <Chip key={f.id} label={f.name} selected={farmId === f.id} onPress={() => { setFarmId(f.id); setPastureId(null); setLotId(null); }} />
-            ))}
-          </ChipRow>
-        ) : null}
         <ChipRow>
           {PERIODS.map((option) => (
             <Chip key={option.value} label={option.label} selected={period === option.value} onPress={() => setPeriod(option.value)} />
@@ -92,30 +100,65 @@ export default function RelatorioPastosScreen() {
             <DateField label="Até" value={customTo} onChange={setCustomTo} />
           </View>
         ) : null}
-        {pastures.length > 1 ? (
-          <ChipRow>
-            <Chip label="Todos os pastos" selected={pastureId === null} onPress={() => setPastureId(null)} />
-            {pastures.map((p) => (
-              <Chip key={p.id} label={p.name} selected={pastureId === p.id} onPress={() => setPastureId(p.id)} />
-            ))}
-          </ChipRow>
-        ) : null}
-        {lots.length > 1 ? (
-          <ChipRow>
-            <Chip label="Todos os lotes" selected={lotId === null} onPress={() => setLotId(null)} />
-            {lots.map((s) => (
-              <Chip key={s.lot.id} label={`Origem ${s.lot.code}`} selected={lotId === s.lot.id} onPress={() => setLotId(s.lot.id)} />
-            ))}
-          </ChipRow>
+        <Group>
+          <ListRow
+            icon="filter-variant"
+            iconTone={activeFilters > 0 ? 'accent' : 'neutral'}
+            title={activeFilters > 0 ? plural(activeFilters, 'filtro ativo', 'filtros ativos') : 'Filtrar'}
+            subtitle={summary}
+            right={<AppText variant="label" tone="accent">{showFilters ? 'Fechar' : 'Alterar'}</AppText>}
+            chevron={false}
+            onPress={() => setShowFilters((v) => !v)}
+          />
+        </Group>
+        {showFilters ? (
+          <Card style={styles.panel}>
+            {app.visibleFarms.length > 1 ? (
+              <FilterGroup label="Fazenda">
+                <Chip label="Todas" selected={farmId === null} onPress={() => { setFarmId(null); setPastureId(null); setLotId(null); }} />
+                {app.visibleFarms.map((f) => (
+                  <Chip key={f.id} label={f.name} selected={farmId === f.id} onPress={() => { setFarmId(f.id); setPastureId(null); setLotId(null); }} />
+                ))}
+              </FilterGroup>
+            ) : null}
+            {pastures.length > 1 ? (
+              <FilterGroup label="Pasto">
+                <Chip label="Todos" selected={pastureId === null} onPress={() => setPastureId(null)} />
+                {pastures.map((p) => (
+                  <Chip key={p.id} label={p.name} selected={pastureId === p.id} onPress={() => setPastureId(p.id)} />
+                ))}
+              </FilterGroup>
+            ) : null}
+            {lots.length > 1 ? (
+              <FilterGroup label="Lote">
+                <Chip label="Todos" selected={lotId === null} onPress={() => setLotId(null)} />
+                {lots.map((s) => (
+                  <Chip key={s.lot.id} label={`Origem ${s.lot.code}`} selected={lotId === s.lot.id} onPress={() => setLotId(s.lot.id)} />
+                ))}
+              </FilterGroup>
+            ) : null}
+            {categories.length > 1 ? (
+              <FilterGroup label="Categoria">
+                <Chip label="Todas" selected={category === null} onPress={() => setCategory(null)} />
+                {categories.map((c) => (
+                  <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+                ))}
+              </FilterGroup>
+            ) : null}
+            <FilterGroup label="Pesagens no GMD">
+              <Chip label="Todas" selected={!measuredOnly} onPress={() => setMeasuredOnly(false)} />
+              <Chip label="Só balança" selected={measuredOnly} onPress={() => setMeasuredOnly(true)} />
+            </FilterGroup>
+          </Card>
         ) : null}
       </View>
 
       <Segmented
         accessibilityLabel="Visão do relatório"
         options={[
+          { value: 'gmd', label: 'Ganho (GMD)' },
           { value: 'ocupacao', label: 'Ocupação' },
-          { value: 'movimentacoes', label: 'Movimentações' },
-          { value: 'gmd', label: 'GMD' },
+          { value: 'movimentacoes', label: 'Mudanças' },
         ]}
         value={tab}
         onChange={setTab}
@@ -123,68 +166,19 @@ export default function RelatorioPastosScreen() {
 
       <FadeIn key={tab}>
         <View style={styles.tab}>
-          {tab === 'ocupacao' ? (
-            <>
-              <MetricGrid>
-                <MetricTile label="Cabeças hoje" value={formatNumber(heads)} hint={plural(reports.filter((r) => r.currentHeads > 0).length, 'pasto ocupado', 'pastos ocupados')} />
-                <MetricTile label="Cabeça-dias" value={formatNumber(headDays)} hint={periodLabel} />
-              </MetricGrid>
-              {reports.length === 0 ? (
-                <Note icon="grass">Nenhum pasto cadastrado nas fazendas escolhidas.</Note>
-              ) : (
-                <Group>
-                  {reports.map((r) => (
-                    <ListRow
-                      key={r.pastureId || 'unknown'}
-                      icon="grass"
-                      iconTone={r.currentHeads > 0 ? 'accent' : 'neutral'}
-                      title={r.pasture?.name ?? app.pastureName(r.pastureId)}
-                      subtitle={[
-                        r.pasture ? pastureCaption(r.pasture) : null,
-                        `Hoje: ${plural(r.currentHeads, 'cabeça', 'cabeças')}${r.currentLots.length ? ` em ${plural(r.currentLots.length, 'lote', 'lotes')}` : ''}${r.headsPerHa !== null ? ` · ${formatNumber(r.headsPerHa, 2)} cab./ha` : ''}`,
-                        `No período: ${formatNumber(r.headDays)} cab.-dia · ${plural(r.occupiedDays, 'dia ocupado', 'dias ocupados')} · +${r.headsIn} / −${r.headsOut} cab.`,
-                      ]
-                        .filter(Boolean)
-                        .join('\n')}
-                      onPress={r.pasture ? () => router.push({ pathname: '/pastos/[id]', params: { id: r.pastureId } }) : undefined}
-                    />
-                  ))}
-                </Group>
-              )}
-              <AppText variant="caption" tone="faint">
-                Ocupação confirmada: mudanças aguardando aprovação ou envio não entram nos números.
-              </AppText>
-            </>
-          ) : null}
-
-          {tab === 'movimentacoes' ? (
-            moves.length === 0 ? (
-              <EmptyState icon="swap-horizontal" title="Nenhuma movimentação" message={`Sem mudanças de pasto em ${periodLabel} com estes filtros.`} />
-            ) : (
-              <Section title={`${plural(moves.length, 'movimentação', 'movimentações')} · ${periodLabel}`}>
-                <Group>
-                  {moves.map((entry) => (
-                    <MoveRow key={entry.id} entry={entry} />
-                  ))}
-                </Group>
-              </Section>
-            )
-          ) : null}
-
           {tab === 'gmd' ? (
             <>
-              <ChipRow>
-                <Chip label="Todas as pesagens" selected={!measuredOnly} onPress={() => setMeasuredOnly(false)} />
-                <Chip label="Só medidas na balança" selected={measuredOnly} onPress={() => setMeasuredOnly(true)} />
-              </ChipRow>
-              {categories.length > 1 ? (
-                <ChipRow>
-                  <Chip label="Todas as categorias" selected={category === null} onPress={() => setCategory(null)} />
-                  {categories.map((c) => (
-                    <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
-                  ))}
-                </ChipRow>
-              ) : null}
+              {best ? (
+                <Headline
+                  label="Melhor ganho no período"
+                  value={`${best.gmd!.estimated ? '≈' : ''}${formatNumber(best.gmd!.gmdKg, 2)}`}
+                  unit="kg/cabeça/dia"
+                  tone="accent"
+                  caption={`${best.pasture?.name ?? app.pastureName(best.pastureId)}${best.pasture?.forage ? ` · ${best.pasture.forage}` : ''} · ${periodLabel}`}
+                />
+              ) : (
+                <GmdCard gmd={null} insufficient="Nenhum pasto tem duas pesagens comparáveis do mesmo grupo dentro dos filtros." title="GMD por pasto" />
+              )}
 
               {ranked.length >= 2 && ranked.every((r) => r.gmd!.gmdKg > 0) ? (
                 <Card>
@@ -199,33 +193,27 @@ export default function RelatorioPastosScreen() {
                 </Card>
               ) : null}
 
-              <Section title="Por pasto">
-                {ranked.length === 0 ? (
-                  <GmdCard gmd={null} insufficient="Nenhum pasto tem duas pesagens comparáveis do mesmo grupo dentro dos filtros." title="GMD por pasto" />
-                ) : (
+              {ranked.length > 0 ? (
+                <Section title="Ranking por pasto">
                   <Group>
-                    {ranked.map((r) => (
+                    {ranked.map((r, i) => (
                       <ListRow
                         key={r.pastureId}
-                        icon="grass"
+                        leading={<Rank position={i + 1} />}
                         title={r.pasture?.name ?? app.pastureName(r.pastureId)}
-                        subtitle={`${r.pasture?.forage || 'Capim não informado'} · ${gmdBase(r.gmd!)}${r.gmd!.sample ? ' · amostra parcial' : ''}${r.gmd!.categories.length ? ` · ${r.gmd!.categories.join(', ')}` : ''}`}
+                        subtitle={`${r.pasture?.forage || 'Capim não informado'} · ${plural(r.gmd!.lots, 'lote', 'lotes')} · ${formatNumber(r.gmd!.headDays)} cab.-dia${r.gmd!.sample ? ' · amostra' : ''}`}
                         right={
-                          <AppText variant="bodyStrong" numeric>
-                            {formatPastureGmd(r.gmd!)}
-                          </AppText>
+                          <View style={styles.right}>
+                            <AppText variant="heading" numeric tone={r.gmd!.gmdKg > 0 ? 'accent' : 'danger'}>
+                              {`${r.gmd!.estimated ? '≈' : ''}${formatNumber(r.gmd!.gmdKg, 2)}`}
+                            </AppText>
+                            <AppText variant="caption" tone="faint">
+                              kg/dia
+                            </AppText>
+                          </View>
                         }
                         onPress={r.pasture ? () => router.push({ pathname: '/pastos/[id]', params: { id: r.pastureId } }) : undefined}
                       />
-                    ))}
-                  </Group>
-                )}
-              </Section>
-              {missing.length > 0 ? (
-                <Section title="Dados insuficientes">
-                  <Group>
-                    {missing.map((r) => (
-                      <ListRow key={r.pastureId} icon="help-circle-outline" title={r.pasture!.name} subtitle={r.insufficient ?? ''} />
                     ))}
                   </Group>
                 </Section>
@@ -241,7 +229,7 @@ export default function RelatorioPastosScreen() {
                         title={f.label}
                         subtitle={`${plural(f.pastureIds.length, 'pasto', 'pastos')} · ${gmdBase(f.gmd)}`}
                         right={
-                          <AppText variant="bodyStrong" numeric>
+                          <AppText variant="bodyStrong" numeric tone="accent">
                             {formatPastureGmd(f.gmd)}
                           </AppText>
                         }
@@ -256,6 +244,12 @@ export default function RelatorioPastosScreen() {
                   </Note>
                 )}
               </Section>
+
+              {missing.length > 0 ? (
+                <Note icon="help-circle-outline" title={plural(missing.length, 'pasto sem dados suficientes', 'pastos sem dados suficientes')}>
+                  {`${missing.map((r) => r.pasture!.name).join(', ')}. Toque no pasto, na aba Ocupação, para ver o que falta em cada um.`}
+                </Note>
+              ) : null}
               {result.unattributed > 0 ? (
                 <Note icon="scale-unbalanced" title={plural(result.unattributed, 'pesagem fora da comparação', 'pesagens fora da comparação')}>
                   Pesagens do lote inteiro feitas enquanto ele estava em mais de um pasto não pertencem a um pasto só.
@@ -264,14 +258,81 @@ export default function RelatorioPastosScreen() {
               <GmdReadingNote />
             </>
           ) : null}
+
+          {tab === 'ocupacao' ? (
+            <>
+              <Headline
+                label="Cabeças nos pastos hoje"
+                value={formatNumber(heads)}
+                caption={plural(reports.filter((r) => r.currentHeads > 0).length, 'pasto ocupado', 'pastos ocupados')}
+                stats={[{ label: `cabeça-dias · ${periodLabel}`, value: formatNumber(headDays) }]}
+              />
+              {reports.length === 0 ? (
+                <Note icon="grass">Nenhum pasto cadastrado nas fazendas escolhidas.</Note>
+              ) : (
+                <Group>
+                  {reports.map((r) => (
+                    <PastureListItem
+                      key={r.pastureId || 'unknown'}
+                      report={r}
+                      detail={`No período: ${formatNumber(r.headDays)} cab.-dia · ${plural(r.occupiedDays, 'dia ocupado', 'dias ocupados')} · +${r.headsIn} / −${r.headsOut}`}
+                    />
+                  ))}
+                </Group>
+              )}
+              <AppText variant="caption" tone="faint">
+                Ocupação confirmada: mudanças aguardando aprovação ou envio não entram nos números.
+              </AppText>
+            </>
+          ) : null}
+
+          {tab === 'movimentacoes' ? (
+            moves.length === 0 ? (
+              <EmptyState icon="swap-horizontal" title="Nenhuma mudança de pasto" message={`Sem mudanças em ${periodLabel} com estes filtros.`} />
+            ) : (
+              <Section title={`${plural(moves.length, 'mudança', 'mudanças')} · ${periodLabel}`}>
+                <Group>
+                  {moves.map((entry) => (
+                    <MoveRow key={entry.id} entry={entry} />
+                  ))}
+                </Group>
+              </Section>
+            )
+          ) : null}
         </View>
       </FadeIn>
     </Screen>
   );
 }
 
+function FilterGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={styles.filterGroup}>
+      <AppText variant="label" tone="muted">
+        {label}
+      </AppText>
+      <ChipRow>{children}</ChipRow>
+    </View>
+  );
+}
+
+/** Posição no ranking: o primeiro em destaque, os demais neutros. */
+function Rank({ position }: { position: number }) {
+  return (
+    <View style={styles.rank}>
+      <AppText variant="heading" numeric tone={position === 1 ? 'accent' : 'faint'}>
+        {position}º
+      </AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   filters: { gap: space.sm },
   dates: { gap: space.md },
+  panel: { gap: space.lg },
+  filterGroup: { gap: space.xs },
   tab: { gap: space.lg },
+  right: { alignItems: 'flex-end', minWidth: 48 },
+  rank: { width: 34, alignItems: 'center' },
 });

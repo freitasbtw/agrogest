@@ -63,6 +63,8 @@ export interface Pasture {
   /** Criado a partir do nome de pasto em texto livre dos lotes antigos. */
   legacy?: boolean;
   createdAt: string;
+  /** Contorno opcional desenhado no satélite (anel fechado de [lng, lat]). */
+  boundary?: Position[] | null;
 }
 
 /** Convite para entrar numa operação. Só vira vínculo (e passa a aprovar) quando aceito. */
