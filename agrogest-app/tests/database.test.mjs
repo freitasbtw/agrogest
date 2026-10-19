@@ -53,7 +53,7 @@ test('SQLite upgrade preserves existing v2 lots and creates the durable outbox',
   db.exec("create table settings(key text primary key,value text); insert into settings values('sentinel','keep'); create table farms(id text primary key); create table lots(id text primary key); insert into lots values('existing'); create table invites(id text primary key); pragma user_version=2;");
   await migrate(sqliteAdapter(db));
   assert.equal(db.prepare("select value from settings where key='sentinel'").get().value, 'keep');
-  assert.equal(db.prepare('pragma user_version').get().user_version, 9);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 10);
   assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 0);
   assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]', location: null, transfer: '{}', pasture_id: null });
   await migrate(sqliteAdapter(db)); // Reopening a migrated database is safe.
@@ -87,7 +87,7 @@ test('SQLite v4 upgrade adds the farm boundary and lot location', async () => {
   db.exec("create table farms(id text primary key, name text, operation_id text, pasture_rent_cents integer, city text); insert into farms values('f','Fazenda','op',0,null); create table lots(id text primary key, gta_numbers text, invoice_numbers text); insert into lots values('l','[]','[]'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); create table invites(id text primary key); pragma user_version=4;");
   const adapter = sqliteAdapter(db);
   await migrate(adapter);
-  assert.equal(db.prepare('pragma user_version').get().user_version, 9);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 10);
   assert.equal(db.prepare('select payload from cloud_outbox').get().payload, 'keep');
   const ring = [[-54.6, -20.45], [-54.59, -20.45], [-54.59, -20.44], [-54.6, -20.45]];
   await setFarmBoundary(adapter, 'f', ring);
@@ -426,7 +426,7 @@ test('SQLite v8 upgrade adds the optional pasture outline and keeps the pastures
   await migrate(adapter);
   db.exec("alter table pastures drop column boundary; insert into pastures (id, operation_id, farm_id, name, created_at) values ('p', 'op', 'farm', 'Pasto 01', '2026-10-19'); pragma user_version=8;");
   await migrate(adapter);
-  assert.equal(db.prepare('pragma user_version').get().user_version, 9);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 10);
   const pasture = (await loadSnapshot(adapter)).pastures.find((p) => p.id === 'p');
   assert.deepEqual({ name: pasture.name, boundary: pasture.boundary }, { name: 'Pasto 01', boundary: null });
   db.close();
@@ -639,6 +639,28 @@ test('pastures and moves: registry, legacy conversion, balances per pasture, app
     await assert.rejects(command(alice, 'delete_pasture', { id: p3.id, operationId: op }), /Inative-o/);
   });
 
+  await t.test('the activity log names who did what, without money, and employees see field activity only', async () => {
+    const partnerLog = (await workspace(alice)).activity.filter((a) => a.operationId === op);
+    const employeeLog = (await workspace(employee)).activity.filter((a) => a.operationId === op);
+    const created = partnerLog.find((a) => a.kind === 'create_pasture' && a.subject.pastureId === p1.id);
+    assert.equal(created.actorName, 'Alice');
+    assert.equal(created.farmId, farmA.id);
+    assert.equal(created.subject.name, 'Pasto 01 - Baixada');
+    // A deleted pasture keeps its last name in the log.
+    assert.ok(partnerLog.some((a) => a.kind === 'delete_pasture' && a.subject.name === 'Pasto errado'));
+    const moved = partnerLog.find((a) => a.kind === 'save_entry' && a.subject.entryKind === 'manejo' && a.actorName === 'Campo');
+    assert.equal(moved.subject.fromPasture, 'Pasto 01 - Baixada');
+    assert.equal(typeof moved.subject.heads, 'number');
+    // Newest first, and never an amount anywhere in the summaries.
+    assert.deepEqual(partnerLog.map((a) => a.at), [...partnerLog.map((a) => a.at)].sort().reverse());
+    assert.equal(JSON.stringify(partnerLog).includes('amountCents'), false);
+    assert.ok(partnerLog.some((a) => a.kind === 'invite'));
+    assert.equal(employeeLog.some((a) => a.kind === 'invite' || a.kind === 'create_farm'), false);
+    assert.ok(employeeLog.some((a) => a.kind === 'create_pasture'));
+    assert.ok(employeeLog.some((a) => a.subject.entryKind === 'mortalidade'));
+    assert.equal((await workspace(outsider)).activity.some((a) => a.operationId === op), false);
+  });
+
   await t.test('a lot transferred out leaves its pastures, which can then be inactivated', async () => {
     const target = { id: randomUUID(), operationId: randomUUID(), name: 'Destino saída', city: null, pastureRentCents: 0 };
     await command(alice, 'create_farm', target);
@@ -667,6 +689,9 @@ test('pastures and moves: registry, legacy conversion, balances per pasture, app
     const seen = (await workspace(employee)).entries;
     const masked = seen.find((e) => e.id === sale.id);
     assert.deepEqual({ amount: masked.amountCents, buyer: masked.payload.buyer, pasture: masked.payload.pastureId }, { amount: 0, buyer: '', pasture: pastureId });
+    const activity = (await workspace(employee)).activity;
+    assert.equal(activity.some((a) => a.subject.entryId === sale.id), false);
+    assert.ok((await workspace(alice)).activity.some((a) => a.subject.entryId === sale.id && a.subject.entryKind === 'venda'));
     const order = seen.map((e) => e.createdAt);
     assert.deepEqual(order, [...order].sort().reverse());
   });

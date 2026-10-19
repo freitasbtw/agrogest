@@ -11,6 +11,7 @@ import * as sample from '@/db/seed';
 import { approvalBlockReason, eligibleApprovers, requiresApproval } from '@/domain/approval';
 import { nowISO, todayISO } from '@/domain/dates';
 import { closeRing, isSimpleRing, isValidPosition, type Position } from '@/domain/geo';
+import { localActivity, type ActivityItem } from '@/domain/activity';
 import { lotEditLimits, type LotEditLimits } from '@/domain/lot-edit';
 import { prepareLotTransfer, type TransferLotInput } from '@/domain/lot-transfer';
 import { entryLotIds, summarizeLot, type LotSummary } from '@/domain/lot-metrics';
@@ -134,6 +135,11 @@ interface AppContextValue {
   lotSummaries: LotSummary[];
   /** Lançamentos de todas as operações visíveis. */
   visibleEntries: Entry[];
+  /** Quem fez o quê, mais recente primeiro, nas fazendas do contexto. */
+  activity: ActivityItem[];
+  /** Ações de outras pessoas desde a última vez que a atividade foi aberta. */
+  unseenActivity: number;
+  markActivitySeen: () => Promise<void>;
   /** Pastos das fazendas visíveis, ativos e inativos. */
   pastures: Pasture[];
   /** Pastos da fazenda; por padrão só os ativos. */
@@ -319,6 +325,16 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   const visiblePastures = pastures.filter((p) => visibleOperationIds.has(p.operationId));
   const pastureName = (id: string | null | undefined) =>
     !id || id === UNKNOWN_PASTURE ? 'Pasto não informado' : (pastures.find((p) => p.id === id)?.name ?? 'Pasto indisponível');
+  const activity: ActivityItem[] = (cloudEnabled
+      ? snapshot.activity
+      : localActivity({
+          entries: visibleEntries,
+          pastures: visiblePastures,
+          users,
+          lotCode: (lotId) => lots.find((l) => l.id === lotId)?.code,
+          pastureName,
+        })
+    ).filter((a) => visibleOperationIds.has(a.operationId) && (a.farmId ? scopedFarmIds.has(a.farmId) : scopedFarms.some((f) => f.operationId === a.operationId)));
   const visibleLots = lots.filter((l) => visibleOperationIds.has(l.operationId));
   const timelines = lotTimelines(visibleLots, visibleEntries, pastureName);
   /** Status que já contam ou vão contar: o app valida antes do servidor, como no lote. */
@@ -451,6 +467,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     scopedFarms,
     lotSummaries,
     visibleEntries,
+    activity,
     pastures: visiblePastures,
     farmPastures: (farmId, includeInactive = false) =>
       visiblePastures
@@ -899,6 +916,8 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       if (next) await runSync();
     },
     setReduceMotion: (next) => setSetting('reduceMotion', next ? '1' : '0'),
+    unseenActivity: activity.filter((a) => a.actorId !== user.id && a.at > (settings[`activitySeenAt:${user.id}`] ?? '')).length,
+    markActivitySeen: () => setSetting(`activitySeenAt:${user.id}`, nowISO()),
     sync: async () => {
       if (online) await runSync();
     },

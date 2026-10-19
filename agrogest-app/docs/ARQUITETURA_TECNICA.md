@@ -413,6 +413,7 @@ agrogest/                   # Raiz do repositório
 
 | Data e hora (Brasília) | Versão | Mudança | Classificação |
 | --- | --- | --- | --- |
+| 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 1.5.0 | Atividade da fazenda: `workspace().activity` projetado de `private.audit_events` (sem valores; funcionário vê só o que é de campo), SQLite v10 (`activity`) e montagem local no protótipo. Migração `20261019235702_activity_log` | **Implementado e aplicado no projeto novo** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 1.4.0 | Contorno opcional do pasto no mapa (SQLite v9, `update_pasture_boundary`), exclusão de pasto nunca usado (`delete_pasture`) e correções de pastos no servidor (lote transferido sai dos pastos; venda mascarada com pasto). Migrações `20261019220418_pastures_replay_fixes`, `20261019220436_pasture_boundary` e `20261019220451_delete_pasture` | **Implementado e aplicado no projeto novo** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 1.3.0 | Pastos estruturados, lançamento `manejo` e reconstrução da ocupação por pasto no app e no servidor; SQLite v8 e migrações Supabase `20261019181210_pastures_manejo` e `20261019181253_pastures_farm_index` (issue #43) | **Implementado e aplicado no projeto novo** |
 | 14/10/2026 às 07:46 (America/Sao_Paulo, UTC−03:00) | 1.2.0 | Gateway OpenRouter selecionado para IA fiscal; parsing e OCR auxiliares, validação determinística, comparação de acurácia e privacidade | **Gateway escolhido / provedor, modelo e benchmark pendentes** |

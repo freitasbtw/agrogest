@@ -114,6 +114,7 @@ function RootStack() {
         <Stack.Screen name="prototipo" options={{ title: 'Ferramentas do protótipo' }} />
         <Stack.Screen name="animacoes" options={{ title: 'Ilustrações do aplicativo' }} />
         <Stack.Screen name="notificacoes" options={{ title: 'Notificações' }} />
+        <Stack.Screen name="atividade" options={{ title: 'Atividade' }} />
         <Stack.Screen name="historico" options={{ title: 'Histórico' }} />
         <Stack.Screen name="sincronizacao" options={{ title: 'Sincronização' }} />
         <Stack.Screen name="lote/novo" options={{ title: 'Novo lote' }} />

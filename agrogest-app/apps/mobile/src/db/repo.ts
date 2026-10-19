@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import type { ActivityItem } from '@/domain/activity';
 import type { Entry, Farm, Invite, Lot, Membership, Operation, Pasture, User } from '@/domain/types';
 
 export interface Snapshot {
@@ -11,12 +12,17 @@ export interface Snapshot {
   lots: Lot[];
   entries: Entry[];
   invites: Invite[];
+  /** Atividade vinda do servidor (vazia no protótipo local). */
+  activity: ActivityItem[];
   settings: Record<string, string>;
 }
 
 /** Caller holds the cloud write transaction. Settings and the durable queue survive. */
-export async function replaceCloudSnapshot(db: SQLiteDatabase, snapshot: Omit<Snapshot, 'settings' | 'pastures'> & { pastures?: Pasture[] }): Promise<void> {
-  for (const table of ['entries', 'invites', 'lots', 'pastures', 'farms', 'memberships', 'operations', 'users']) {
+export async function replaceCloudSnapshot(
+  db: SQLiteDatabase,
+  snapshot: Omit<Snapshot, 'settings' | 'pastures' | 'activity'> & { pastures?: Pasture[]; activity?: ActivityItem[] },
+): Promise<void> {
+  for (const table of ['activity', 'entries', 'invites', 'lots', 'pastures', 'farms', 'memberships', 'operations', 'users']) {
     await db.execAsync(`DELETE FROM ${table}`);
   }
   for (const user of snapshot.users) await insertUser(db, user);
@@ -30,6 +36,14 @@ export async function replaceCloudSnapshot(db: SQLiteDatabase, snapshot: Omit<Sn
     if (entry.version) await setSetting(db, `entryVersion:${entry.id}`, String(entry.version));
   }
   for (const invite of snapshot.invites) await insertInvite(db, invite);
+  for (const item of snapshot.activity ?? []) await saveActivity(db, item);
+}
+
+export async function saveActivity(db: SQLiteDatabase, a: ActivityItem): Promise<void> {
+  await db.runAsync(
+    'INSERT OR REPLACE INTO activity (id, operation_id, farm_id, actor_id, actor_name, kind, at, subject) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [a.id, a.operationId, a.farmId, a.actorId, a.actorName, a.kind, a.at, JSON.stringify(a.subject ?? {})],
+  );
 }
 
 interface EntryRow {
@@ -108,6 +122,10 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
        created_by AS createdBy, context
      FROM invites ORDER BY created_at`,
   );
+  const activity = await db.getAllAsync<Omit<ActivityItem, 'subject'> & { subject: string }>(
+    `SELECT id, operation_id AS operationId, farm_id AS farmId, actor_id AS actorId, actor_name AS actorName, kind, at, subject
+     FROM activity ORDER BY at DESC`,
+  );
   const settingRows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
   return {
     users,
@@ -124,6 +142,7 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
     })),
     entries: entryRows.map(rowToEntry),
     invites: invites.map((i) => ({ ...i, context: i.context ? JSON.parse(i.context) : undefined })),
+    activity: activity.map((a) => ({ ...a, subject: JSON.parse(a.subject || '{}') })),
     settings: Object.fromEntries(settingRows.map((r) => [r.key, r.value])),
   };
 }

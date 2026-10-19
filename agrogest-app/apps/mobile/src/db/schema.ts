@@ -3,9 +3,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { LEGACY_DEFAULT_PASTURE, legacyPastureId } from '@/domain/pasture';
 
 /** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
-const TABLES = ['users', 'operations', 'memberships', 'farms', 'pastures', 'lots', 'entries', 'invites', 'settings'];
+const TABLES = ['users', 'operations', 'memberships', 'farms', 'pastures', 'lots', 'entries', 'invites', 'activity', 'settings'];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -41,6 +41,8 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
         const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(pastures)');
         if (!columns.some((c) => c.name === 'boundary')) await db.execAsync('ALTER TABLE pastures ADD COLUMN boundary TEXT');
       }
+      // v10: atividade da fazenda vinda do servidor, para abrir sem internet.
+      if (version < 10) await db.execAsync(ACTIVITY);
       await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     });
     return;
@@ -124,8 +126,20 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
   `);
   await db.execAsync(OUTBOX);
   await db.execAsync(PASTURES);
+  await db.execAsync(ACTIVITY);
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
+
+const ACTIVITY = `CREATE TABLE IF NOT EXISTS activity (
+  id TEXT PRIMARY KEY NOT NULL,
+  operation_id TEXT NOT NULL,
+  farm_id TEXT,
+  actor_id TEXT NOT NULL,
+  actor_name TEXT,
+  kind TEXT NOT NULL,
+  at TEXT NOT NULL,
+  subject TEXT NOT NULL DEFAULT '{}'
+);`;
 
 const PASTURES = `CREATE TABLE IF NOT EXISTS pastures (
   id TEXT PRIMARY KEY NOT NULL,

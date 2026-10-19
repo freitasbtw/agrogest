@@ -15,7 +15,7 @@ import { firstName, useApp } from '@/state/app-state';
 import { radius, space, toneColor, usePalette, type Tone } from '@/theme';
 
 import { Logo } from './brand';
-import { NotificationBell } from './notifications';
+import { ActivityButton, NotificationBell } from './notifications';
 import { haptics, useMotion } from './ui/motion';
 import { AppText, Icon } from './ui/text';
 
@@ -38,6 +38,7 @@ export function AppHeader({ title, context = false, action }: { title: string; c
         <View style={styles.right}>
           <ConnectionPill />
           {action}
+          {app.visibleFarms.length > 0 ? <ActivityButton /> : null}
           <NotificationBell />
         </View>
       </View>
@@ -54,7 +55,7 @@ export function HomeHeader() {
     <View style={styles.wrap}>
       <View style={styles.top}>
         <Logo height={26} />
-        <View style={styles.right}><ConnectionPill /><NotificationBell /></View>
+        <View style={styles.right}><ConnectionPill />{hasFarm ? <ActivityButton /> : null}<NotificationBell /></View>
       </View>
       <View style={styles.homeText}>
         {/* Sem fazenda, a saudação é o título da tela. */}
