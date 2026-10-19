@@ -58,6 +58,8 @@ O produtor usa planilhas para registrar compras de animais e insumos, despesas, 
 
 ### RF-01 — Fazendas, áreas e locais
 
+> **Implementado em 19/10/2026 (issue #43):** pastos por fazenda com nome único, área útil, capim, observações e situação ativo/inativo; seleção ou cadastro no próprio formulário do lote; mudança de pasto como movimentação auditável. Ver RF-04, RF-06 e [SUPABASE.md](./SUPABASE.md).
+
 - Cadastrar múltiplas fazendas, informações básicas, localização e áreas/pastos de manejo.
 - Vincular uma ou mais operações a uma fazenda, conforme vigência e condições de utilização.
 - **Padrão operacional confirmado em 14/10/2026:** normalmente **uma sociedade/operação por fazenda**, com a operação padrão sugerida/preenchida automaticamente nos lançamentos, sempre visível para conferência.
@@ -92,6 +94,8 @@ Regras:
 - Preservar a origem mesmo se o lote for dividido ou mesclado no manejo.
 
 ### RF-04 — Rebanho e movimentações
+
+> **Mudança de pasto implementada em 19/10/2026:** movimentação total ou parcial entre pastos da mesma fazenda, sem alterar o lote de origem, seus custos ou histórico. A ocupação por pasto e lote é reconstruída dos lançamentos aprovados e validada no servidor (saldo, datas retroativas, concorrência). Transferência entre fazendas continua uma operação separada, agora com escolha do pasto de chegada.
 
 - Manter saldo de cabeças por operação, origem, lote de manejo, fazenda e pasto.
 - Registrar formação, divisão, mistura e transferência de lotes.
@@ -128,6 +132,8 @@ Indicadores quando os dados permitirem:
 - evolução por período;
 - custo por kg de ganho e por arroba pertinente ao contexto;
 - comparação com receita e margem por lote.
+
+**GMD por pasto (19/10/2026):** só intervalos entre duas pesagens do mesmo grupo, no mesmo pasto e sem mudança de pasto ou de composição entre elas; o relatório mostra base de cálculo, método medido/estimado e "Dados insuficientes" quando não há base. A comparação por capim é descritiva, não causal.
 
 **Cuidado:** diferenciar peso vivo e peso de carcaça; uma amostra ou lote com composição alterada não representa automaticamente o peso médio de todos os animais históricos. Indicadores baseados em estimativa deverão ser identificados como estimados.
 
@@ -521,6 +527,7 @@ O Git registra o histórico técnico de commits; este quadro registra **decisõe
 
 | Data e hora (Brasília) | Requisito/escopo | Alteração | Status |
 | --- | --- | --- | --- |
+| 19/10/2026 (America/Sao_Paulo, UTC−03:00) | RF-01; RF-04; RF-06; issue #43 | Demanda do produtor: cadastrar pastos com área e capim, registrar movimentações e comparar o GMD por pastagem. Implementados pastos por fazenda, mudança de pasto auditável (total ou parcial) e relatório de ocupação e GMD por pasto e capim | **Necessidade confirmada / implementação entregue; aplicação no Supabase hospedado pendente** |
 | 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | RF-20; RN-17/RN-18; IA fiscal | Inclusão de leitura e extração de nota fiscal PDF/foto com IA, preenchimento assistido, revisão humana, proteção offline e aprovação obrigatória; documentação técnica dedicada | **Necessidade confirmada / implementação proposta** |
 | 14/10/2026 às 07:28 (America/Sao_Paulo, UTC−03:00) | ADR-001; arquitetura mobile/offline-first | Formalizada direção React Native + Expo + TypeScript, SQLite, PostgreSQL/Supabase, Supabase Auth e API TypeScript; PowerSync pendente de POC; Next.js para futuro painel web | **Stack-base definida / sincronização em avaliação** |
 | 14/10/2026 às 06:44 (registro; resposta recebida às 04:33, horário de Brasília) | RF-01; modelo fazenda ↔ operação; questão aberta 1 | Produtor confirma que **normalmente cada fazenda trabalha com uma sociedade fixa**. Cadastro e UX terão operação padrão por fazenda, preservando suporte estrutural a exceções. | **Prática confirmada**; exceções **pendentes** |

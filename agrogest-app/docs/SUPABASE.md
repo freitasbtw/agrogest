@@ -106,3 +106,37 @@ A área em hectares é calculada no app (`src/domain/geo.ts`, fórmula geodésic
 
 Imagens: Esri World Imagery. Sem chave, o protótipo usa o endpoint público; para uso comercial, criar conta grátis no ArcGIS Location Platform e definir `EXPO_PUBLIC_ARCGIS_API_KEY` (o app passa a usar `ibasemaps-api.arcgis.com` com token). Atribuição exibida no mapa: Esri, Maxar, Earthstar Geographics.
 
+
+
+## Pastos, movimentações de manejo e GMD por pasto: 19/10/2026
+
+Issue #43. A migração `20261019190000_pastures_manejo.sql` **está no repositório e foi testada localmente (PGlite), mas não foi aplicada no projeto hospedado**: aplicar no `aomkvgosqgfuhzllnmic` somente com autorização explícita, conferir o histórico remoto e registrar aqui. Nunca aplicar no legado/Noude.
+
+### Modelo
+
+- `private.pastures`: pasto da fazenda (`farm_id`, `operation_id`), nome normalizado único por fazenda (`name_key`, gerado por `private.pasture_key`), área útil em ha (`area_ha`, positiva; nula só nos convertidos), capim (`forage`), observações, `active` e `legacy`. Não há exclusão: inativar preserva o histórico. Todos os membros da operação veem os pastos (não é dado financeiro).
+- O lote ganha `data.pastureId`, o pasto de **entrada**. `managementGroup` continua gravado com o nome do pasto, para clientes antigos e para não perder o texto original.
+- Mudança de pasto é o lançamento `kind = 'manejo'` (`lotId`, `fromPastureId`, `toPastureId`, `heads`, `notes`). Usa o fluxo atual: comando idempotente `save_entry`, aprovação por outra pessoa (operacional: qualquer membro elegível; autor nunca aprova), efetivação direta só sem aprovador elegível, histórico e auditoria. Não é compra, venda nem transferência entre fazendas: o lote econômico, custos e histórico continuam os mesmos.
+- Pesagem, mortalidade e venda aceitam `payload.pastureId` opcional: o grupo do lote a que o registro se refere quando o lote está dividido.
+
+### Conversão do texto antigo
+
+Cada `managementGroup` distinto por fazenda vira um pasto `legacy` com ID `md5(fazenda:nome normalizado)`, sem área e sem capim (não são inferidos). A conversão é idempotente e o app calcula o mesmo ID no SQLite (`legacyPastureId`), de modo que o cache local e o servidor concordam antes da primeira sincronização. `create_lot` e `transfer_lot` vindos de clientes antigos, sem `pastureId`, recebem o pasto convertido do texto. `update_lot` passa a comparar `pastureId` em `previous`: um cliente antigo é recusado ("mudou em outro aparelho") em vez de apagar a referência.
+
+### Saldo por pasto
+
+`private.lot_pasture_replay` reconstrói os grupos do lote a partir da entrada e dos lançamentos aprovados (e, ao salvar, dos que aguardam aprovação), em ordem de ocorrência e captura. `private.entry_status` usa essa reconstrução para `manejo`, `mortalidade`, `venda` e `pesagem`: movimentação acima do saldo do pasto, baixa acima do grupo informado, data anterior à entrada do lote ou lançamento retroativo que contradiga registros posteriores viram **conflito**, com o motivo específico em `conflictReason`. Tudo ocorre sob o bloqueio da operação, então duas pessoas não reservam as mesmas cabeças. `update_lot` é recusado se a nova entrada (cabeças, data ou pasto) contradisser as movimentações. Baixas antigas sem pasto informado saem dos maiores grupos, como no app.
+
+Validações adicionais: pastos da movimentação na mesma fazenda e operação, origem ≠ destino, destino ativo, data não futura (America/Sao_Paulo). `create_pasture` e `update_pasture` exigem sócio; `update_pasture` exige `previous` igual ao servidor e recusa inativar pasto com animais confirmados ou chegadas pendentes.
+
+### Projeção
+
+`private.workspace()` (a anterior fica em `private.workspace_before_pastures`) devolve `pastures` e passa a enviar a funcionários as movimentações de toda a operação, para a ocupação que eles veem ser a mesma dos sócios. `private.command` (anterior em `private.command_before_pastures`) trata os comandos de pasto e acrescenta o pasto estruturado a `create_lot`, `update_lot` e `transfer_lot`.
+
+### App e cache
+
+SQLite v8 cria `pastures`, adiciona `lots.pasture_id` e converte os nomes antigos na mesma transação, preservando lotes e fila. O GMD por pasto é calculado no app (`src/domain/pasture.ts`): só intervalos entre duas pesagens do mesmo grupo, no mesmo pasto e sem mudança de pasto ou de composição (entrada, saída, morte, venda) entre elas. Mover o grupo inteiro no dia da pesagem preserva o peso como abertura do novo pasto. Peso de entrada herdado de transferência entre fazendas não serve de base. Estimativas visuais e amostras parciais são sinalizadas; sem base válida, a tela mostra "Dados insuficientes".
+
+### Verificação local
+
+`npm run test:database` (48 testes) cobre cadastro e unicidade de pastos, conversão SQLite v7 → v8 e no servidor, lotes de clientes antigos, movimentações total e parcial, saldo e custo do lote preservados, autor ≠ aprovador, repetição do mesmo comando, duas reservas concorrentes, data futura/anterior à entrada, pasto inativo ou de outra fazenda, edição do lote contra movimentações, inativação de pasto ocupado, transferência para pasto da fazenda de destino e GMD com e sem base suficiente. Pendente: aplicação no projeto hospedado e teste com contas reais em aparelhos físicos.

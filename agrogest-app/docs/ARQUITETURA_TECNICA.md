@@ -163,8 +163,8 @@ Agrupar por domínios, mesmo que os dados residam inicialmente no mesmo Postgres
 | --- | --- | --- |
 | Identidade e tenancy | cliente, usuários, vínculos, permissões, convites | Operação/propriedade sem vazamento entre clientes |
 | Societário | operações, sócios, participação e vigência | Papéis variáveis por negócio; percentuais históricos |
-| Territorial | fazendas, áreas, pastos | Sociedade normalmente fixa por fazenda **na prática**, sem restringir modelo a uma única operação em todos os casos |
-| Rebanho | compras, origem, manejo, animais, movimentos | Não perder origem/custo; baixas não excedem saldo |
+| Territorial | fazendas, áreas, pastos | Sociedade normalmente fixa por fazenda **na prática**, sem restringir modelo a uma única operação em todos os casos; nome de pasto único na fazenda; pasto com histórico só é inativado |
+| Rebanho | compras, origem, manejo, animais, movimentos | Não perder origem/custo; baixas não excedem saldo; mudança de pasto não excede o grupo daquele pasto nem altera o lote econômico |
 | Pesagem | métodos, lotes/animais, kg vivo, kg carcaça | Valor **medido** e **estimado** nunca se confundem |
 | Insumos | produtos, estoques e consumos | Entrada ≠ consumo apropriado; estoque íntegro |
 | Custos | apropriações, critérios e rateios | Rateios somam custo elegível sem multiplicar obrigação |
@@ -176,6 +176,8 @@ Agrupar por domínios, mesmo que os dados residam inicialmente no mesmo Postgres
 | IA fiscal | tarefas de extração, versões de resposta, rascunhos e evidências por campo | Extração não efetiva lançamento; revisão e aprovação obrigatórias |
 
 **Separar operações de dados calculados:** o saldo atual de cabeças e o resultado por lote são **projeções/materializações derivadas** de eventos e lançamentos aprovados. Não permitir edição arbitrária desses saldos pelo aplicativo.
+
+**Ocupação por pasto (implementada em 19/10/2026):** o lote de origem guarda só o pasto de entrada; os grupos por pasto são reconstruídos da entrada e dos lançamentos aprovados (`manejo`, mortalidade, venda, pesagem), pela mesma regra no app (`src/domain/pasture.ts`) e no servidor (`private.lot_pasture_replay`). O GMD por pasto também é derivado e só usa intervalos atribuíveis a um grupo de composição constante.
 
 **Dinheiro:** usar centavos inteiros ou tipo decimal preciso no backend/Postgres, com convenção explícita de arredondamento; **não** usar `float` binário para o valor canônico de rateios.
 
@@ -411,6 +413,7 @@ agrogest/                   # Raiz do repositório
 
 | Data e hora (Brasília) | Versão | Mudança | Classificação |
 | --- | --- | --- | --- |
+| 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 1.3.0 | Pastos estruturados, lançamento `manejo` e reconstrução da ocupação por pasto no app e no servidor; SQLite v8 e migração Supabase `20261019190000_pastures_manejo` (issue #43) | **Implementado; aplicação no projeto hospedado pendente** |
 | 14/10/2026 às 07:46 (America/Sao_Paulo, UTC−03:00) | 1.2.0 | Gateway OpenRouter selecionado para IA fiscal; parsing e OCR auxiliares, validação determinística, comparação de acurácia e privacidade | **Gateway escolhido / provedor, modelo e benchmark pendentes** |
 
 | 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | 1.1.0 | Adicionada arquitetura da IA fiscal como parte central da entrada de documentos, com processamento online após captura offline, revisão humana e aprovação obrigatória | **Requisito confirmado / implementação proposta** |

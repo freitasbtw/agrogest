@@ -95,6 +95,7 @@ AgroGest
 │   ├── Despesa / receita / pagamento / recebimento
 │   ├── Consumo de insumo
 │   ├── Pesagem / estimativa
+│   ├── Mudança de pasto (total ou parcial)
 │   ├── Mortalidade / transferência
 │   └── Venda / abate
 ├── Pendências
@@ -107,6 +108,7 @@ AgroGest
     ├── Custos e rateios
     ├── Resultados e indicadores
     ├── Fazendas e pastos
+    │   └── Pastos e manejo: área, capim, ocupação, histórico e GMD por pasto e capim
     ├── Operações e sócios
     ├── Insumos e estoques
     ├── Documentos
@@ -412,6 +414,7 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 | Data e hora (Brasília) | Versão | Alteração | Situação |
 | --- | --- | --- | --- |
+| 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.3.0 | Mais › Pastos e manejo (lista, detalhe e relatório com filtros), seletor de pasto com cadastro no próprio formulário do lote e da transferência, assistente "Mudança de pasto" e escolha do grupo quando o lote está em mais de um pasto. GMD sempre com base de cálculo e "Dados insuficientes" | **Implementado** |
 | 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00) | 0.2.0 | Nova tela de importação de notas fiscais por IA, estados offline, pré-preenchimento e revisão antes de aprovação | **Necessidade confirmada / UX proposta** |
 | 13/10/2026 às 21:51 (America/Sao_Paulo, UTC−03:00) | 0.1.1 | Adicionada referência à documentação de identidade visual legada e proposta para o app | **Referência confirmada / aplicação proposta** |
 | 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00) | 0.1.0 | Proposta inicial de modos de experiência, arquitetura de navegação, wireframes, animações e critérios de UX, com base no levantamento com o produtor | **Proposto** |
