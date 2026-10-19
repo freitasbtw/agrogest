@@ -94,6 +94,7 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 
 - **Primeiros passos:** criar fazenda e cadastrar o primeiro lote concluem a orientação inicial. Uma nova pesagem não é exigida: o lote já guarda seu peso de entrada. O convite de pessoas é opcional.
 - **Documentos da compra:** o cadastro aceita várias GTAs e várias notas fiscais, todas opcionais, como números em texto; o resumo do lote mostra o que foi informado. Lotes antigos continuam funcionando sem documentos.
+- **Edição do lote:** sócios corrigem os dados de raiz do lote (código, categoria, entrada, cabeças, pasto, origem, custos e documentos) pelo lápis no topo do lote ou em *Dados da compra*. A fazenda não muda; cabeças não ficam abaixo das já vendidas/mortas e a entrada não passa do primeiro lançamento.
 - **Uma ação principal por tela** e textos de botão que dizem o resultado ("Criar fazenda", "Registrar").
 - **Estados vazios que ensinam e levam ao próximo passo** (Nielsen Norman Group), com a opção de explorar com dados
   de exemplo, em vez de tutorial em carrossel, que não melhora o desempenho e torna a tarefa mais difícil de perceber.

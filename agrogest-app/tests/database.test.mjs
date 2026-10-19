@@ -199,6 +199,29 @@ test('AgroGest command API: isolation, replay, approvals and balances', async (t
     assert.equal(redacted.history.some((item) => item.note), false);
     await assert.rejects(command(alice, 'save_entry', { ...entryPayload('venda', data.entry.payload, 1) }), /peso e preço/);
   });
+  await t.test('partners edit lot root data without breaking balances or history', async () => {
+    const previous = (await workspace(alice)).lots.find((item) => item.id === lot);
+    const edit = { ...previous, previous, code: '001A', supplier: 'Novo fornecedor', headsPurchased: 12, purchasedAt: '2026-09-30',
+      purchaseCents: 120000, gtaNumbers: ['000999/MS'], invoiceNumbers: [] };
+    await assert.rejects(command(employee, 'update_lot', edit), /exige um sócio/);
+    await assert.rejects(command(alice, 'update_lot', { ...edit, previous: { ...previous, supplier: 'Outro' } }), /mudou em outro aparelho/);
+    // 8 deaths and 1 sale are already approved for this lot.
+    await assert.rejects(command(alice, 'update_lot', { ...edit, headsPurchased: 8 }), /9 cabeças/);
+    await assert.rejects(command(alice, 'update_lot', { ...edit, purchasedAt: '2026-10-19' }), /primeiro lançamento/);
+    await assert.rejects(command(alice, 'update_lot', { ...edit, code: '002' }), /lots_operation_code_idx/);
+    await assert.rejects(command(alice, 'update_lot', { ...edit, gtaNumbers: [''] }), /lots_gta_numbers_valid/);
+    await assert.rejects(command(alice, 'update_lot', { ...edit, operationId: randomUUID() }), /Sem acesso/);
+    const id = randomUUID();
+    const saved = await command(alice, 'update_lot', edit, id);
+    assert.equal(saved.code, '001A');
+    assert.equal(saved.farmId, farm);
+    assert.equal(saved.previous, undefined);
+    assert.deepEqual(await command(alice, 'update_lot', edit, id), saved);
+    const partner = (await workspace(alice)).lots.find((item) => item.id === lot);
+    assert.deepEqual({ heads: partner.headsPurchased, gta: partner.gtaNumbers, cents: partner.purchaseCents }, { heads: 12, gta: ['000999/MS'], cents: 120000 });
+    assert.equal((await workspace(employee)).lots.find((item) => item.id === lot).purchaseCents, 0);
+    await assert.rejects(command(alice, 'update_lot', edit), /mudou em outro aparelho/);
+  });
   await t.test('unrelated accounts still have no access after sharing and approvals', async () => {
     const data = await workspace(outsider);
     assert.equal(data.operations.length, 0);

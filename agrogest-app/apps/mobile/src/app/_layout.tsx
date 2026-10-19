@@ -112,6 +112,7 @@ function RootStack() {
         <Stack.Screen name="sincronizacao" options={{ title: 'Sincronização' }} />
         <Stack.Screen name="lote/novo" options={{ title: 'Novo lote' }} />
         <Stack.Screen name="lote/[id]" options={{ title: '' }} />
+        <Stack.Screen name="lote/editar/[id]" options={{ title: 'Editar lote' }} />
         <Stack.Screen name="lancamento/[id]" options={{ title: '' }} />
         <Stack.Screen name="novo/pesagem" options={{ title: 'Pesagem' }} />
         <Stack.Screen name="novo/despesa" options={{ title: 'Despesa' }} />

@@ -143,17 +143,19 @@ export function DateField({
   value,
   onChange,
   hint,
+  error,
 }: {
   label: string;
   value: string;
   onChange: (iso: string) => void;
   hint?: string;
+  error?: string | null;
 }) {
   const today = todayISO();
   const yesterday = addDays(today, -1);
 
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={hint} error={error}>
       <DateInput label={label} value={value} onChange={onChange} />
       <View style={styles.dateRow}>
         <Chip label="Hoje" selected={value === today} onPress={() => onChange(today)} />

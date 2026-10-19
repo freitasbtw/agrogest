@@ -79,8 +79,16 @@ O teste hospedado é manual e exige `SUPABASE_TEST_PROJECT_REF` e CLI autenticad
 
 ## Números de documentos da compra: 18/10/2026
 
-O lote aceita `gtaNumbers` e `invoiceNumbers`, listas opcionais de números em texto. O cadastro permite adicionar/remover linhas, ignora campos vazios, remove repetições exatas e preserva zeros à esquerda, séries e separadores. Os números aparecem no resumo do lote. Esta funcionalidade não envolve envio de arquivos nem emissão ou validação fiscal dos documentos.
+O lote aceita `gtaNumbers` e `invoiceNumbers`, listas opcionais de números em texto. O cadastro e a edição permitem adicionar/remover números, ignoram campos vazios, removem repetições exatas e preservam zeros à esquerda, séries e separadores. Os números aparecem no resumo do lote. Esta funcionalidade não envolve envio de arquivos nem emissão ou validação fiscal dos documentos.
 
 SQLite v4 adiciona as duas listas como JSON, com valor inicial vazio, em uma transação que preserva os lotes e a fila pendente das versões v2/v3. O Supabase já persistia o payload completo do lote; a migração `20261018232902_lot_purchase_documents.sql`, aplicada no projeto novo `aomkvgosqgfuhzllnmic`, adiciona validação das listas opcionais (até 100 documentos por tipo, 100 caracteres por número). Lotes e clientes anteriores continuam aceitos sem esses campos. Os tipos públicos dos RPCs continuam JSON.
 
 Os 14 testes locais verificam migração, persistência com e sem documentos e leitura posterior. O teste hospedado também confirmou duas GTAs e duas notas no retorno autenticado do workspace; as fixtures foram removidas sem alterar os dados do usuário.
+
+## Edição do lote: 19/10/2026
+
+Sócios corrigem os dados de raiz do lote depois do cadastro pelo comando `update_lot`: código, categoria, data e peso de entrada, cabeças compradas, pasto, origem, custos de entrada, GTAs e notas fiscais. Fazenda e operação não mudam, porque pesagens, vendas e rateios pertencem a elas.
+
+A migração `20261019002750_update_lot.sql`, aplicada no projeto novo `aomkvgosqgfuhzllnmic`, renomeia a implementação anterior para `private.command_base` e cria um `private.command` que trata apenas `update_lot` e delega os demais comandos sem mudança. O comando é idempotente e auditado como os outros, bloqueia a operação e exige o estado anterior (`previous`) igual ao do servidor; se o lote mudou em outro aparelho, a edição é recusada. O servidor recusa reduzir as cabeças abaixo das vendidas, mortas ou aguardando aprovação e mover a entrada para depois do primeiro lançamento do lote. O código continua único por operação. O app aplica as mesmas regras offline (`src/domain/lot-edit.ts`), contando também os lançamentos ainda não enviados.
+
+Os testes locais cobrem permissão de funcionário, conflito de versão, saldo de cabeças, data, código duplicado, documentos inválidos, repetição do comando e projeção sem custos para funcionário.

@@ -10,6 +10,7 @@ import { wipeDatabase } from '@/db/schema';
 import * as sample from '@/db/seed';
 import { approvalBlockReason, eligibleApprovers, requiresApproval } from '@/domain/approval';
 import { nowISO, todayISO } from '@/domain/dates';
+import { lotEditLimits, type LotEditLimits } from '@/domain/lot-edit';
 import { summarizeLot, type LotSummary } from '@/domain/lot-metrics';
 import type {
   Decision,
@@ -47,6 +48,8 @@ export type EntryInput = EntryContent & {
 
 export type FarmInput = Pick<Farm, 'name' | 'city' | 'pastureRentCents'>;
 export type LotInput = Omit<Lot, 'id' | 'operationId'>;
+/** Fazenda fica fixa: pesagens, vendas e rateios do lote pertencem a ela. */
+export type LotEditInput = Omit<Lot, 'id' | 'operationId' | 'farmId'>;
 export type InviteInput = Pick<Invite, 'operationId' | 'name' | 'contact' | 'role' | 'sharePct'>;
 
 type EntryRef = Pick<Entry, 'authorId' | 'operationId' | 'kind'>;
@@ -148,6 +151,8 @@ interface AppContextValue {
   createFarm: (input: FarmInput) => Promise<Farm>;
   updateFarm: (farmId: string, input: FarmInput) => Promise<void>;
   createLot: (input: LotInput) => Promise<Lot>;
+  updateLot: (lotId: string, input: LotEditInput) => Promise<void>;
+  lotEditLimits: (lotId: string) => LotEditLimits;
   invitePerson: (input: InviteInput) => Promise<Invite>;
   cancelInvite: (inviteId: string) => Promise<void>;
   /** Protótipo: simula a pessoa aceitando o convite (vira vínculo e passa a aprovar). */
@@ -561,6 +566,30 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await reload();
       return lot;
     },
+    updateLot: async (lotId, input) => {
+      const current = lots.find((l) => l.id === lotId);
+      if (!current) throw new Error('Lote não encontrado.');
+      if (roleIn(current.operationId) !== 'socio') throw new Error('Somente um sócio pode editar o lote.');
+      const limits = lotEditLimits(lotId, entries);
+      if (input.headsPurchased < limits.minHeads) {
+        throw new Error(`O lote já tem ${limits.minHeads} cabeças vendidas, mortas ou aguardando aprovação.`);
+      }
+      if (limits.latestPurchasedAt && input.purchasedAt > limits.latestPurchasedAt) {
+        throw new Error('A entrada não pode ser depois do primeiro lançamento do lote.');
+      }
+      const code = input.code.trim().toLowerCase();
+      if (lots.some((l) => l.id !== lotId && l.operationId === current.operationId && l.code.trim().toLowerCase() === code)) {
+        throw new Error('Já existe outro lote com este código.');
+      }
+      const lot: Lot = { ...current, ...input };
+      if (cloudEnabled) {
+        await persistCloud('update_lot', { ...lot, previous: { ...current } }, () => repo.updateLot(db, lot));
+        return;
+      }
+      await repo.updateLot(db, lot);
+      await reload();
+    },
+    lotEditLimits: (lotId) => lotEditLimits(lotId, entries),
     invitePerson: async (input) => {
       const invite: Invite = { id: randomUUID(), createdAt: nowISO(), createdBy: user.id, ...input };
       if (cloudEnabled) {

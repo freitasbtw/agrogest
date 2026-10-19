@@ -203,6 +203,30 @@ export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
   );
 }
 
+/** Corrige os dados de raiz do lote. Fazenda e operação não mudam: os lançamentos dependem delas. */
+export async function updateLot(db: SQLiteDatabase, l: Lot): Promise<void> {
+  await db.runAsync(
+    `UPDATE lots SET code = ?, management_group = ?, supplier = ?, category = ?, purchased_at = ?, heads_purchased = ?,
+       entry_weight_kg = ?, purchase_cents = ?, commission_cents = ?, freight_cents = ?, gta_numbers = ?, invoice_numbers = ?
+     WHERE id = ?`,
+    [
+      l.code,
+      l.managementGroup,
+      l.supplier,
+      l.category,
+      l.purchasedAt,
+      l.headsPurchased,
+      l.entryWeightKg,
+      l.purchaseCents,
+      l.commissionCents,
+      l.freightCents,
+      JSON.stringify(l.gtaNumbers ?? []),
+      JSON.stringify(l.invoiceNumbers ?? []),
+      l.id,
+    ],
+  );
+}
+
 export async function insertInvite(db: SQLiteDatabase, i: Invite): Promise<void> {
   await db.runAsync(
     `INSERT INTO invites (id, operation_id, name, contact, role, share_pct, created_at, created_by)

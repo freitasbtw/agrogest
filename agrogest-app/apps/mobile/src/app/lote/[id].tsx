@@ -3,10 +3,9 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BarChart } from '@/components/bar-chart';
-import { StatsStrip } from '@/components/home/manager-home';
 import { formatGmd } from '@/components/rows';
 import { WeightTag } from '@/components/status';
-import { Button, Note, Segmented } from '@/components/ui/controls';
+import { Badge, Button, IconButton, Note, Segmented } from '@/components/ui/controls';
 import { Card, Divider, EmptyState, Group, KV, ListRow, Screen, Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { AppText, Icon } from '@/components/ui/text';
@@ -49,8 +48,10 @@ export default function LoteScreen() {
   const { lot } = s;
   const finance = app.canSeeFinance(lot.operationId);
   const operationName = app.operation(lot.operationId)?.name;
+  const farmName = app.farm(lot.farmId)?.name;
   // A operação criada junto com a fazenda tem o mesmo nome dela: não repete.
-  const operationLabel = operationName !== app.farm(lot.farmId)?.name ? operationName : null;
+  const operationLabel = operationName !== farmName ? operationName : null;
+  const edit = finance ? () => router.push({ pathname: '/lote/editar/[id]', params: { id: lot.id } }) : undefined;
 
   return (
     <Screen
@@ -71,25 +72,29 @@ export default function LoteScreen() {
           </>
         ) : undefined
       }>
-      <FadeIn index={0} style={styles.header}>
-        <AppText variant="caption" tone="muted">
-          Lote de origem · {lot.category.toLowerCase()}
-          {lot.supplier ? ` de ${lot.supplier}` : ''}
-        </AppText>
-        <AppText variant="largeTitle">Origem {lot.code}</AppText>
-        <AppText variant="caption" tone="muted">
-          {[app.farm(lot.farmId)?.name, operationLabel, lot.managementGroup].filter(Boolean).join(' · ')}
-        </AppText>
-      </FadeIn>
-
-      <FadeIn index={1}>
-        <StatsStrip
-          items={[
-            { label: 'no lote', value: String(s.headsCurrent) },
-            { label: 'na compra', value: String(lot.headsPurchased) },
-            { label: s.headsDead > 0 ? 'vendidas · mortes' : 'vendidas', value: s.headsDead > 0 ? `${s.headsSold} · ${s.headsDead}` : String(s.headsSold) },
-          ]}
-        />
+      <FadeIn index={0}>
+        <Card style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View style={styles.heroTitle}>
+              <View style={styles.badges}>
+                <Badge label={lot.category} tone="accent" icon="cow" />
+                {s.headsCurrent === 0 ? <Badge label="Encerrado" /> : null}
+              </View>
+              <AppText variant="largeTitle">Origem {lot.code}</AppText>
+              <AppText variant="caption" tone="muted">
+                {[farmName, operationLabel, lot.managementGroup].filter(Boolean).join(' · ')}
+              </AppText>
+            </View>
+            {edit ? <IconButton icon="pencil-outline" accessibilityLabel="Editar lote" onPress={edit} /> : null}
+          </View>
+          <Divider />
+          <View style={styles.stats}>
+            <Stat value={String(s.headsCurrent)} label="no lote" strong />
+            <Stat value={String(lot.headsPurchased)} label="na compra" />
+            <Stat value={String(s.headsSold)} label="vendidas" />
+            <Stat value={String(s.headsDead)} label="mortes" />
+          </View>
+        </Card>
       </FadeIn>
 
       {s.pendingCount > 0 ? (
@@ -100,18 +105,9 @@ export default function LoteScreen() {
 
       <Segmented accessibilityLabel="Seções do lote" options={TABS} value={tab} onChange={setTab} />
 
-      {tab === 'resumo' && ((lot.gtaNumbers?.length ?? 0) > 0 || (lot.invoiceNumbers?.length ?? 0) > 0) ? (
-        <Section title="Documentos da compra">
-          <Card>
-            {(lot.gtaNumbers ?? []).map((number, index) => <KV key={`gta-${index}`} label={`GTA ${index + 1}`} value={number} />)}
-            {(lot.invoiceNumbers ?? []).map((number, index) => <KV key={`nf-${index}`} label={`Nota fiscal ${index + 1}`} value={number} />)}
-          </Card>
-        </Section>
-      ) : null}
-
       <FadeIn key={tab}>
         <View style={styles.tab}>
-          {tab === 'resumo' ? <Resumo s={s} finance={finance} /> : null}
+          {tab === 'resumo' ? <Resumo s={s} finance={finance} onEdit={edit} /> : null}
           {tab === 'custos' ? (finance ? <Custos s={s} /> : restricted) : null}
           {tab === 'peso' ? <Peso s={s} /> : null}
           {tab === 'venda' ? (finance ? <Venda s={s} /> : restricted) : null}
@@ -121,56 +117,103 @@ export default function LoteScreen() {
   );
 }
 
-function Resumo({ s, finance }: { s: LotSummary; finance: boolean }) {
+function Stat({ value, label, strong }: { value: string; label: string; strong?: boolean }) {
+  return (
+    <View style={styles.stat}>
+      <AppText variant={strong ? 'title' : 'heading'} numeric tone={strong ? undefined : 'muted'}>
+        {value}
+      </AppText>
+      <AppText variant="caption" tone="faint">
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+function Resumo({ s, finance, onEdit }: { s: LotSummary; finance: boolean; onEdit?: () => void }) {
   const p = usePalette();
+  const { lot } = s;
   const first = s.weighings[0];
   const last = s.lastWeighing;
+  const gta = lot.gtaNumbers ?? [];
+  const invoices = lot.invoiceNumbers ?? [];
   return (
     <>
-      <Card>
-        <View style={styles.weightRow}>
-          <View style={styles.weightCol}>
-            <AppText variant="caption" tone="faint">
-              Entrada · {formatDateShort(first.date)}
-            </AppText>
-            <AppText variant="title" numeric>
-              {formatNumber(first.kg)} kg
-            </AppText>
-            <WeightTag method={first.method} />
-          </View>
-          <Icon name="arrow-right" size={20} color={p.textFaint} />
-          <View style={styles.weightCol}>
-            <AppText variant="caption" tone="faint">
-              Último · {formatDateShort(last.date)}
-            </AppText>
-            <AppText variant="title" numeric>
-              {last.method === 'estimado' ? '≈' : ''}
-              {formatNumber(last.kg)} kg
-            </AppText>
-            <WeightTag method={last.method} />
-          </View>
-        </View>
-        <Divider />
-        <KV label="Ganho médio diário" value={formatGmd(s)} strong hint={s.gmdEstimated ? 'com base em estimativa' : undefined} />
-      </Card>
-      {finance ? (
+      <Section title="Desempenho">
         <Card>
-          <KV label="Custo acumulado" value={formatCents(s.totalCostCents)} />
-          <KV label="Receita realizada" value={formatCents(s.revenueCents)} />
+          <View style={styles.weightRow}>
+            <View style={styles.weightCol}>
+              <AppText variant="caption" tone="faint">
+                Entrada · {formatDateShort(first.date)}
+              </AppText>
+              <AppText variant="title" numeric>
+                {formatNumber(first.kg)} kg
+              </AppText>
+              <WeightTag method={first.method} />
+            </View>
+            <Icon name="arrow-right" size={20} color={p.textFaint} />
+            <View style={styles.weightCol}>
+              <AppText variant="caption" tone="faint">
+                Último · {formatDateShort(last.date)}
+              </AppText>
+              <AppText variant="title" numeric>
+                {last.method === 'estimado' ? '≈' : ''}
+                {formatNumber(last.kg)} kg
+              </AppText>
+              <WeightTag method={last.method} />
+            </View>
+          </View>
           <Divider />
-          <KV label="Resultado real" value={s.sales.length > 0 ? formatCents(s.realResultCents) : '—'} strong hint="dos animais vendidos" />
-          <KV
-            label="Com aluguel de pastagem"
-            value={s.sales.length > 0 ? formatCents(s.adjustedResultCents) : '—'}
-            hint="custo de oportunidade, não é caixa"
-          />
-          {s.headsCurrent > 0 ? (
-            <KV label="Custo por cabeça hoje" value={formatCents(s.costPerHeadCents)} hint="dos remanescentes" />
-          ) : null}
+          <KV label="Ganho médio diário" value={formatGmd(s)} strong hint={s.gmdEstimated ? 'com base em estimativa' : undefined} />
         </Card>
+      </Section>
+
+      {finance ? (
+        <Section title="Resultado">
+          <Card>
+            <KV label="Custo acumulado" value={formatCents(s.totalCostCents)} />
+            <KV label="Receita realizada" value={formatCents(s.revenueCents)} />
+            <Divider />
+            <KV label="Resultado real" value={s.sales.length > 0 ? formatCents(s.realResultCents) : '—'} strong hint="dos animais vendidos" />
+            <KV
+              label="Com aluguel de pastagem"
+              value={s.sales.length > 0 ? formatCents(s.adjustedResultCents) : '—'}
+              hint="custo de oportunidade, não é caixa"
+            />
+            {s.headsCurrent > 0 ? (
+              <KV label="Custo por cabeça hoje" value={formatCents(s.costPerHeadCents)} hint="dos remanescentes" />
+            ) : null}
+          </Card>
+        </Section>
       ) : (
         restricted
       )}
+
+      <Section title="Dados da compra" action={onEdit ? { label: 'Editar', onPress: onEdit } : undefined}>
+        <Group>
+          <ListRow icon="calendar-outline" title={formatDate(lot.purchasedAt)} subtitle="Data de entrada" />
+          <ListRow
+            icon="scale-balance"
+            title={`${plural(lot.headsPurchased, 'cabeça', 'cabeças')} · ${formatNumber(lot.entryWeightKg)} kg`}
+            subtitle="Quantidade e peso médio na entrada"
+          />
+          <ListRow icon="account-outline" title={lot.supplier || 'Não informada'} subtitle="Origem" />
+          <ListRow icon="map-marker-outline" title={lot.managementGroup} subtitle="Pasto atual" />
+          {finance ? (
+            <ListRow icon="cash" title={formatCents(s.acquisitionCents)} subtitle="Custo de entrada · animais, comissão e frete" />
+          ) : null}
+          <ListRow
+            icon="file-document-outline"
+            title={gta.length > 0 ? gta.join(', ') : 'Nenhuma'}
+            subtitle={gta.length > 1 ? `GTAs · ${gta.length}` : 'GTA'}
+          />
+          <ListRow
+            icon="receipt-text-outline"
+            title={invoices.length > 0 ? invoices.join(', ') : 'Nenhuma'}
+            subtitle={invoices.length > 1 ? `Notas fiscais · ${invoices.length}` : 'Nota fiscal'}
+          />
+        </Group>
+      </Section>
     </>
   );
 }
@@ -293,7 +336,12 @@ function Venda({ s }: { s: LotSummary }) {
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 2 },
+  hero: { gap: space.md },
+  heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  heroTitle: { flex: 1, gap: space.xs },
+  badges: { flexDirection: 'row', gap: space.xs, marginBottom: 2 },
+  stats: { flexDirection: 'row' },
+  stat: { flex: 1, alignItems: 'center', gap: 1 },
   tab: { gap: space.lg },
   weightRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   weightCol: { flex: 1, gap: space.xs },
