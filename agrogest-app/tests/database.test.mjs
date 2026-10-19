@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../apps/mobile/src/db/schema.ts';
-import { insertLot, loadSnapshot, saveFarm, setFarmBoundary, setLotLocation } from '../apps/mobile/src/db/repo.ts';
+import { insertInvite, insertLot, loadSnapshot, setLotTransfer, saveFarm, setFarmBoundary, setLotLocation } from '../apps/mobile/src/db/repo.ts';
 
 // Real PostgreSQL execution in WASM. The Auth schema is a fixture, so these
 // tests prove SQL authorization/invariants, not hosted GoTrue or network races.
@@ -49,19 +49,19 @@ function sqliteAdapter(db) {
 
 test('SQLite upgrade preserves existing v2 lots and creates the durable outbox', async () => {
   const db = new DatabaseSync(':memory:');
-  db.exec("create table settings(key text primary key,value text); insert into settings values('sentinel','keep'); create table farms(id text primary key); create table lots(id text primary key); insert into lots values('existing'); pragma user_version=2;");
+  db.exec("create table settings(key text primary key,value text); insert into settings values('sentinel','keep'); create table farms(id text primary key); create table lots(id text primary key); insert into lots values('existing'); create table invites(id text primary key); pragma user_version=2;");
   await migrate(sqliteAdapter(db));
   assert.equal(db.prepare("select value from settings where key='sentinel'").get().value, 'keep');
-  assert.equal(db.prepare('pragma user_version').get().user_version, 5);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 7);
   assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 0);
-  assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]', location: null });
+  assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]', location: null, transfer: '{}' });
   await migrate(sqliteAdapter(db)); // Reopening a migrated database is safe.
   db.close();
 });
 
 test('SQLite v3 upgrade preserves pending commands and document numbers round-trip', async () => {
   const db = new DatabaseSync(':memory:');
-  db.exec("create table farms(id text primary key); create table lots(id text primary key); insert into lots values('existing'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); pragma user_version=3;");
+  db.exec("create table farms(id text primary key); create table lots(id text primary key); insert into lots values('existing'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); create table invites(id text primary key); pragma user_version=3;");
   await migrate(sqliteAdapter(db));
   assert.equal(db.prepare('select payload from cloud_outbox').get().payload, 'keep');
   assert.equal(db.prepare('select gta_numbers from lots').get().gta_numbers, '[]');
@@ -83,10 +83,10 @@ test('SQLite v3 upgrade preserves pending commands and document numbers round-tr
 
 test('SQLite v4 upgrade adds the farm boundary and lot location', async () => {
   const db = new DatabaseSync(':memory:');
-  db.exec("create table farms(id text primary key, name text, operation_id text, pasture_rent_cents integer, city text); insert into farms values('f','Fazenda','op',0,null); create table lots(id text primary key, gta_numbers text, invoice_numbers text); insert into lots values('l','[]','[]'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); pragma user_version=4;");
+  db.exec("create table farms(id text primary key, name text, operation_id text, pasture_rent_cents integer, city text); insert into farms values('f','Fazenda','op',0,null); create table lots(id text primary key, gta_numbers text, invoice_numbers text); insert into lots values('l','[]','[]'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); create table invites(id text primary key); pragma user_version=4;");
   const adapter = sqliteAdapter(db);
   await migrate(adapter);
-  assert.equal(db.prepare('pragma user_version').get().user_version, 5);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 7);
   assert.equal(db.prepare('select payload from cloud_outbox').get().payload, 'keep');
   const ring = [[-54.6, -20.45], [-54.59, -20.45], [-54.59, -20.44], [-54.6, -20.45]];
   await setFarmBoundary(adapter, 'f', ring);
@@ -164,7 +164,13 @@ test('AgroGest command API: isolation, replay, approvals and balances', async (t
     const id = randomUUID();
     await command(alice, 'invite', { id, operationId: operation, name: 'Bob', contact: `${bob}@example.invalid`, role: 'socio', sharePct: null });
     await assert.rejects(command(outsider, 'accept_invite', { id }), /indisponível/);
-    assert.equal((await workspace(bob)).invites.length, 1);
+    const beforeAccept = await workspace(bob);
+    assert.equal(beforeAccept.invites.length, 1);
+    assert.deepEqual(beforeAccept.invites[0].context, { inviterName: 'Alice', operationName: farmPayload.name, farmNames: [farmPayload.name] });
+    assert.equal(beforeAccept.farms.length, 0);
+    assert.equal(beforeAccept.lots.length, 0);
+    assert.equal(beforeAccept.entries.length, 0);
+    assert.equal((await workspace(outsider)).invites.length, 0);
     await command(bob, 'accept_invite', { id });
     assert.equal((await workspace(bob)).farms[0].id, farm);
     await invite(employee, 'funcionario');
@@ -280,4 +286,102 @@ test('AgroGest command API: isolation, replay, approvals and balances', async (t
     assert.equal((await workspace(bob)).farms.length, 0);
     await assert.rejects(command(bob, 'create_lot', { id: randomUUID(), operationId: operation, farmId: farm }), /Sem acesso/);
   });
+});
+
+test('SQLite v5 upgrade preserves invites and their display context survives reopening', async () => {
+  const db = new DatabaseSync(':memory:');
+  const adapter = sqliteAdapter(db);
+  await migrate(adapter);
+  db.exec('alter table invites drop column context; alter table lots drop column transfer; pragma user_version=5;');
+  await migrate(adapter);
+  const context = { inviterName: 'Alice', operationName: 'Sociedade', farmNames: ['Fazenda teste'] };
+  await insertInvite(adapter, { id: 'inv', operationId: 'op', name: 'Bob', contact: 'bob@example.invalid', role: 'socio', sharePct: null, createdAt: '2026-10-19', createdBy: 'alice', context });
+  await migrate(adapter);
+  assert.deepEqual((await loadSnapshot(adapter)).invites[0].context, context);
+  db.close();
+});
+
+test('whole-lot transfers carry remaining cost atomically, isolate history and reject stale or unauthorized moves', async () => {
+  const from = { id: randomUUID(), operationId: randomUUID(), name: 'Origem transferência', city: null, pastureRentCents: 200 };
+  const to = { id: randomUUID(), operationId: randomUUID(), name: 'Destino transferência', city: null, pastureRentCents: 300 };
+  await command(alice, 'create_farm', from);
+  await command(alice, 'create_farm', to);
+  const today = (await pg.query("select to_char(clock_timestamp() at time zone 'America/Sao_Paulo','YYYY-MM-DD') as day")).rows[0].day;
+  const source = { id: randomUUID(), operationId: from.operationId, farmId: from.id, code: 'source', managementGroup: 'Pasto antigo', supplier: 'Fornecedor',
+    category: 'Bois', purchasedAt: today, headsPurchased: 10, entryWeightKg: 300, purchaseCents: 100000, commissionCents: 1000, freightCents: 2000,
+    gtaNumbers: ['000123'], invoiceNumbers: ['000045'], location: [-54.6,-20.4] };
+  await command(alice, 'create_lot', source);
+  const other = {...source,id:randomUUID(),code:'other'};
+  await command(alice,'create_lot',other);
+  const save = async (kind, payload, amountCents = null, submit = true) => command(alice, 'save_entry', {
+    id: randomUUID(), operationId: from.operationId, farmId: from.id, submit, expectedVersion: null,
+    entry: { kind, payload, title: 'Histórico da origem', amountCents, occurredAt: today },
+  });
+  await save('despesa', { category: 'Outros', title: 'Ração', supplier: 'Loja', installments: [{dueDate:today,cents:10000}], criterion: 'manual', allocations: [{lotId:source.id,cents:7000,basis:7},{lotId:other.id,cents:3000,basis:3}] }, 10000);
+  await save('venda', { lotId: source.id, heads: 2, buyer: 'Cliente', carcassKg: 300, pricePerArrobaCents: 1000, deductionsCents: 0 }, 20000);
+  await save('mortalidade', {lotId:source.id,heads:1,cause:'Acidente',notes:''});
+  await save('pesagem', {lotId:source.id,headsWeighed:7,avgWeightKg:350,method:'estimado',notes:''});
+  const payload = { id:source.id, operationId:from.operationId, sourceFarmId:from.id, destinationFarmId:to.id, destinationLotId:randomUUID(),
+    code:'received', managementGroup:'Pasto novo', date:today, expectedHeads:7, expectedCostCents:88000, expectedWeightKg:350 };
+  await assert.rejects(command(outsider,'transfer_lot',payload), /sócio/);
+  await assert.rejects(command(alice,'transfer_lot',{...payload,expectedHeads:8}), /mudou/);
+  await assert.rejects(command(alice,'transfer_lot',{...payload,destinationFarmId:from.id}), /diferente/);
+  assert.equal((await workspace(alice)).lots.find(l=>l.id===source.id).transfer.outgoing, undefined);
+  const draft = await save('pesagem', {lotId:source.id,headsWeighed:7,avgWeightKg:351,method:'medido',notes:''}, null, false);
+  await assert.rejects(command(alice,'transfer_lot',payload), /pendentes/);
+  await command(alice,'discard_entry',{id:draft.id,operationId:from.operationId,expectedVersion:draft.version});
+  await command(alice,'create_lot',{...source,id:randomUUID(),operationId:to.operationId,farmId:to.id,code:'received'});
+  await assert.rejects(command(alice,'transfer_lot',payload), /duplicate key/);
+  assert.equal((await workspace(alice)).lots.find(l=>l.id===source.id).transfer.outgoing,undefined);
+  payload.code = 'received-2';
+  const requestId = randomUUID();
+  const moved = await command(alice,'transfer_lot',payload,requestId);
+  assert.equal(moved.lot.headsPurchased,7);
+  assert.equal(moved.lot.purchaseCents,88000);
+  assert.equal(moved.lot.entryWeightKg,350);
+  assert.equal(moved.lot.transfer.incoming.weightMethod,'estimado');
+  assert.equal(moved.lot.farmId,to.id);
+  assert.equal(moved.lot.location,undefined);
+  assert.deepEqual(moved.lot.gtaNumbers,['000123']);
+  assert.deepEqual(await command(alice,'transfer_lot',payload,requestId),moved);
+  await assert.rejects(command(alice,'transfer_lot',{...payload,destinationLotId:randomUUID()}),/já foi transferido/);
+  await assert.rejects(save('mortalidade',{lotId:source.id,heads:1,cause:'Acidente',notes:''}), /já foi transferido/);
+  await assert.rejects(command(alice,'update_lot',{...source,previous:source}), /preservados/);
+  const data = await workspace(alice);
+  assert.equal(data.entries.filter(e=>e.operationId===from.operationId).length,4);
+  assert.equal(data.entries.filter(e=>e.operationId===to.operationId).length,0);
+  assert.equal(data.entries.find(e=>e.kind==='despesa' && e.operationId===from.operationId).amountCents,10000);
+  assert.equal(data.entries.find(e=>e.kind==='despesa' && e.operationId===from.operationId).payload.allocations.length,2);
+  assert.equal(data.lots.filter(l=>l.transfer.incoming?.sourceLotId===source.id).length,1);
+  // Destination-only employee sees stock and links, without carried financial cost.
+  const invitation = randomUUID();
+  await command(alice,'invite',{id:invitation,operationId:to.operationId,name:'Campo',contact:`${employee}@example.invalid`,role:'funcionario',sharePct:null});
+  await command(employee,'accept_invite',{id:invitation});
+  const restricted = await workspace(employee);
+  assert.equal(restricted.lots.find(l=>l.id===moved.lot.id).purchaseCents,0);
+  assert.equal(restricted.lots.some(l=>l.id===source.id),false);
+  await assert.rejects(command(employee,'transfer_lot',{...payload,id:moved.lot.id,destinationLotId:randomUUID(),operationId:to.operationId,destinationFarmId:from.id,sourceFarmId:to.id}),/sócio/);
+  // The receiving lot still uses the existing stock reservation protections.
+  const receiveSale = { id:randomUUID(),operationId:to.operationId,farmId:to.id,submit:true,expectedVersion:null,
+    entry:{kind:'venda',title:'Excesso',amountCents:20000,occurredAt:today,payload:{lotId:moved.lot.id,heads:8,buyer:'Cliente',carcassKg:300,pricePerArrobaCents:1000,deductionsCents:0}} };
+  assert.equal((await command(alice,'save_entry',receiveSale)).status,'conflito');
+});
+
+test('SQLite v6 upgrade preserves the outbox and round-trips both sides of a transfer', async () => {
+  const db = new DatabaseSync(':memory:');
+  const adapter = sqliteAdapter(db);
+  await migrate(adapter);
+  const lot = {id:'from',code:'001',operationId:'op',farmId:'farm',managementGroup:'Pasto',supplier:'',category:'Bois',purchasedAt:'2026-10-19',headsPurchased:10,entryWeightKg:300,purchaseCents:100,commissionCents:0,freightCents:0};
+  await insertLot(adapter,lot);
+  db.exec("alter table lots drop column transfer; insert into cloud_outbox values('pending','save_entry','{}','2026-10-19',null); pragma user_version=6;");
+  await migrate(adapter);
+  const outgoing = {outgoing:{destinationLotId:'to',farmId:'other',farmName:'Destino',at:'2026-10-19',heads:10}};
+  await setLotTransfer(adapter,'from',outgoing);
+  await insertLot(adapter,{...lot,id:'to',code:'002',transfer:{incoming:{sourceLotId:'from',farmId:'farm',farmName:'Origem',at:'2026-10-19',weightMethod:'estimado'}}});
+  await migrate(adapter);
+  const snapshot = await loadSnapshot(adapter);
+  assert.deepEqual(snapshot.lots.find(l=>l.id==='from').transfer,outgoing);
+  assert.equal(snapshot.lots.find(l=>l.id==='to').transfer.incoming.weightMethod,'estimado');
+  assert.equal(db.prepare('select id from cloud_outbox').get().id,'pending');
+  db.close();
 });

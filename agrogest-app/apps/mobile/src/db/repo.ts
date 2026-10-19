@@ -86,19 +86,19 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
     'SELECT id, name, operation_id AS operationId, pasture_rent_cents AS pastureRentCents, city, boundary FROM farms ORDER BY name',
   );
   const lots = await db.getAllAsync<
-    Omit<Lot, 'gtaNumbers' | 'invoiceNumbers' | 'location'> & { gtaNumbers: string; invoiceNumbers: string; location: string | null }
+    Omit<Lot, 'gtaNumbers' | 'invoiceNumbers' | 'location' | 'transfer'> & { gtaNumbers: string; invoiceNumbers: string; location: string | null; transfer: string }
   >(
     `SELECT id, code, operation_id AS operationId, farm_id AS farmId, management_group AS managementGroup,
        supplier, category, purchased_at AS purchasedAt, heads_purchased AS headsPurchased,
        entry_weight_kg AS entryWeightKg, purchase_cents AS purchaseCents,
        commission_cents AS commissionCents, freight_cents AS freightCents,
-       gta_numbers AS gtaNumbers, invoice_numbers AS invoiceNumbers, location
+       gta_numbers AS gtaNumbers, invoice_numbers AS invoiceNumbers, location, transfer
      FROM lots ORDER BY code`,
   );
   const entryRows = await db.getAllAsync<EntryRow>('SELECT * FROM entries ORDER BY created_at DESC');
-  const invites = await db.getAllAsync<Invite>(
+  const invites = await db.getAllAsync<Omit<Invite, 'context'> & { context: string | null }>(
     `SELECT id, operation_id AS operationId, name, contact, role, share_pct AS sharePct, created_at AS createdAt,
-       created_by AS createdBy
+       created_by AS createdBy, context
      FROM invites ORDER BY created_at`,
   );
   const settingRows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
@@ -112,9 +112,10 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
       gtaNumbers: JSON.parse(lot.gtaNumbers),
       invoiceNumbers: JSON.parse(lot.invoiceNumbers),
       location: lot.location ? JSON.parse(lot.location) : null,
+      transfer: JSON.parse(lot.transfer || '{}'),
     })),
     entries: entryRows.map(rowToEntry),
-    invites,
+    invites: invites.map((i) => ({ ...i, context: i.context ? JSON.parse(i.context) : undefined })),
     settings: Object.fromEntries(settingRows.map((r) => [r.key, r.value])),
   };
 }
@@ -196,8 +197,8 @@ export async function setLotLocation(db: SQLiteDatabase, lotId: string, location
 export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
   await db.runAsync(
     `INSERT INTO lots (id, code, operation_id, farm_id, management_group, supplier, category, purchased_at,
-       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents, gta_numbers, invoice_numbers, location)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents, gta_numbers, invoice_numbers, location, transfer)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       l.id,
       l.code,
@@ -215,6 +216,7 @@ export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
       JSON.stringify(l.gtaNumbers ?? []),
       JSON.stringify(l.invoiceNumbers ?? []),
       l.location ? JSON.stringify(l.location) : null,
+      JSON.stringify(l.transfer ?? {}),
     ],
   );
 }
@@ -245,12 +247,17 @@ export async function updateLot(db: SQLiteDatabase, l: Lot): Promise<void> {
 
 export async function insertInvite(db: SQLiteDatabase, i: Invite): Promise<void> {
   await db.runAsync(
-    `INSERT INTO invites (id, operation_id, name, contact, role, share_pct, created_at, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [i.id, i.operationId, i.name, i.contact, i.role, i.sharePct, i.createdAt, i.createdBy],
+    `INSERT INTO invites (id, operation_id, name, contact, role, share_pct, created_at, created_by, context)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [i.id, i.operationId, i.name, i.contact, i.role, i.sharePct, i.createdAt, i.createdBy, i.context ? JSON.stringify(i.context) : null],
   );
 }
 
 export async function deleteInvite(db: SQLiteDatabase, id: string): Promise<void> {
   await db.runAsync('DELETE FROM invites WHERE id = ?', [id]);
+}
+
+/** Server-confirmed movement metadata; no purchase/history rows are overwritten. */
+export async function setLotTransfer(db: SQLiteDatabase, id: string, transfer: Lot['transfer']): Promise<void> {
+  await db.runAsync('UPDATE lots SET transfer = ?, location = NULL WHERE id = ?', [JSON.stringify(transfer ?? {}), id]);
 }

@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 /** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 7;
 
 const TABLES = ['users', 'operations', 'memberships', 'farms', 'lots', 'entries', 'invites', 'settings'];
 
@@ -21,11 +21,13 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
         `);
       }
       // v5: contorno da fazenda e posição do lote no mapa, em JSON.
-      await db.execAsync(`
+      if (version < 5) await db.execAsync(`
         ALTER TABLE farms ADD COLUMN boundary TEXT;
         ALTER TABLE lots ADD COLUMN location TEXT;
-        PRAGMA user_version = ${SCHEMA_VERSION};
       `);
+      if (version < 6) await db.execAsync('ALTER TABLE invites ADD COLUMN context TEXT');
+      await db.execAsync("ALTER TABLE lots ADD COLUMN transfer TEXT NOT NULL DEFAULT '{}'");
+      await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     });
     return;
   }
@@ -67,7 +69,8 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       freight_cents INTEGER NOT NULL,
       gta_numbers TEXT NOT NULL DEFAULT '[]',
       invoice_numbers TEXT NOT NULL DEFAULT '[]',
-      location TEXT
+      location TEXT,
+      transfer TEXT NOT NULL DEFAULT '{}'
     );
     CREATE TABLE entries (
       id TEXT PRIMARY KEY NOT NULL,
@@ -99,7 +102,8 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       role TEXT NOT NULL,
       share_pct REAL,
       created_at TEXT NOT NULL,
-      created_by TEXT NOT NULL
+      created_by TEXT NOT NULL,
+      context TEXT
     );
     CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
   `);

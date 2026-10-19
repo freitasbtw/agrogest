@@ -12,7 +12,8 @@ import { approvalBlockReason, eligibleApprovers, requiresApproval } from '@/doma
 import { nowISO, todayISO } from '@/domain/dates';
 import { closeRing, isSimpleRing, isValidPosition, type Position } from '@/domain/geo';
 import { lotEditLimits, type LotEditLimits } from '@/domain/lot-edit';
-import { summarizeLot, type LotSummary } from '@/domain/lot-metrics';
+import { prepareLotTransfer, type TransferLotInput } from '@/domain/lot-transfer';
+import { entryLotIds, summarizeLot, type LotSummary } from '@/domain/lot-metrics';
 import type {
   Decision,
   Entry,
@@ -35,6 +36,7 @@ import {
 } from '@/domain/workflow';
 import { SAMPLE_EXTRACTION } from '@/services/nf-extraction';
 import { cloudTransaction, enqueue, queuedCommands, syncCloud, type CloudCommandKind } from '@/services/cloud-sync';
+import { cloudTask } from '@/services/cloud-task';
 import { authError, cloudEnabled, cloudToken, requireSupabase } from '@/services/supabase';
 import { authRedirect, useAuth } from '@/state/auth-state';
 import { usePalette } from '@/theme';
@@ -153,6 +155,7 @@ interface AppContextValue {
   updateFarm: (farmId: string, input: FarmInput) => Promise<void>;
   createLot: (input: LotInput) => Promise<Lot>;
   updateLot: (lotId: string, input: LotEditInput) => Promise<void>;
+  transferLot: (lotId: string, input: TransferLotInput) => Promise<Lot>;
   /** Contorno da fazenda no mapa; `null` apaga. Só sócio. */
   updateFarmBoundary: (farmId: string, boundary: Position[] | null) => Promise<void>;
   /** Posição do lote no mapa; `null` tira o pino. Qualquer pessoa da operação. */
@@ -574,6 +577,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     updateLot: async (lotId, input) => {
       const current = lots.find((l) => l.id === lotId);
       if (!current) throw new Error('Lote não encontrado.');
+      if (current.transfer?.incoming || current.transfer?.outgoing) throw new Error('Os dados de entrada da transferência são preservados.');
       if (roleIn(current.operationId) !== 'socio') throw new Error('Somente um sócio pode editar o lote.');
       const limits = lotEditLimits(lotId, entries);
       if (input.headsPurchased < limits.minHeads) {
@@ -593,6 +597,44 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       }
       await repo.updateLot(db, lot);
       await reload();
+    },
+    transferLot: async (lotId, input) => {
+      const summary = summarize(lotId);
+      const source = summary && farms.find((f) => f.id === summary.lot.farmId);
+      const destination = farms.find((f) => f.id === input.destinationFarmId);
+      if (!summary || !source || !destination) throw new Error('Lote ou fazenda indisponível.');
+      if (roleIn(source.operationId) !== 'socio' || roleIn(destination.operationId) !== 'socio') {
+        throw new Error('A transferência exige ser sócio nas duas fazendas.');
+      }
+      if (input.date !== today) throw new Error('A data mudou. Reabra a transferência para revisar.');
+      if (entries.some((e) => entryLotIds(e).includes(lotId) && e.status === 'aprovado' && e.occurredAt > today)) throw new Error('O lote tem lançamentos futuros. Revise antes de transferir.');
+      const prepared = prepareLotTransfer(summary, source, destination, input);
+      if (lots.some((l) => l.operationId === destination.operationId && l.code.trim().toLowerCase() === input.code.trim().toLowerCase())) {
+        throw new Error('Já existe um lote com este código na operação de destino.');
+      }
+      const cacheConfirmed = async (result: typeof prepared) => {
+        await cloudTransaction(db, async () => {
+          await repo.setLotTransfer(db, lotId, result.sourceTransfer);
+          const existing = await db.getFirstAsync<{ id: string }>('SELECT id FROM lots WHERE id = ?', [result.lot.id]);
+          if (!existing) await repo.insertLot(db, result.lot);
+          await repo.setSetting(db, 'contextFarmId', destination.id);
+        });
+        await reload();
+        return result.lot;
+      };
+      if (!cloudEnabled) return cacheConfirmed(prepared);
+      if (!online) throw new Error('Conecte-se à internet para confirmar a transferência.');
+      return cloudTask(db, async () => {
+        if ((await queuedCommands(db)).length > 0) throw new Error('Sincronize os registros pendentes antes de transferir.');
+        const token = await cloudToken(user.id);
+        const { data, error } = await requireSupabase().rpc('agrogest_command', { command_id: input.commandId, kind: 'transfer_lot', payload: {
+          ...input, id: lotId, operationId: source.operationId, sourceFarmId: source.id,
+        } }).setHeader('Authorization', `Bearer ${token}`);
+        if (error) throw new Error(error.code === '23505' ? 'Já existe um lote com este código no destino.' : error.message);
+        // No optimistic movement: cache only the confirmed result. Network
+        // snapshots share this lock so an old reply cannot erase the transfer.
+        return cacheConfirmed(data as unknown as typeof prepared);
+      });
     },
     lotEditLimits: (lotId) => lotEditLimits(lotId, entries),
     updateFarmBoundary: async (farmId, boundary) => {
@@ -722,6 +764,11 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         kind,
         payload,
       } as Entry;
+      for (const relatedId of entryLotIds(entry)) {
+        const related = lots.find((l) => l.id === relatedId);
+        if (related?.transfer?.outgoing) throw new Error('Este lote já foi transferido. Registre na fazenda de destino.');
+        if (related?.transfer?.incoming && occurredAt < related.transfer.incoming.at) throw new Error('A ocorrência não pode ser anterior à chegada do lote.');
+      }
       if (cloudEnabled) {
         if (kind === 'nota_fiscal') throw new Error('A leitura real de notas ainda está em preparação. Registre uma despesa manual.');
         if (kind === 'venda' && roleIn(operationId) !== 'socio') throw new Error('Somente um sócio pode registrar uma venda.');

@@ -109,10 +109,12 @@ function RootStack() {
         <Stack.Screen name="preferencias" options={{ title: 'Preferências' }} />
         <Stack.Screen name="prototipo" options={{ title: 'Ferramentas do protótipo' }} />
         <Stack.Screen name="animacoes" options={{ title: 'Ilustrações do aplicativo' }} />
+        <Stack.Screen name="notificacoes" options={{ title: 'Notificações' }} />
         <Stack.Screen name="historico" options={{ title: 'Histórico' }} />
         <Stack.Screen name="sincronizacao" options={{ title: 'Sincronização' }} />
         <Stack.Screen name="lote/novo" options={{ title: 'Novo lote' }} />
         <Stack.Screen name="lote/[id]" options={{ title: '' }} />
+        <Stack.Screen name="lote/transferir/[id]" options={{ title: 'Transferir lote' }} />
         <Stack.Screen name="lote/editar/[id]" options={{ title: 'Editar lote' }} />
         <Stack.Screen name="lancamento/[id]" options={{ title: '' }} />
         <Stack.Screen name="novo/pesagem" options={{ title: 'Pesagem' }} />

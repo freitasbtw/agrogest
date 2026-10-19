@@ -49,7 +49,7 @@ export default function LoteScreen() {
   const farmName = app.farm(lot.farmId)?.name;
   // A operação criada junto com a fazenda tem o mesmo nome dela: não repete.
   const operationLabel = operationName !== farmName ? operationName : null;
-  const edit = finance ? () => router.push({ pathname: '/lote/editar/[id]', params: { id: lot.id } }) : undefined;
+  const edit = finance && !lot.transfer?.incoming && !lot.transfer?.outgoing ? () => router.push({ pathname: '/lote/editar/[id]', params: { id: lot.id } }) : undefined;
   const weighed = hasWeighing(s);
   const days = Math.max(0, daysBetween(lot.purchasedAt, app.today));
   const last = s.lastWeighing;
@@ -65,6 +65,7 @@ export default function LoteScreen() {
   const exits = [
     s.headsSold > 0 ? plural(s.headsSold, 'vendida', 'vendidas') : null,
     s.headsDead > 0 ? plural(s.headsDead, 'morte', 'mortes') : null,
+    lot.transfer?.outgoing ? plural(lot.transfer.outgoing.heads, 'transferida', 'transferidas') : null,
   ].filter(Boolean);
 
   return (
@@ -95,7 +96,7 @@ export default function LoteScreen() {
             <View style={styles.heroTitle}>
               <View style={styles.badges}>
                 <Badge label={lot.category} tone="accent" />
-                {s.headsCurrent === 0 ? <Badge label="Encerrado" /> : null}
+                {s.headsCurrent === 0 ? <Badge label={lot.transfer?.outgoing ? 'Transferido' : 'Encerrado'} /> : null}
               </View>
               <AppText variant="largeTitle">Origem {lot.code}</AppText>
               <AppText variant="caption" tone="muted">
@@ -127,6 +128,18 @@ export default function LoteScreen() {
           ) : null}
         </Card>
       </FadeIn>
+
+      {lot.transfer?.outgoing ? <Note icon="truck-check-outline" boxed title={`Transferido para ${lot.transfer.outgoing.farmName}`}>
+        {`${plural(lot.transfer.outgoing.heads, 'cabeça', 'cabeças')} em ${formatDate(lot.transfer.outgoing.at)}. O histórico permanece nesta fazenda.`}
+      </Note> : null}
+      {lot.transfer?.outgoing && app.lotSummary(lot.transfer.outgoing.destinationLotId) ? <Group><ListRow icon="arrow-right" title="Ver lote na fazenda de destino"
+        onPress={() => router.push({ pathname: '/lote/[id]', params: { id: lot.transfer!.outgoing!.destinationLotId } })} /></Group> : null}
+      {lot.transfer?.incoming ? <Group><ListRow icon="truck-delivery-outline" title={`Recebido de ${lot.transfer.incoming.farmName}`}
+        subtitle={`Transferência em ${formatDate(lot.transfer.incoming.at)} · custo acumulado na origem`}
+        onPress={app.farm(lot.transfer.incoming.farmId) ? () => router.push({ pathname: '/lote/[id]', params: { id: lot.transfer!.incoming!.sourceLotId } }) : undefined} /></Group> : null}
+      {finance && !lot.transfer?.outgoing && s.headsCurrent > 0 && app.visibleFarms.length > 1 ?
+        <Group><ListRow icon="truck-delivery-outline" title="Transferir para outra fazenda" subtitle="Mover todos os animais deste lote"
+          onPress={() => router.push({ pathname: '/lote/transferir/[id]', params: { id: lot.id } })} /></Group> : null}
 
       {s.pendingCount > 0 ? (
         <Note icon="clock-outline" tone="warning">
@@ -202,7 +215,7 @@ function Resumo({ s, finance, onEdit }: { s: LotSummary; finance: boolean; onEdi
         <Money s={s} />
       )}
 
-      <Section title="Dados da compra" action={onEdit ? { label: 'Editar', onPress: onEdit } : undefined}>
+      <Section title={lot.transfer?.incoming ? 'Dados da entrada por transferência' : 'Dados da compra'} action={onEdit ? { label: 'Editar', onPress: onEdit } : undefined}>
         <Group>
           <ListRow
             icon="scale-balance"
@@ -214,7 +227,7 @@ function Resumo({ s, finance, onEdit }: { s: LotSummary; finance: boolean; onEdi
             <ListRow
               icon="cash"
               title={s.acquisitionCents > 0 ? formatCents(s.acquisitionCents) : 'Não informado'}
-              subtitle="Custo de entrada · animais, comissão e frete"
+              subtitle={lot.transfer?.incoming ? 'Custo acumulado recebido da origem' : 'Custo de entrada · animais, comissão e frete'}
             />
           ) : null}
           {gta.length === 0 && invoices.length === 0 ? (

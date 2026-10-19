@@ -47,6 +47,7 @@ export interface Farm {
 
 /** Convite para entrar numa operação. Só vira vínculo (e passa a aprovar) quando aceito. */
 export interface Invite {
+  context?: { inviterName: string; operationName: string; farmNames: string[] };
   id: string;
   operationId: string;
   name: string;
@@ -58,7 +59,13 @@ export interface Invite {
 }
 
 /** Lote de origem: grupo comprado de um fornecedor, que preserva o custo de entrada. */
+export interface LotTransfer {
+  incoming?: { sourceLotId: string; farmId: string; farmName: string; at: string; weightMethod: WeightMethod };
+  outgoing?: { destinationLotId: string; farmId: string; farmName: string; at: string; heads: number };
+}
+
 export interface Lot {
+  transfer?: LotTransfer;
   id: string;
   code: string;
   operationId: string;

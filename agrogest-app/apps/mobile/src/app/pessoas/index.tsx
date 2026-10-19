@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 
+import { InviteCard } from '@/components/invite-card';
 import { Button, Note, StatusText } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
@@ -21,9 +22,9 @@ export default function PessoasScreen() {
           <Button title="Convidar pessoa" icon="account-plus-outline" onPress={() => router.push('/pessoas/nova')} />
         ) : undefined
       }>
-      {incoming.length > 0 ? <Section title="Convites para você"><Group>
-        {incoming.map((invite) => <ListRow key={invite.id} icon="account-plus-outline" title="Participar de uma operação" subtitle={`Você foi convidado como ${ROLE[invite.role]}`} onPress={() => router.push({ pathname: '/pessoas/convite/[id]', params: { id: invite.id } })} />)}
-      </Group></Section> : null}
+      {incoming.length > 0 ? <Section title="Convites para você">
+        {incoming.map((invite) => <InviteCard key={invite.id} invite={invite} />)}
+      </Section> : null}
       {farms.length === 0 ? (
         <EmptyState icon="account-multiple-outline" title="Crie uma fazenda primeiro" message="As pessoas entram numa fazenda.">
           <Button title="Criar fazenda" icon="plus" onPress={() => router.push('/fazenda/nova')} />

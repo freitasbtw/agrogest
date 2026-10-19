@@ -103,7 +103,7 @@ export function summarizeLot(
 
   const acquisitionCents = lot.purchaseCents + lot.commissionCents + lot.freightCents;
   const weighings: WeighingPoint[] = [
-    { date: lot.purchasedAt, kg: lot.entryWeightKg, method: 'medido', heads: lot.headsPurchased, entryId: null },
+    { date: lot.purchasedAt, kg: lot.entryWeightKg, method: lot.transfer?.incoming?.weightMethod ?? 'medido', heads: lot.headsPurchased, entryId: null },
   ];
   const expenseItems: ExpenseItem[] = [];
   const sales: SaleResult[] = [];
@@ -176,6 +176,13 @@ export function summarizeLot(
         break;
       }
     }
+  }
+  const outgoing = lot.transfer?.outgoing;
+  if (outgoing && outgoing.at <= today) {
+    if (outgoing.at > cursor) headDays += heads * daysBetween(cursor, outgoing.at);
+    heads = 0;
+    pool = 0;
+    cursor = outgoing.at;
   }
   if (today > cursor) headDays += heads * daysBetween(cursor, today);
 

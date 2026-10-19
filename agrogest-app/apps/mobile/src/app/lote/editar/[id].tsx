@@ -27,6 +27,11 @@ export default function EditarLoteScreen() {
     );
   }
 
+  if (lot.transfer?.incoming || lot.transfer?.outgoing) {
+    return <Screen><Note icon="truck-outline" title="Entrada por transferência preservada">
+      Os dados de entrada e o histórico permanecem vinculados à transferência. Registre novas pesagens e despesas no lote de destino.
+    </Note></Screen>;
+  }
   const farmName = app.farm(lot.farmId)?.name;
   return (
     <LotForm
@@ -37,7 +42,7 @@ export default function EditarLoteScreen() {
       submitLabel="Salvar alterações"
       top={
         <Note icon="barn" title={farmName}>
-          A fazenda não muda: pesagens, vendas e rateios do lote continuam ligados a ela.
+          Para mover os animais, use Transferir para outra fazenda nos detalhes do lote. Esta edição corrige somente os dados da entrada.
         </Note>
       }
       onSubmit={async (result) => {

@@ -2,13 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { getInviteDetails } from '@/components/invite-card';
 import { Button, Note, StatusText } from '@/components/ui/controls';
-import { Card, EmptyState, KV, Screen } from '@/components/ui/layout';
-import { FadeIn } from '@/components/ui/motion';
-import { AppText, Avatar } from '@/components/ui/text';
+import { Card, Divider, EmptyState, Screen } from '@/components/ui/layout';
+import { AppText, Avatar, Icon, type IconName } from '@/components/ui/text';
 import { formatDateTime } from '@/domain/dates';
 import { firstName, useApp } from '@/state/app-state';
-import { space } from '@/theme';
+import { space, usePalette } from '@/theme';
 
 export default function ConviteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,7 +26,7 @@ export default function ConviteScreen() {
     );
   }
 
-  const farm = app.visibleFarms.find((f) => f.operationId === invite.operationId);
+  const { inviter, farms, operation, role } = getInviteDetails(app, invite);
   const name = firstName(invite.name);
   const incoming = app.cloudMode && invite.contact === app.account?.email && !app.roleIn(invite.operationId);
   const accept = async () => {
@@ -54,18 +54,28 @@ export default function ConviteScreen() {
           />}
         </>
       }>
-      <FadeIn style={styles.header}>
-        <Avatar name={invite.name} size={64} tone="warning" />
-        <View style={styles.headerText}>
-          <AppText variant="title">{invite.name}</AppText>
-          <StatusText label="Convite pendente" tone="warning" />
+      <View style={styles.intro}>
+        <AppText variant="label" tone="accent">{incoming ? 'VOCÊ FOI CONVIDADO' : 'CONVITE ENVIADO'}</AppText>
+        <AppText variant="title">{incoming ? `${inviter} convidou você` : `Convite para ${invite.name}`}</AppText>
+        <AppText tone="muted">{incoming ? 'Confira os detalhes antes de participar.' : 'A participação começa quando o convite for aceito.'}</AppText>
+      </View>
+      <Card style={styles.details}>
+        <View style={styles.header}>
+          <Avatar name={inviter} size={48} />
+          <View style={styles.headerText}>
+            <AppText variant="caption" tone="muted">Convidado por</AppText>
+            <AppText variant="heading">{inviter}</AppText>
+          </View>
         </View>
-      </FadeIn>
-      <Card>
-        <KV label="Papel" value={invite.role === 'socio' ? 'Sócio' : 'Funcionário'} />
-        <KV label="Fazenda" value={farm?.name ?? 'Operação compartilhada'} />
-        <KV label="Contato" value={invite.contact} />
-        <KV label="Criado em" value={formatDateTime(invite.createdAt)} />
+        <Divider />
+        <InviteField icon="barn" label={farms.length > 1 ? 'Fazendas da operação' : 'Fazenda'} value={farms.join(', ') || operation || 'Nome indisponível. Sincronize para atualizar.'} />
+        {operation && operation !== farms[0] ? <InviteField icon="account-group-outline" label="Operação" value={operation} /> : null}
+        <InviteField icon="shield-account-outline" label={incoming ? 'Seu papel' : 'Papel no convite'} value={role} />
+        {invite.sharePct !== null ? <InviteField icon="percent-outline" label="Participação na sociedade" value={`${invite.sharePct}%`} /> : null}
+        <Divider />
+        <InviteField icon="email-outline" label={incoming ? 'Enviado para seu e-mail' : 'Enviado para'} value={invite.contact} />
+        <InviteField icon="clock-outline" label="Enviado em" value={formatDateTime(invite.createdAt)} />
+        <StatusText label="Convite pendente" tone="warning" />
       </Card>
       {error ? <Note tone="danger">{error}</Note> : null}
       <Note icon="information-outline">
@@ -95,7 +105,20 @@ export default function ConviteScreen() {
   );
 }
 
+function InviteField({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+  const p = usePalette();
+  return <View style={styles.field}>
+    <View style={styles.fieldLabel}><Icon name={icon} size={18} color={p.textMuted} /><AppText variant="caption" tone="muted">{label}</AppText></View>
+    <AppText selectable style={styles.fieldValue}>{value}</AppText>
+  </View>;
+}
+
 const styles = StyleSheet.create({
+  intro: { gap: space.sm },
+  details: { gap: space.lg },
+  field: { gap: space.xs, minWidth: 0 },
+  fieldLabel: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  fieldValue: { fontSize: 15, lineHeight: 22 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   headerText: { flex: 1, gap: space.xs },
   sim: { gap: space.sm },

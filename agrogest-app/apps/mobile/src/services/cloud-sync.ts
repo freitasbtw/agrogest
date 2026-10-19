@@ -7,6 +7,7 @@ import type { Entry } from '@/domain/types';
 
 import { cloudToken, requireSupabase } from './supabase';
 import type { Json } from './database.types';
+import { cloudTask } from './cloud-task';
 
 export type CloudCommandKind = 'create_farm' | 'update_farm' | 'create_lot' | 'update_lot' | 'update_farm_boundary' | 'place_lot' | 'invite' | 'accept_invite' | 'cancel_invite' | 'save_entry' | 'decide_entry' | 'discard_entry';
 export interface CloudCommand { id: string; kind: CloudCommandKind; payload: Record<string, unknown>; error: string | null }
@@ -49,7 +50,7 @@ const running = new WeakMap<SQLiteDatabase, Promise<{ pending: number; error: st
 export function syncCloud(db: SQLiteDatabase, accountId: string) {
   const previous = running.get(db);
   if (previous) return previous;
-  const work = performSync(db, accountId).finally(() => { running.delete(db); });
+  const work = cloudTask(db, () => performSync(db, accountId)).finally(() => { running.delete(db); });
   running.set(db, work);
   return work;
 }
