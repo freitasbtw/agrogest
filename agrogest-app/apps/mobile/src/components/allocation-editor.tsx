@@ -4,6 +4,9 @@ import { buildAllocations, type AllocationResult } from '@/domain/allocation';
 import { formatCents, formatNumber, parseDecimal } from '@/domain/format';
 import type { LotSummary } from '@/domain/lot-metrics';
 import type { Allocation, AllocationCriterion } from '@/domain/types';
+import { useApp } from '@/state/app-state';
+
+import { pastureLabel } from './rows';
 
 import { Segmented } from './ui/controls';
 import { TextField } from './ui/form';
@@ -59,6 +62,7 @@ export function AllocationEditor({
   state: AllocationState;
   onChange: (state: AllocationState) => void;
 }) {
+  const app = useApp();
   const result = resolveAllocation(lots, totalCents, state);
   const allocatedTotal = result.allocations.reduce((acc, a) => acc + a.cents, 0);
   const selected = lots.filter((s) => state.selectedIds.includes(s.lot.id));
@@ -89,7 +93,7 @@ export function AllocationEditor({
             <ListRow
               key={s.lot.id}
               title={`Origem ${s.lot.code}`}
-              subtitle={`${s.headsCurrent} cab. · ${s.lot.managementGroup}`}
+              subtitle={`${s.headsCurrent} cab. · ${pastureLabel(app, s)}`}
               selected={state.selectedIds.includes(s.lot.id)}
               onPress={() => toggle(s.lot.id)}
             />

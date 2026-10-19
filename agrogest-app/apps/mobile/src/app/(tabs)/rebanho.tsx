@@ -24,12 +24,17 @@ export default function RebanhoScreen() {
   const hasFarm = app.visibleFarms.length > 0;
   const newLot = () => router.push({ pathname: '/lote/novo', params: app.contextFarm ? { fazenda: app.contextFarm.id } : {} });
 
-  const groups = new Map<string, { name: string; farmId: string; lots: LotSummary[] }>();
+  // Por pasto: a ocupação confirmada de hoje. Um lote dividido aparece em cada pasto em que está.
+  const groups = new Map<string, { name: string; farmId: string; pastureId: string; heads: number; lots: LotSummary[] }>();
   for (const s of active) {
-    const key = `${s.lot.farmId}:${s.lot.managementGroup}`;
-    const group = groups.get(key) ?? { name: s.lot.managementGroup, farmId: s.lot.farmId, lots: [] };
-    group.lots.push(s);
-    groups.set(key, group);
+    const split = app.lotGroups(s.lot.id);
+    for (const { pastureId, heads } of split.length > 0 ? split : [{ pastureId: s.lot.pastureId ?? '', heads: s.headsCurrent }]) {
+      const key = `${s.lot.farmId}:${pastureId}`;
+      const group = groups.get(key) ?? { name: app.pastureName(pastureId), farmId: s.lot.farmId, pastureId, heads: 0, lots: [] };
+      group.lots.push(s);
+      group.heads += heads;
+      groups.set(key, group);
+    }
   }
 
   if (!hasFarm) {
@@ -103,7 +108,9 @@ export default function RebanhoScreen() {
           ) : (
             [...groups.values()].map((group, i) => (
               <FadeIn key={`${group.farmId}:${group.name}`} index={i + 1}>
-                <Section title={`${group.name} · ${plural(group.lots.reduce((acc, s) => acc + s.headsCurrent, 0), 'cabeça', 'cabeças')}`}>
+                <Section
+                  title={`${group.name} · ${plural(group.heads, 'cabeça', 'cabeças')}`}
+                  action={app.pasture(group.pastureId) ? { label: 'Ver pasto', onPress: () => router.push({ pathname: '/pastos/[id]', params: { id: group.pastureId } }) } : undefined}>
                   <Group>
                     {group.lots.map((s) => (
                       <LotRow key={s.lot.id} summary={s} />

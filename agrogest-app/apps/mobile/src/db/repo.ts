@@ -1,12 +1,13 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Entry, Farm, Invite, Lot, Membership, Operation, User } from '@/domain/types';
+import type { Entry, Farm, Invite, Lot, Membership, Operation, Pasture, User } from '@/domain/types';
 
 export interface Snapshot {
   users: User[];
   operations: Operation[];
   memberships: Membership[];
   farms: Farm[];
+  pastures: Pasture[];
   lots: Lot[];
   entries: Entry[];
   invites: Invite[];
@@ -14,14 +15,15 @@ export interface Snapshot {
 }
 
 /** Caller holds the cloud write transaction. Settings and the durable queue survive. */
-export async function replaceCloudSnapshot(db: SQLiteDatabase, snapshot: Omit<Snapshot, 'settings'>): Promise<void> {
-  for (const table of ['entries', 'invites', 'lots', 'farms', 'memberships', 'operations', 'users']) {
+export async function replaceCloudSnapshot(db: SQLiteDatabase, snapshot: Omit<Snapshot, 'settings' | 'pastures'> & { pastures?: Pasture[] }): Promise<void> {
+  for (const table of ['entries', 'invites', 'lots', 'pastures', 'farms', 'memberships', 'operations', 'users']) {
     await db.execAsync(`DELETE FROM ${table}`);
   }
   for (const user of snapshot.users) await insertUser(db, user);
   for (const operation of snapshot.operations) await insertOperation(db, operation);
   for (const membership of snapshot.memberships) await insertMembership(db, membership);
   for (const farm of snapshot.farms) await saveFarm(db, farm);
+  for (const pasture of snapshot.pastures ?? []) await savePasture(db, pasture);
   for (const lot of snapshot.lots) await insertLot(db, lot);
   for (const entry of snapshot.entries) {
     await saveEntry(db, entry);
@@ -85,6 +87,11 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
   const farms = await db.getAllAsync<Omit<Farm, 'boundary'> & { boundary: string | null }>(
     'SELECT id, name, operation_id AS operationId, pasture_rent_cents AS pastureRentCents, city, boundary FROM farms ORDER BY name',
   );
+  const pastures = await db.getAllAsync<Omit<Pasture, 'active' | 'legacy'> & { active: number; legacy: number }>(
+    `SELECT id, operation_id AS operationId, farm_id AS farmId, name, area_ha AS areaHa, forage, notes, active, legacy,
+       created_at AS createdAt
+     FROM pastures ORDER BY name`,
+  );
   const lots = await db.getAllAsync<
     Omit<Lot, 'gtaNumbers' | 'invoiceNumbers' | 'location' | 'transfer'> & { gtaNumbers: string; invoiceNumbers: string; location: string | null; transfer: string }
   >(
@@ -92,7 +99,7 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
        supplier, category, purchased_at AS purchasedAt, heads_purchased AS headsPurchased,
        entry_weight_kg AS entryWeightKg, purchase_cents AS purchaseCents,
        commission_cents AS commissionCents, freight_cents AS freightCents,
-       gta_numbers AS gtaNumbers, invoice_numbers AS invoiceNumbers, location, transfer
+       gta_numbers AS gtaNumbers, invoice_numbers AS invoiceNumbers, location, transfer, pasture_id AS pastureId
      FROM lots ORDER BY code`,
   );
   const entryRows = await db.getAllAsync<EntryRow>('SELECT * FROM entries ORDER BY created_at DESC');
@@ -107,6 +114,7 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
     operations,
     memberships,
     farms: farms.map((farm) => ({ ...farm, boundary: farm.boundary ? JSON.parse(farm.boundary) : null })),
+    pastures: pastures.map((p) => ({ ...p, active: p.active === 1, legacy: p.legacy === 1 })),
     lots: lots.map((lot) => ({
       ...lot,
       gtaNumbers: JSON.parse(lot.gtaNumbers),
@@ -194,11 +202,20 @@ export async function setLotLocation(db: SQLiteDatabase, lotId: string, location
   await db.runAsync('UPDATE lots SET location = ? WHERE id = ?', [location ? JSON.stringify(location) : null, lotId]);
 }
 
+/** Cadastro e edição de pasto. Não há exclusão: pastos com histórico só são inativados. */
+export async function savePasture(db: SQLiteDatabase, p: Pasture): Promise<void> {
+  await db.runAsync(
+    `INSERT OR REPLACE INTO pastures (id, operation_id, farm_id, name, area_ha, forage, notes, active, legacy, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [p.id, p.operationId, p.farmId, p.name, p.areaHa, p.forage, p.notes, p.active ? 1 : 0, p.legacy ? 1 : 0, p.createdAt],
+  );
+}
+
 export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
   await db.runAsync(
     `INSERT INTO lots (id, code, operation_id, farm_id, management_group, supplier, category, purchased_at,
-       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents, gta_numbers, invoice_numbers, location, transfer)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents, gta_numbers, invoice_numbers, location, transfer, pasture_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       l.id,
       l.code,
@@ -217,6 +234,7 @@ export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
       JSON.stringify(l.invoiceNumbers ?? []),
       l.location ? JSON.stringify(l.location) : null,
       JSON.stringify(l.transfer ?? {}),
+      l.pastureId ?? null,
     ],
   );
 }
@@ -224,12 +242,13 @@ export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
 /** Corrige os dados de raiz do lote. Fazenda e operação não mudam: os lançamentos dependem delas. */
 export async function updateLot(db: SQLiteDatabase, l: Lot): Promise<void> {
   await db.runAsync(
-    `UPDATE lots SET code = ?, management_group = ?, supplier = ?, category = ?, purchased_at = ?, heads_purchased = ?,
+    `UPDATE lots SET code = ?, management_group = ?, pasture_id = ?, supplier = ?, category = ?, purchased_at = ?, heads_purchased = ?,
        entry_weight_kg = ?, purchase_cents = ?, commission_cents = ?, freight_cents = ?, gta_numbers = ?, invoice_numbers = ?
      WHERE id = ?`,
     [
       l.code,
       l.managementGroup,
+      l.pastureId ?? null,
       l.supplier,
       l.category,
       l.purchasedAt,

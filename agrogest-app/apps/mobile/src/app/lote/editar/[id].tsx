@@ -36,13 +36,14 @@ export default function EditarLoteScreen() {
   return (
     <LotForm
       key={lot.id}
+      farmId={lot.farmId}
       initial={lot}
       finance
       limits={app.lotEditLimits(lot.id)}
       submitLabel="Salvar alterações"
       top={
         <Note icon="barn" title={farmName}>
-          Para mover os animais, use Transferir para outra fazenda nos detalhes do lote. Esta edição corrige somente os dados da entrada.
+          Para mudar os animais de pasto, use Mover de pasto; para outra fazenda, Transferir. Esta edição corrige somente os dados da entrada.
         </Note>
       }
       onSubmit={async (result) => {

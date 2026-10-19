@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/cattle-icon';
+import { PasturePicker } from '@/components/pasture-form';
 import { Button, Note } from '@/components/ui/controls';
 import { Field, TextField } from '@/components/ui/form';
 import { Card, EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
@@ -21,7 +22,7 @@ export default function TransferirLoteScreen() {
   const app = useApp();
   const [destinationId, setDestinationId] = useState('');
   const [code, setCode] = useState(() => app.nextLotCode());
-  const [pasture, setPasture] = useState('Pasto principal');
+  const [pastureId, setPastureId] = useState<string | null>(null);
   const [review, setReview] = useState<TransferLotInput | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +36,7 @@ export default function TransferirLoteScreen() {
   const farms = app.visibleFarms.filter((f) => f.id !== lot.farmId && app.canSeeFinance(f.operationId));
   if (farms.length === 0) return <Screen><EmptyState icon="barn" title="Nenhuma fazenda de destino" message="Você precisa participar como sócio de outra fazenda para transferir o lote." /></Screen>;
   const destination = farms.find((f) => f.id === destinationId);
+  const pasture = destination && pastureId ? app.farmPastures(destination.id).find((p) => p.id === pastureId) : undefined;
   const blocked = summary.pendingCount > 0 || (app.cloudMode && (!app.online || app.pendingCommands > 0));
   const heads = review?.expectedHeads ?? summary.headsCurrent;
   const confirm = async () => {
@@ -48,11 +50,12 @@ export default function TransferirLoteScreen() {
       setError(e instanceof Error ? e.message : 'Não foi possível confirmar a transferência.');
     } finally { setBusy(false); }
   };
-  return <Screen footer={<Button disabled={busy || blocked || !destination || !code.trim() || !pasture.trim()}
+  return <Screen footer={<Button disabled={busy || blocked || !destination || !code.trim() || !pasture}
     title={busy ? 'Transferindo…' : review ? 'Confirmar transferência' : 'Revisar transferência'} icon={review ? 'truck-check-outline' : 'arrow-right'}
     onPress={review ? confirm : () => {
       setError(null);
-      setReview({ destinationFarmId: destinationId, code: code.trim(), managementGroup: pasture.trim(), commandId, destinationLotId,
+      if (!pasture) return;
+      setReview({ destinationFarmId: destinationId, code: code.trim(), managementGroup: pasture.name, pastureId: pasture.id, commandId, destinationLotId,
         expectedHeads: summary.headsCurrent, expectedCostCents: summary.remainingCostCents, expectedWeightKg: summary.lastWeighing.kg, date: app.today });
     }} />}>
     <StepHeader steps={['Para onde vai o lote', 'Confira a transferência']} current={review ? 1 : 0} />
@@ -68,9 +71,10 @@ export default function TransferirLoteScreen() {
           <AppText variant="caption" tone="muted">{plural(heads, 'cabeça', 'cabeças')} · {lot.category}</AppText>
         </View>
       </View>
-      <RouteStop label="SAI DE" title={app.farm(lot.farmId)?.name ?? 'Fazenda de origem'} detail={lot.managementGroup} />
+      <RouteStop label="SAI DE" title={app.farm(lot.farmId)?.name ?? 'Fazenda de origem'}
+        detail={app.lotGroups(lot.id).map((g) => app.pastureName(g.pastureId)).join(', ') || lot.managementGroup} />
       <RouteLink />
-      <RouteStop label="VAI PARA" title={destination?.name} detail={destination ? `Lote ${code.trim() || '—'} · ${pasture.trim() || '—'}` : undefined} arriving />
+      <RouteStop label="VAI PARA" title={destination?.name} detail={destination ? `Lote ${code.trim() || '—'} · ${pasture?.name ?? 'escolha o pasto'}` : undefined} arriving />
     </Card>
     {review ? <>
       <Section title="O que vai junto" action={busy ? undefined : { label: 'Alterar', onPress: () => setReview(null) }}>
@@ -86,13 +90,13 @@ export default function TransferirLoteScreen() {
       </Note>
     </> : <>
       <Section title="Fazenda de destino"><Group>{farms.map((farm) => <ListRow key={farm.id} icon="barn" iconTone={destinationId === farm.id ? 'accent' : 'neutral'} title={farm.name}
-        subtitle={app.farmCaption(farm)} selected={destinationId === farm.id} onPress={() => setDestinationId(farm.id)} />)}</Group></Section>
+        subtitle={app.farmCaption(farm)} selected={destinationId === farm.id} onPress={() => { setDestinationId(farm.id); setPastureId(null); }} />)}</Group></Section>
       <Section title="No destino">
         <View style={styles.fields}>
           <Field label="Código do novo lote"><TextField accessibilityLabel="Código do novo lote" value={code} onChangeText={setCode} maxLength={100} /></Field>
-          <Field label="Pasto"><TextField accessibilityLabel="Pasto no destino" value={pasture} onChangeText={setPasture} maxLength={150} /></Field>
         </View>
       </Section>
+      {destination ? <PasturePicker farmId={destination.id} value={pastureId} onChange={setPastureId} title="Pasto de chegada" /> : null}
       <Note icon="truck-outline">Todos os animais vão juntos, com o peso mais recente e o custo acumulado.</Note>
     </>}
   </Screen>;

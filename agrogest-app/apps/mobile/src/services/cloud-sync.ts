@@ -9,7 +9,7 @@ import { cloudToken, requireSupabase } from './supabase';
 import type { Json } from './database.types';
 import { cloudTask } from './cloud-task';
 
-export type CloudCommandKind = 'create_farm' | 'update_farm' | 'create_lot' | 'update_lot' | 'update_farm_boundary' | 'place_lot' | 'invite' | 'accept_invite' | 'cancel_invite' | 'save_entry' | 'decide_entry' | 'discard_entry';
+export type CloudCommandKind = 'create_farm' | 'update_farm' | 'create_pasture' | 'update_pasture' | 'create_lot' | 'update_lot' | 'update_farm_boundary' | 'place_lot' | 'invite' | 'accept_invite' | 'cancel_invite' | 'save_entry' | 'decide_entry' | 'discard_entry';
 export interface CloudCommand { id: string; kind: CloudCommandKind; payload: Record<string, unknown>; error: string | null }
 type CommandRow = Omit<CloudCommand, 'payload'> & { payload: string };
 type Workspace = Omit<repo.Snapshot, 'settings'>;
@@ -84,7 +84,7 @@ async function performSync(db: SQLiteDatabase, accountId: string) {
         const workspace = authorized as Workspace | null;
         if (!readError && workspace && !workspace.operations.some((operation) => operation.id === payload.operationId)) {
           await cloudTransaction(db, async () => {
-            for (const table of ['entries', 'invites', 'lots', 'farms', 'memberships']) {
+            for (const table of ['entries', 'invites', 'lots', 'pastures', 'farms', 'memberships']) {
               await db.runAsync(`DELETE FROM ${table} WHERE operation_id = ?`, [payload.operationId as string]);
             }
             await db.runAsync('DELETE FROM operations WHERE id = ?', [payload.operationId as string]);

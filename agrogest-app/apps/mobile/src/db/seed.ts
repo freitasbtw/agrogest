@@ -11,11 +11,12 @@ import type {
   Lot,
   Membership,
   Operation,
+  Pasture,
   User,
 } from '@/domain/types';
 import { SYSTEM_USER } from '@/domain/workflow';
 
-import { insertLot, insertMembership, insertOperation, saveEntry, saveFarm, setSetting } from './repo';
+import { insertLot, insertMembership, insertOperation, saveEntry, saveFarm, savePasture, setSetting } from './repo';
 
 /**
  * Dados fictícios de demonstração. Nomes, empresas e valores são ilustrativos.
@@ -55,6 +56,18 @@ const farms: Farm[] = [
   { id: BOA_VISTA, name: 'Fazenda Boa Vista', operationId: BOAVISTA, pastureRentCents: 4_500, city: 'Araguaína, TO' },
 ];
 
+const CORREGO = 'pasture-corrego';
+const PIQUETE = 'pasture-piquete-3';
+const REPRESA = 'pasture-represa';
+const GRANDE = 'pasture-grande';
+
+const pastures: Pasture[] = [
+  { id: CORREGO, operationId: RECRIA, farmId: SANTA_RITA, name: 'Pasto do Córrego', areaHa: 32, forage: 'Brachiaria (Marandu)', notes: '', active: true, createdAt: '2026-03-01T12:00:00.000Z' },
+  { id: PIQUETE, operationId: RECRIA, farmId: SANTA_RITA, name: 'Piquete 3', areaHa: 12, forage: 'Mombaça', notes: 'Piquete rotacionado', active: true, createdAt: '2026-03-01T12:00:00.000Z' },
+  { id: REPRESA, operationId: RECRIA, farmId: SANTA_RITA, name: 'Pasto da Represa', areaHa: 25, forage: 'Brachiaria (Marandu)', notes: '', active: true, createdAt: '2026-03-01T12:00:00.000Z' },
+  { id: GRANDE, operationId: BOAVISTA, farmId: BOA_VISTA, name: 'Pasto Grande', areaHa: 60, forage: 'Tanzânia', notes: '', active: true, createdAt: '2026-05-01T12:00:00.000Z' },
+];
+
 const lots: Lot[] = [
   {
     id: 'lot-021',
@@ -62,6 +75,7 @@ const lots: Lot[] = [
     operationId: RECRIA,
     farmId: SANTA_RITA,
     managementGroup: 'Pasto do Córrego',
+    pastureId: CORREGO,
     supplier: 'Agropecuária Vale Verde',
     category: 'Novilhas',
     purchasedAt: '2026-04-10',
@@ -77,6 +91,7 @@ const lots: Lot[] = [
     operationId: RECRIA,
     farmId: SANTA_RITA,
     managementGroup: 'Pasto do Córrego',
+    pastureId: CORREGO,
     supplier: 'Fazenda Três Irmãos',
     category: 'Novilhas',
     purchasedAt: '2026-04-18',
@@ -92,6 +107,7 @@ const lots: Lot[] = [
     operationId: RECRIA,
     farmId: SANTA_RITA,
     managementGroup: 'Piquete 3',
+    pastureId: PIQUETE,
     supplier: 'Sítio Boa Esperança',
     category: 'Novilhas',
     purchasedAt: '2026-03-02',
@@ -107,6 +123,7 @@ const lots: Lot[] = [
     operationId: BOAVISTA,
     farmId: BOA_VISTA,
     managementGroup: 'Pasto Grande',
+    pastureId: GRANDE,
     supplier: 'Agropecuária Serra Azul',
     category: 'Novilhas',
     purchasedAt: '2026-05-20',
@@ -225,7 +242,39 @@ function weighing(
   });
 }
 
+function move(
+  id: string,
+  lotId: string,
+  occurredAt: string,
+  fromPastureId: string,
+  toPastureId: string,
+  heads: number,
+  authorId: string,
+  status: EntryStatus,
+  decidedBy?: string,
+): Entry {
+  const lot = lots.find((l) => l.id === lotId)!;
+  const name = (pastureId: string) => pastures.find((p) => p.id === pastureId)!.name;
+  const entry = seedEntry({
+    id,
+    operationId: lot.operationId,
+    farmId: lot.farmId,
+    authorId,
+    title: `${name(fromPastureId)} → ${name(toPastureId)} — Origem ${lot.code}`,
+    amountCents: null,
+    occurredAt,
+    status,
+    decidedBy,
+    content: { kind: 'manejo', payload: { lotId, fromPastureId, toPastureId, heads, notes: '' } },
+  });
+  // Registrada depois da pesagem do mesmo dia: o peso abre a permanência no novo pasto.
+  return { ...entry, createdAt: `${occurredAt}T13:00:00.000Z` };
+}
+
 const entries: Entry[] = [
+  move('e-man-021-jul', 'lot-021', '2026-07-15', CORREGO, REPRESA, 40, JOAO, 'aprovado', ANA),
+  move('e-man-023-set', 'lot-023', '2026-09-12', PIQUETE, REPRESA, 15, JOAO, 'aprovado', PAULO),
+  move('e-man-022-out', 'lot-022', '2026-10-12', CORREGO, PIQUETE, 10, JOAO, 'aguardando_aprovacao'),
   weighing('e-pes-023-jun', 'lot-023', '2026-06-10', 'medido', 290, 40, JOAO, 'aprovado', PAULO),
   weighing('e-pes-021-jul', 'lot-021', '2026-07-15', 'medido', 268, 40, JOAO, 'aprovado', ANA),
   weighing('e-pes-022-jul', 'lot-022', '2026-07-15', 'medido', 236, 40, JOAO, 'aprovado', ANA),
@@ -324,6 +373,7 @@ const entries: Entry[] = [
         carcassKg: 2_400,
         pricePerArrobaCents: 32_000,
         deductionsCents: 120_000,
+        pastureId: PIQUETE,
       },
     },
   }),
@@ -488,6 +538,7 @@ export async function loadSampleData(db: SQLiteDatabase, meId: string): Promise<
     for (const o of operations) await insertOperation(db, o);
     for (const m of memberships) await insertMembership(db, { ...m, userId: me(m.userId) });
     for (const f of farms) await saveFarm(db, f);
+    for (const p of pastures) await savePasture(db, p);
     for (const l of lots) await insertLot(db, l);
     for (const e of entries) {
       await saveEntry(db, {
@@ -505,7 +556,7 @@ export async function loadSampleData(db: SQLiteDatabase, meId: string): Promise<
 export async function removeSampleData(db: SQLiteDatabase): Promise<void> {
   const ops = SAMPLE_OPERATION_IDS.map(() => '?').join(', ');
   await db.withTransactionAsync(async () => {
-    for (const table of ['entries', 'lots', 'farms', 'memberships', 'invites']) {
+    for (const table of ['entries', 'lots', 'pastures', 'farms', 'memberships', 'invites']) {
       await db.runAsync(`DELETE FROM ${table} WHERE operation_id IN (${ops})`, SAMPLE_OPERATION_IDS);
     }
     await db.runAsync(`DELETE FROM operations WHERE id IN (${ops})`, SAMPLE_OPERATION_IDS);

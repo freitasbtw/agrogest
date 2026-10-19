@@ -7,6 +7,7 @@ import { useApp } from '@/state/app-state';
 import { usePalette } from '@/theme';
 
 import { CategoryIcon } from './cattle-icon';
+import { pastureLabel } from './rows';
 import { Button } from './ui/controls';
 import { EmptyState, Group, ListRow, Section } from './ui/layout';
 
@@ -95,7 +96,7 @@ export function LotPicker({
                 </View>
               }
               title={`Origem ${s.lot.code}`}
-              subtitle={`${s.headsCurrent} cab. · ${s.lot.managementGroup} · ${w.method === 'estimado' ? '≈' : ''}${formatNumber(w.kg)} kg`}
+              subtitle={`${s.headsCurrent} cab. · ${pastureLabel(app, s)} · ${w.method === 'estimado' ? '≈' : ''}${formatNumber(w.kg)} kg`}
               selected={expanded ? s.lot.id === value : undefined}
               chevron={false}
               onPress={
@@ -109,6 +110,51 @@ export function LotPicker({
             />
           );
         })}
+      </Group>
+    </Section>
+  );
+}
+
+/**
+ * Grupo do lote por pasto. Com o lote num pasto só, o grupo é ele e nada é perguntado; dividido,
+ * a pessoa escolhe de qual pasto é o registro (pesagem, morte ou venda), para não atribuir
+ * a um pasto o que aconteceu em outro.
+ */
+export function useLotGroup(lotId: string | null, chosen: string | null) {
+  const app = useApp();
+  const groups = lotId ? app.lotGroups(lotId) : [];
+  const pastureId = groups.length === 1 ? groups[0].pastureId : groups.some((g) => g.pastureId === chosen) ? chosen : null;
+  return { groups, pastureId, heads: groups.find((g) => g.pastureId === pastureId)?.heads ?? null, split: groups.length > 1 };
+}
+
+export function LotGroupPicker({
+  lotId,
+  value,
+  onChange,
+  title = 'De qual pasto?',
+}: {
+  lotId: string;
+  value: string | null;
+  onChange: (pastureId: string) => void;
+  title?: string;
+}) {
+  const app = useApp();
+  const groups = app.lotGroups(lotId);
+  if (groups.length <= 1) return null;
+  return (
+    <Section title={title}>
+      <Group>
+        {groups.map((g) => (
+          <ListRow
+            key={g.pastureId}
+            icon="grass"
+            iconTone={value === g.pastureId ? 'accent' : 'neutral'}
+            title={app.pastureName(g.pastureId)}
+            subtitle={`${g.heads} cab. deste lote neste pasto`}
+            selected={value === g.pastureId}
+            onPress={() => onChange(g.pastureId)}
+          />
+        ))}
       </Group>
     </Section>
   );

@@ -8,7 +8,7 @@ import { CategoryIcon, categoryKind } from '@/components/cattle-icon';
 import { FarmMap } from '@/components/farm-map/farm-map';
 import { PlaceSearch } from '@/components/farm-map/place-search';
 import type { FarmMapHandle, MapMode, MapPin } from '@/components/farm-map/types';
-import { formatGmd, weightLabel } from '@/components/rows';
+import { formatGmd, pastureLabel, weightLabel } from '@/components/rows';
 import { Button, Chip, ChipRow, IconButton, Note } from '@/components/ui/controls';
 import { EmptyState, Screen } from '@/components/ui/layout';
 import { haptics } from '@/components/ui/motion';
@@ -208,7 +208,7 @@ export default function FarmMapScreen() {
               <View style={styles.flex}>
                 <AppText variant="heading">Origem {selected.lot.code}</AppText>
                 <AppText variant="caption" tone="muted">
-                  {plural(selected.headsCurrent, 'cabeça', 'cabeças')} · {selected.lot.category.toLowerCase()} · {selected.lot.managementGroup}
+                  {plural(selected.headsCurrent, 'cabeça', 'cabeças')} · {selected.lot.category.toLowerCase()} · {pastureLabel(app, selected)}
                 </AppText>
                 <AppText variant="caption" tone="muted">
                   {weightLabel(selected)} · {formatGmd(selected)}

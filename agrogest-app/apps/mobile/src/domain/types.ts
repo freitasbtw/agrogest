@@ -2,7 +2,7 @@ import type { Position } from './geo';
 
 export type Mode = 'essencial' | 'gerencial' | 'analitico';
 export type MemberRole = 'socio' | 'funcionario';
-export type EntryKind = 'pesagem' | 'despesa' | 'mortalidade' | 'venda' | 'nota_fiscal';
+export type EntryKind = 'pesagem' | 'despesa' | 'mortalidade' | 'venda' | 'nota_fiscal' | 'manejo';
 export type EntryStatus =
   | 'rascunho'
   | 'aguardando_envio'
@@ -45,6 +45,26 @@ export interface Farm {
   boundary?: Position[] | null;
 }
 
+/**
+ * Pasto (pastagem) da fazenda: área física de manejo, independente de lotes e compras.
+ * Nunca é apagado depois de usado; inativar preserva o histórico de ocupação.
+ */
+export interface Pasture {
+  id: string;
+  operationId: string;
+  farmId: string;
+  name: string;
+  /** Área útil em hectares; null só nos pastos convertidos do texto antigo do lote. */
+  areaHa: number | null;
+  /** Tipo(s) de capim/forrageira, como o produtor descreve. */
+  forage: string;
+  notes: string;
+  active: boolean;
+  /** Criado a partir do nome de pasto em texto livre dos lotes antigos. */
+  legacy?: boolean;
+  createdAt: string;
+}
+
 /** Convite para entrar numa operação. Só vira vínculo (e passa a aprovar) quando aceito. */
 export interface Invite {
   context?: { inviterName: string; operationName: string; farmNames: string[] };
@@ -70,8 +90,13 @@ export interface Lot {
   code: string;
   operationId: string;
   farmId: string;
-  /** Lote de manejo (pasto) onde os animais estão hoje. */
+  /**
+   * Nome do pasto de entrada, em texto. Mantido por compatibilidade com lotes antigos;
+   * a referência estruturada é `pastureId` e a ocupação atual vem das movimentações.
+   */
   managementGroup: string;
+  /** Pasto onde os animais entraram (data de entrada do lote). */
+  pastureId?: string | null;
   supplier: string;
   category: string;
   purchasedAt: string;
@@ -105,6 +130,8 @@ export interface PesagemPayload {
   avgWeightKg: number;
   headsWeighed: number;
   notes: string;
+  /** Pasto do grupo pesado. Obrigatório quando o lote está dividido em mais de um pasto. */
+  pastureId?: string | null;
 }
 
 export interface DespesaPayload {
@@ -122,6 +149,8 @@ export interface MortalidadePayload {
   heads: number;
   cause: string;
   notes: string;
+  /** Pasto de onde saíram os animais, quando o lote está em mais de um. */
+  pastureId?: string | null;
 }
 
 export interface VendaPayload {
@@ -131,6 +160,17 @@ export interface VendaPayload {
   carcassKg: number;
   pricePerArrobaCents: number;
   deductionsCents: number;
+  /** Pasto de onde saíram os animais, quando o lote está em mais de um. */
+  pastureId?: string | null;
+}
+
+/** Movimentação de animais entre pastos da mesma fazenda. Não é compra, venda nem transferência. */
+export interface ManejoPayload {
+  lotId: string;
+  fromPastureId: string;
+  toPastureId: string;
+  heads: number;
+  notes: string;
 }
 
 export type FieldConfidence = 'alta' | 'baixa' | 'ausente';
@@ -222,7 +262,8 @@ export type EntryContent =
   | { kind: 'despesa'; payload: DespesaPayload }
   | { kind: 'mortalidade'; payload: MortalidadePayload }
   | { kind: 'venda'; payload: VendaPayload }
-  | { kind: 'nota_fiscal'; payload: NotaFiscalPayload };
+  | { kind: 'nota_fiscal'; payload: NotaFiscalPayload }
+  | { kind: 'manejo'; payload: ManejoPayload };
 
 /** Lançamento: fato de negócio sujeito a aprovação por segunda pessoa, quando houver quem aprove. */
 export type Entry = EntryBase & EntryContent;

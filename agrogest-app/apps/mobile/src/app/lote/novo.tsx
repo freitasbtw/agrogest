@@ -21,6 +21,7 @@ export default function NovoLoteScreen() {
   const [initial] = useState(() => ({
     code: app.nextLotCode(),
     managementGroup: '',
+    pastureId: null,
     supplier: '',
     category: '',
     purchasedAt: app.today,
@@ -52,6 +53,7 @@ export default function NovoLoteScreen() {
 
   return (
     <LotForm
+      farmId={farm.id}
       initial={initial}
       finance={finance}
       submitLabel="Cadastrar lote"

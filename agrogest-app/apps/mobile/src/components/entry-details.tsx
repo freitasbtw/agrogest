@@ -51,12 +51,36 @@ export function EntryDetails({ entry }: { entry: Entry }) {
       </Section>
     ) : null;
 
+  const pastureRow = (pastureId?: string | null) => (pastureId ? <KV label="Pasto" value={app.pastureName(pastureId)} /> : null);
+
   switch (entry.kind) {
+    case 'manejo': {
+      const { payload } = entry;
+      const from = app.lotGroups(payload.lotId).find((g) => g.pastureId === payload.fromPastureId)?.heads ?? 0;
+      return (
+        <>
+          <Card>
+            <KV label="Lote" value={lotName(payload.lotId)} />
+            <KV label="Sai de" value={app.pastureName(payload.fromPastureId)} />
+            <KV label="Vai para" value={app.pastureName(payload.toPastureId)} strong />
+            <KV label="Cabeças" value={String(payload.heads)} strong />
+            {payload.notes ? <KV label="Observação" value={payload.notes} /> : null}
+            {entry.status !== 'aprovado' ? (
+              <KV label="Na origem, se aprovado" value={`${from} → ${Math.max(0, from - payload.heads)} cab.`} hint="saldo confirmado hoje" />
+            ) : null}
+          </Card>
+          <Note icon="swap-horizontal">
+            Mudança de pasto na mesma fazenda: o lote, os custos e o histórico continuam os mesmos. Não é compra, venda nem transferência.
+          </Note>
+        </>
+      );
+    }
     case 'pesagem': {
       const s = app.lotSummary(entry.payload.lotId);
       return (
         <Card>
           <KV label="Lote" value={lotName(entry.payload.lotId)} />
+          {pastureRow(entry.payload.pastureId)}
           <KV label="Método" value={<WeightTag method={entry.payload.method} />} />
           <KV label="Peso médio" value={`${formatNumber(entry.payload.avgWeightKg, 1)} kg vivo`} strong />
           <KV label="Cabeças avaliadas" value={String(entry.payload.headsWeighed)} />
@@ -76,6 +100,7 @@ export function EntryDetails({ entry }: { entry: Entry }) {
       return (
         <Card>
           <KV label="Lote" value={lotName(entry.payload.lotId)} />
+          {pastureRow(entry.payload.pastureId)}
           <KV label="Cabeças" value={String(entry.payload.heads)} strong />
           <KV label="Causa" value={entry.payload.cause} />
           {entry.payload.notes ? <KV label="Observação" value={entry.payload.notes} /> : null}
@@ -92,6 +117,7 @@ export function EntryDetails({ entry }: { entry: Entry }) {
       return (
         <Card>
           <KV label="Lote" value={lotName(payload.lotId)} />
+          {pastureRow(payload.pastureId)}
           <KV label="Comprador" value={payload.buyer} />
           <KV label="Cabeças" value={String(payload.heads)} />
           <KV
