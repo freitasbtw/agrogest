@@ -72,7 +72,7 @@ export default function PendenciasScreen() {
             <Section title={`${section.title} · ${section.items.length}`}>
               <Group>
                 {section.items.map((entry) => (
-                  <EntryRow key={entry.id} entry={entry} />
+                  <EntryRow key={entry.id} entry={entry} hideStatus />
                 ))}
               </Group>
               {section.hint ? (

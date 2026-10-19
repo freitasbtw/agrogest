@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { formatDateShort } from '@/domain/dates';
+import { daysBetween, formatDateShort } from '@/domain/dates';
 import { formatCents, formatNumber } from '@/domain/format';
 import type { LotSummary } from '@/domain/lot-metrics';
 import type { Entry } from '@/domain/types';
@@ -10,7 +10,7 @@ import { usePalette } from '@/theme';
 
 import { CategoryIcon } from './cattle-icon';
 import { EntryStatusText, KIND_META } from './status';
-import { StatusText } from './ui/controls';
+import { Badge, StatusText } from './ui/controls';
 import { ListRow } from './ui/layout';
 import { AppText } from './ui/text';
 
@@ -24,18 +24,19 @@ export function weightLabel(summary: LotSummary): string {
   return `${w.method === 'estimado' ? '≈' : ''}${formatNumber(w.kg)} kg ${w.method === 'estimado' ? 'estimado' : 'medido'}`;
 }
 
-export function EntryRow({ entry }: { entry: Entry }) {
+/** Lançamento em lista. `hideStatus` quando o título da seção já diz o status (ex.: Pendências). */
+export function EntryRow({ entry, hideStatus = false }: { entry: Entry; hideStatus?: boolean }) {
   const app = useApp();
   const showAmount =
     entry.amountCents !== null && (app.canSeeFinance(entry.operationId) || entry.authorId === app.user.id);
-  // Valor na linha do título: o status ganha a largura toda e não quebra.
   return (
     <ListRow
       icon={KIND_META[entry.kind].icon}
       accessibilityLabel={`${KIND_META[entry.kind].label}: ${entry.title}`}
       title={
         <View style={styles.titleRow}>
-          <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
+          {/* Duas linhas: títulos como "Manutenção de cerca" não somem atrás do valor. */}
+          <AppText variant="bodyStrong" numberOfLines={2} style={styles.flex}>
             {entry.title}
           </AppText>
           {showAmount ? (
@@ -50,7 +51,11 @@ export function EntryRow({ entry }: { entry: Entry }) {
           <AppText variant="caption" tone="muted" numberOfLines={1}>
             {app.userName(entry.authorId).split(' ')[0]} · {formatDateShort(entry.occurredAt)}
           </AppText>
-          {entry.pendingDecision ? <StatusText label="Decisão offline" tone="info" /> : <EntryStatusText entry={entry} />}
+          {entry.pendingDecision ? (
+            <StatusText label="Decisão offline" tone="info" />
+          ) : hideStatus ? null : (
+            <EntryStatusText entry={entry} />
+          )}
         </View>
       }
       onPress={() => router.push({ pathname: '/lancamento/[id]', params: { id: entry.id } })}
@@ -58,9 +63,21 @@ export function EntryRow({ entry }: { entry: Entry }) {
   );
 }
 
+/** Dias sem pesagem a partir dos quais o lote pede uma nova. */
+export const STALE_WEIGHING_DAYS = 30;
+
+/**
+ * Lote em lista: categoria e pasto, peso e ganho numa linha curta, cabeças à direita e o
+ * aviso de pesagem atrasada quando passa de 30 dias.
+ */
 export function LotRow({ summary }: { summary: LotSummary }) {
+  const app = useApp();
   const p = usePalette();
   const { lot } = summary;
+  const active = summary.headsCurrent > 0;
+  const idle = daysBetween(summary.lastWeighing.date, app.today);
+  const stale = active && idle >= STALE_WEIGHING_DAYS;
+  const weight = `${summary.lastWeighing.method === 'estimado' ? '≈' : ''}${formatNumber(summary.lastWeighing.kg)} kg`;
   return (
     <ListRow
       leading={
@@ -68,12 +85,31 @@ export function LotRow({ summary }: { summary: LotSummary }) {
           <CategoryIcon category={lot.category} size={32} />
         </View>
       }
-      accessibilityLabel={`Origem ${lot.code}, ${lot.category.toLowerCase()}, ${summary.headsCurrent} cabeças`}
-      title={`Origem ${lot.code}`}
-      subtitle={`${lot.managementGroup} · ${weightLabel(summary)} · ${formatGmd(summary)}`}
+      accessibilityLabel={`Origem ${lot.code}, ${lot.category.toLowerCase()}, ${summary.headsCurrent} cabeças${stale ? ', pesagem atrasada' : ''}`}
+      title={
+        <View style={styles.titleRow}>
+          <AppText variant="bodyStrong" numberOfLines={1} style={styles.shrink}>
+            Origem {lot.code}
+          </AppText>
+          {stale ? <Badge label={`Pesar · ${idle} d`} tone="warning" /> : null}
+          {!active ? <Badge label="Encerrado" /> : null}
+        </View>
+      }
+      subtitle={
+        <View style={styles.sub}>
+          <AppText variant="caption" tone="muted" numberOfLines={1}>
+            {lot.category} · {lot.managementGroup}
+          </AppText>
+          {active ? (
+            <AppText variant="caption" tone="muted" numeric numberOfLines={1}>
+              {summary.gmdKg !== null ? `${weight} · ${formatGmd(summary)}` : `${weight} na entrada · sem pesagem`}
+            </AppText>
+          ) : null}
+        </View>
+      }
       right={
         <View style={styles.right}>
-          <AppText variant="bodyStrong" numeric>
+          <AppText variant="heading" numeric>
             {summary.headsCurrent}
           </AppText>
           <AppText variant="caption" tone="faint">
@@ -88,6 +124,7 @@ export function LotRow({ summary }: { summary: LotSummary }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sub: { gap: 3, marginTop: 1 },
   right: { alignItems: 'flex-end' },

@@ -26,8 +26,12 @@ export default function MaisScreen() {
   const others = new Set(
     app.visibleFarms.flatMap((f) => app.peopleIn(f.operationId).map((m) => m.user.id)).filter((id) => id !== app.user.id),
   ).size;
-  const peopleLabel =
-    others > 0 ? String(others + 1) : app.invites.length > 0 ? plural(app.invites.length, 'convite', 'convites') : 'Só você';
+  const peopleLabel = plural(app.invites.length, 'convite pendente', 'convites pendentes');
+  const mapped = app.visibleFarms.filter((f) => f.boundary).length;
+  const farmSubtitle =
+    app.visibleFarms.length === 0
+      ? 'Crie a primeira fazenda'
+      : `${plural(app.visibleFarms.length, 'fazenda', 'fazendas')} · ${mapped === 0 ? 'desenhe a área no mapa' : `${mapped} com mapa`}`;
 
   return (
     <Screen tab header={<AppHeader title="Mais" />}>
@@ -49,35 +53,51 @@ export default function MaisScreen() {
       </FadeIn>
 
       <FadeIn index={1}>
-        <Group>
-          {app.cloudMode ? <ListRow icon="cloud-sync-outline" title="Sincronização" subtitle={app.pendingCommands > 0 ? `${app.pendingCommands} registros aguardando envio` : 'Conferir dados e conexão'} onPress={() => router.push('/sincronizacao')} /> : null}
-          <ListRow
-            icon="barn"
-            title="Fazendas"
-            right={<RightText>{String(app.visibleFarms.length)}</RightText>}
-            onPress={() => router.push('/fazendas')}
-          />
-          <ListRow
-            icon="account-multiple-outline"
-            title="Pessoas"
-            right={<RightText>{peopleLabel}</RightText>}
-            onPress={() => router.push('/pessoas')}
-          />
-        </Group>
-        <Group>
-          <ListRow
-            icon="tune-variant"
-            title="Preferências"
-            subtitle={`Modo ${MODE_LABEL[app.mode]} · ${THEME_LABEL[theme.preference]}`}
-            onPress={() => router.push('/preferencias')}
-          />
-          <ListRow
-            icon="flask-outline"
-            title={app.cloudMode ? 'Aparência e dados locais' : 'Ferramentas do protótipo'}
-            subtitle={app.cloudMode ? 'Marca, ilustrações e limpeza do aparelho' : 'Internet, ver como outra pessoa, marca'}
-            onPress={() => router.push('/prototipo')}
-          />
-        </Group>
+        <Section title="Fazenda e equipe">
+          <Group>
+            <ListRow
+              icon="barn"
+              title="Fazendas e mapas"
+              subtitle={farmSubtitle}
+              onPress={() => router.push('/fazendas')}
+            />
+            <ListRow
+              icon="account-multiple-outline"
+              title="Pessoas"
+              subtitle={others > 0 ? `${others + 1} pessoas com acesso` : app.invites.length > 0 ? peopleLabel : 'Convide um sócio ou funcionário'}
+              onPress={() => router.push('/pessoas')}
+            />
+          </Group>
+        </Section>
+        <Section title="Registros">
+          <Group>
+            <ListRow icon="history" title="Histórico" subtitle="Tudo o que foi registrado, por mês" onPress={() => router.push('/historico')} />
+            {app.cloudMode ? (
+              <ListRow
+                icon="cloud-sync-outline"
+                title="Sincronização"
+                subtitle={app.pendingCommands > 0 ? `${app.pendingCommands} registros aguardando envio` : 'Tudo enviado · conferir conexão'}
+                onPress={() => router.push('/sincronizacao')}
+              />
+            ) : null}
+          </Group>
+        </Section>
+        <Section title="Aplicativo">
+          <Group>
+            <ListRow
+              icon="tune-variant"
+              title="Preferências"
+              subtitle={`Modo ${MODE_LABEL[app.mode]} · ${THEME_LABEL[theme.preference]}`}
+              onPress={() => router.push('/preferencias')}
+            />
+            <ListRow
+              icon="flask-outline"
+              title={app.cloudMode ? 'Aparência e dados locais' : 'Ferramentas do protótipo'}
+              subtitle={app.cloudMode ? 'Marca, ilustrações e limpeza do aparelho' : 'Internet, ver como outra pessoa, marca'}
+              onPress={() => router.push('/prototipo')}
+            />
+          </Group>
+        </Section>
       </FadeIn>
 
       {!app.cloudMode ? <FadeIn index={2}>
@@ -121,14 +141,6 @@ export default function MaisScreen() {
         </AppText>
       </FadeIn>
     </Screen>
-  );
-}
-
-function RightText({ children }: { children: string }) {
-  return (
-    <AppText tone="muted" numeric>
-      {children}
-    </AppText>
   );
 }
 

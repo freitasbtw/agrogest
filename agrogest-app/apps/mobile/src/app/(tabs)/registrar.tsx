@@ -1,7 +1,7 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { AppLottie, type IllustrationName } from '@/components/animation';
+import { AppLottie } from '@/components/animation';
 import { AppHeader } from '@/components/header';
 import { Badge, Button } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
@@ -10,16 +10,11 @@ import { AppText } from '@/components/ui/text';
 import { useApp } from '@/state/app-state';
 import { radius, space, usePalette } from '@/theme';
 
-const LOT_ACTIONS: { illustration: IllustrationName; label: string; hint: string; href: Href }[] = [
-  { illustration: 'weighing', label: 'Pesagem', hint: 'Balança ou estimativa', href: '/novo/pesagem' },
-  { illustration: 'loss', label: 'Mortalidade', hint: 'Baixa de animais', href: '/novo/mortalidade' },
-  { illustration: 'sale', label: 'Venda', hint: 'Por arroba de carcaça', href: '/novo/venda' },
-];
-
 export default function RegistrarScreen() {
   const app = useApp();
   const p = usePalette();
   const hasLots = app.visibleFarms.some((f) => app.farmLotSummaries(f.id).some((s) => s.headsCurrent > 0));
+  const canSell = !app.cloudMode || app.scopedFarms.some((farm) => app.canSeeFinance(farm.operationId));
   const newLot = () => router.push({ pathname: '/lote/novo', params: app.contextFarm ? { fazenda: app.contextFarm.id } : {} });
 
   if (app.visibleFarms.length === 0) {
@@ -50,34 +45,57 @@ export default function RegistrarScreen() {
       </FadeIn> : null}
 
       <FadeIn index={1}>
-        <Group>
-          <ListRow
-            leading={<AppLottie name="expense" size={68} animated={false} />}
-            title="Despesa"
-            subtitle="Com parcelas e rateio"
-            onPress={() => router.push('/novo/despesa')}
-          />
-          <ListRow leading={<AppLottie name="herd" size={68} animated={false} />} title="Novo lote" subtitle="Entrada ou compra de animais" onPress={newLot} />
-        </Group>
+        <Section title="No dia a dia">
+          <Group>
+            {hasLots ? (
+              <ListRow
+                leading={<AppLottie name="weighing" size={68} animated={false} />}
+                title="Pesagem"
+                subtitle="Balança ou estimativa no olho"
+                onPress={() => router.push('/novo/pesagem')}
+              />
+            ) : null}
+            <ListRow
+              leading={<AppLottie name="expense" size={68} animated={false} />}
+              title="Despesa"
+              subtitle="Ração, sal, vacina, mão de obra… com parcelas e rateio"
+              onPress={() => router.push('/novo/despesa')}
+            />
+            {hasLots ? (
+              <ListRow
+                leading={<AppLottie name="loss" size={68} animated={false} />}
+                title="Mortalidade"
+                subtitle="Baixa de animais do lote"
+                onPress={() => router.push('/novo/mortalidade')}
+              />
+            ) : null}
+          </Group>
+        </Section>
       </FadeIn>
 
       <FadeIn index={2}>
-        <Section title="No lote">
-          {hasLots ? (
-            <Group>
-              {LOT_ACTIONS.filter((action) => !app.cloudMode || action.label !== 'Venda' || app.scopedFarms.some((farm) => app.canSeeFinance(farm.operationId))).map((action) => (
-                <ListRow
-                  key={action.label}
-                  leading={<AppLottie name={action.illustration} size={68} animated={false} />}
-                  title={action.label}
-                  subtitle={action.hint}
-                  onPress={() => router.push(action.href)}
-                />
-              ))}
-            </Group>
-          ) : (
-            <AppText tone="muted">Pesagem, mortalidade e venda aparecem quando houver um lote com animais.</AppText>
-          )}
+        <Section title="Compra e venda">
+          <Group>
+            <ListRow
+              leading={<AppLottie name="herd" size={68} animated={false} />}
+              title="Novo lote"
+              subtitle="Entrada ou compra de animais"
+              onPress={newLot}
+            />
+            {hasLots && canSell ? (
+              <ListRow
+                leading={<AppLottie name="sale" size={68} animated={false} />}
+                title="Venda"
+                subtitle="Por arroba de carcaça"
+                onPress={() => router.push('/novo/venda')}
+              />
+            ) : null}
+          </Group>
+          {!hasLots ? (
+            <AppText variant="caption" tone="muted">
+              Pesagem, mortalidade e venda aparecem quando houver um lote com animais.
+            </AppText>
+          ) : null}
         </Section>
       </FadeIn>
     </Screen>

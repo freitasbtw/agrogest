@@ -97,7 +97,7 @@ export default function PesagemScreen() {
         />
       }>
       <StepHeader steps={STEPS} current={step} />
-      {step < 2 ? <IllustrationHeader name="weighing" title="Veja o rebanho crescer" description="Registre o peso na balança ou uma estimativa para acompanhar a evolução." /> : null}
+      {step === 0 ? <IllustrationHeader name="weighing" title="Veja o rebanho crescer" description="Registre o peso na balança ou uma estimativa para acompanhar a evolução." /> : null}
 
       <FadeIn key={step}>
         {step === 0 ? (

@@ -80,7 +80,7 @@ export default function MortalidadeScreen() {
         />
       }>
       <FadeIn>
-        <IllustrationHeader name="loss" title="Cuidado com cada registro" description="Informe a baixa para manter o saldo do rebanho atualizado." />
+        {summary ? null : <IllustrationHeader name="loss" title="Cuidado com cada registro" description="Informe a baixa para manter o saldo do rebanho atualizado." />}
         <FarmPicker
           value={farmId}
           onChange={(id) => {

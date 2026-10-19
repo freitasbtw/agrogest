@@ -1,15 +1,30 @@
 import { Segmented, SwitchRow } from '@/components/ui/controls';
 import { Card, Group, ListRow, Screen, Section } from '@/components/ui/layout';
-import { AppText } from '@/components/ui/text';
+import { AppText, type IconName } from '@/components/ui/text';
 import type { Mode } from '@/domain/types';
 import { useApp } from '@/state/app-state';
 import { useThemePreference } from '@/state/theme-preference';
 import type { ThemePreference } from '@/theme';
 
-const MODES: { value: Mode; label: string; description: string }[] = [
-  { value: 'essencial', label: 'Essencial', description: 'Atalhos grandes para registrar no campo' },
-  { value: 'gerencial', label: 'Gerencial', description: 'Resultado, custos e pendências' },
-  { value: 'analitico', label: 'Analítico', description: 'Tabelas, rateios e auditoria' },
+const MODES: { value: Mode; label: string; description: string; icon: IconName }[] = [
+  {
+    value: 'essencial',
+    label: 'Essencial',
+    description: 'Para quem está no campo: rebanho de hoje, mapa e lotes para pesar. Sem valores em reais.',
+    icon: 'cow',
+  },
+  {
+    value: 'gerencial',
+    label: 'Gerencial',
+    description: 'Para quem acompanha o negócio: resultado, o mês, custos por mês e aprovações.',
+    icon: 'chart-box-outline',
+  },
+  {
+    value: 'analitico',
+    label: 'Analítico',
+    description: 'Para comparar: indicadores do rebanho e do dinheiro e lotes lado a lado.',
+    icon: 'chart-bar',
+  },
 ];
 
 const THEMES: { value: ThemePreference; label: string }[] = [
@@ -29,6 +44,8 @@ export default function PreferenciasScreen() {
           {MODES.map((mode) => (
             <ListRow
               key={mode.value}
+              icon={mode.icon}
+              iconTone={app.mode === mode.value ? 'accent' : 'neutral'}
               title={mode.label}
               subtitle={mode.description}
               selected={app.mode === mode.value}
@@ -37,7 +54,7 @@ export default function PreferenciasScreen() {
           ))}
         </Group>
         <AppText variant="caption" tone="muted">
-          Muda só a tela inicial e a densidade. Permissões e números são os mesmos.
+          Muda só o que aparece no Início. O que cada pessoa pode ver e os números são os mesmos.
         </AppText>
       </Section>
 

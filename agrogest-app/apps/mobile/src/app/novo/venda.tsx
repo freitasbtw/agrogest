@@ -100,7 +100,7 @@ export default function VendaScreen() {
         </Note>
       ) : null}
       <FadeIn>
-        <IllustrationHeader name="sale" title="Da fazenda ao resultado" description="Escolha o lote e confira as cabeças e o valor da venda." />
+        {summary ? null : <IllustrationHeader name="sale" title="Da fazenda ao resultado" description="Escolha o lote e confira as cabeças e o valor da venda." />}
         <FarmPicker
           value={farmId}
           onChange={(id) => {

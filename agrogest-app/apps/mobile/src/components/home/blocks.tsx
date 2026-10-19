@@ -4,12 +4,12 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/cattle-icon';
 import { SatellitePreview } from '@/components/farm-map/satellite-preview';
-import { formatGmd, weightLabel } from '@/components/rows';
-import { Badge, Chip, ChipRow } from '@/components/ui/controls';
+import { LotRow, STALE_WEIGHING_DAYS } from '@/components/rows';
+import { Chip, ChipRow } from '@/components/ui/controls';
 import { Card, Group, ListRow, Section } from '@/components/ui/layout';
 import { haptics } from '@/components/ui/motion';
 import { AppText, Icon, type IconName } from '@/components/ui/text';
-import { daysBetween, monthTitle } from '@/domain/dates';
+import { monthTitle } from '@/domain/dates';
 import { formatCents, formatCentsCompact, formatNumber, plural } from '@/domain/format';
 import { formatHectares, ringAreaHa } from '@/domain/geo';
 import { monthSummary, staleLots, summarizeHerd, type LotSummary } from '@/domain/lot-metrics';
@@ -125,35 +125,17 @@ export function LotPulse({ limit = 5 }: { limit?: number }) {
   const app = useApp();
   const active = app.lotSummaries.filter((s) => s.headsCurrent > 0);
   if (active.length === 0) return null;
-  const stale = new Set(staleLots(active, app.today).map((s) => s.lot.id));
+  const stale = new Set(staleLots(active, app.today, STALE_WEIGHING_DAYS).map((s) => s.lot.id));
   // Atrasados primeiro: é o que pede ação.
   const ordered = [...active].sort((a, b) => Number(stale.has(b.lot.id)) - Number(stale.has(a.lot.id)));
   return (
     <Section title="Lotes" action={active.length > limit ? { label: 'Ver todos', onPress: () => router.navigate('/rebanho') } : undefined}>
       <Group>
         {ordered.slice(0, limit).map((s) => (
-          <LotLine key={s.lot.id} s={s} stale={stale.has(s.lot.id)} today={app.today} />
+          <LotRow key={s.lot.id} summary={s} />
         ))}
       </Group>
     </Section>
-  );
-}
-
-function LotLine({ s, stale, today }: { s: LotSummary; stale: boolean; today: string }) {
-  const p = usePalette();
-  return (
-    <ListRow
-      leading={
-        <View style={[styles.lotIcon, { backgroundColor: p.fill }]}>
-          <CategoryIcon category={s.lot.category} size={30} />
-        </View>
-      }
-      title={`Origem ${s.lot.code}`}
-      subtitle={`${s.headsCurrent} cab. · ${weightLabel(s)}${s.gmdKg !== null ? ` · ${formatGmd(s)}` : ''}`}
-      right={stale ? <Badge label={`Pesar · ${daysBetween(s.lastWeighing.date, today)} d`} tone="warning" /> : undefined}
-      accessibilityLabel={`Origem ${s.lot.code}, ${s.headsCurrent} cabeças${stale ? ', pesagem atrasada' : ''}`}
-      onPress={() => router.push({ pathname: '/lote/[id]', params: { id: s.lot.id } })}
-    />
   );
 }
 

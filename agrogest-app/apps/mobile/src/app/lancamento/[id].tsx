@@ -6,12 +6,13 @@ import { EntryDetails } from '@/components/entry-details';
 import { EntryStatusText, HISTORY_LABEL, KIND_META, statusMeta } from '@/components/status';
 import { Button, Note } from '@/components/ui/controls';
 import { Field, TextField } from '@/components/ui/form';
-import { Card, EmptyState, KV, Screen, Section } from '@/components/ui/layout';
+import { Card, EmptyState, Group, KV, ListRow, Screen, Section } from '@/components/ui/layout';
 import { FadeIn, haptics } from '@/components/ui/motion';
 import { AppText, IconTile } from '@/components/ui/text';
 import { editHref } from '@/components/wizard';
 import { isFinancial } from '@/domain/approval';
 import { formatDate, formatDateTime } from '@/domain/dates';
+import { formatCents } from '@/domain/format';
 import type { Decision, Entry } from '@/domain/types';
 import { useApp } from '@/state/app-state';
 import { space, usePalette, type Tone } from '@/theme';
@@ -51,6 +52,7 @@ export default function LancamentoScreen() {
   const approvers = app.approversFor(entry);
   const awaiting = entry.status === 'aguardando_aprovacao' || entry.status === 'aguardando_envio';
   const canEdit = isAuthor && (entry.status === 'rascunho' || entry.status === 'rejeitado' || entry.status === 'conflito');
+  const lotId = entry.kind === 'pesagem' || entry.kind === 'mortalidade' || entry.kind === 'venda' ? entry.payload.lotId : null;
   const nfWaiting = entry.kind === 'nota_fiscal' && entry.payload.stage === 'aguardando_conexao';
 
   const decide = async (decision: Decision) => {
@@ -124,6 +126,11 @@ export default function LancamentoScreen() {
           </AppText>
         </View>
         <AppText variant="title">{entry.title}</AppText>
+        {entry.amountCents !== null && (app.canSeeFinance(entry.operationId) || isAuthor) ? (
+          <AppText variant="largeTitle" numeric>
+            {formatCents(entry.amountCents)}
+          </AppText>
+        ) : null}
         <EntryStatusText entry={entry} />
         <AppText variant="caption" tone="muted">
           {statusMeta(entry).help}
@@ -172,6 +179,17 @@ export default function LancamentoScreen() {
       ) : null}
       {entry.status === 'aguardando_aprovacao' && blockReason && !entry.pendingDecision ? (
         <Note icon="account-lock-outline">{blockReason}</Note>
+      ) : null}
+
+      {lotId && app.lotSummary(lotId) ? (
+        <Group>
+          <ListRow
+            icon="cow"
+            title={`Origem ${app.lotSummary(lotId)!.lot.code}`}
+            subtitle="Ver o lote"
+            onPress={() => router.push({ pathname: '/lote/[id]', params: { id: lotId } })}
+          />
+        </Group>
       ) : null}
 
       <Section title="Histórico">

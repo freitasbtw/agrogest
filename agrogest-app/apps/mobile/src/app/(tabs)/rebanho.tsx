@@ -1,14 +1,17 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { AppHeader } from '@/components/header';
-import { LotRow } from '@/components/rows';
+import { LotRow, STALE_WEIGHING_DAYS } from '@/components/rows';
 import { Button, IconButton, Segmented } from '@/components/ui/controls';
-import { EmptyState, Group, ListRow, Section, Screen } from '@/components/ui/layout';
+import { EmptyState, Group, Section, Screen } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { AppText } from '@/components/ui/text';
-import type { LotSummary } from '@/domain/lot-metrics';
+import { formatNumber, plural } from '@/domain/format';
+import { staleLots, summarizeHerd, type LotSummary } from '@/domain/lot-metrics';
 import { useApp } from '@/state/app-state';
+import { radius, space, usePalette } from '@/theme';
 
 type Tab = 'origem' | 'manejo';
 
@@ -60,24 +63,31 @@ export default function RebanhoScreen() {
         </EmptyState>
       ) : (
         <>
-          <Segmented
-            accessibilityLabel="Tipo de lote"
-            options={[
-              { value: 'origem', label: 'Lotes de origem' },
-              { value: 'manejo', label: 'No pasto' },
-            ]}
-            value={tab}
-            onChange={setTab}
-          />
-          {tab === 'origem' ? (
+          <FadeIn index={0}>
+            <HerdSummary lots={active} />
+          </FadeIn>
+          {groups.size > 1 ? (
+            <Segmented
+              accessibilityLabel="Agrupar lotes"
+              options={[
+                { value: 'origem', label: 'Por lote' },
+                { value: 'manejo', label: 'Por pasto' },
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
+          ) : null}
+          {tab === 'origem' || groups.size <= 1 ? (
             <>
               {active.length > 0 ? (
-                <FadeIn index={0}>
-                  <Group>
-                    {active.map((s) => (
-                      <LotRow key={s.lot.id} summary={s} />
-                    ))}
-                  </Group>
+                <FadeIn index={1}>
+                  <Section title={plural(active.length, 'lote ativo', 'lotes ativos')}>
+                    <Group>
+                      {active.map((s) => (
+                        <LotRow key={s.lot.id} summary={s} />
+                      ))}
+                    </Group>
+                  </Section>
                 </FadeIn>
               ) : null}
               {closed.length > 0 ? (
@@ -92,21 +102,11 @@ export default function RebanhoScreen() {
             </>
           ) : (
             [...groups.values()].map((group, i) => (
-              <FadeIn key={`${group.farmId}:${group.name}`} index={i}>
-                <Section title={`${group.name} · ${group.lots.reduce((acc, s) => acc + s.headsCurrent, 0)} cabeças`}>
+              <FadeIn key={`${group.farmId}:${group.name}`} index={i + 1}>
+                <Section title={`${group.name} · ${plural(group.lots.reduce((acc, s) => acc + s.headsCurrent, 0), 'cabeça', 'cabeças')}`}>
                   <Group>
                     {group.lots.map((s) => (
-                      <ListRow
-                        key={s.lot.id}
-                        title={`Origem ${s.lot.code}`}
-                        subtitle={s.lot.supplier || s.lot.category}
-                        right={
-                          <AppText variant="bodyStrong" numeric>
-                            {s.headsCurrent}
-                          </AppText>
-                        }
-                        onPress={() => router.push({ pathname: '/lote/[id]', params: { id: s.lot.id } })}
-                      />
+                      <LotRow key={s.lot.id} summary={s} />
                     ))}
                   </Group>
                 </Section>
@@ -118,3 +118,49 @@ export default function RebanhoScreen() {
     </Screen>
   );
 }
+
+/** Topo do rebanho: o total e o que pede atenção, numa linha só. */
+function HerdSummary({ lots }: { lots: LotSummary[] }) {
+  const app = useApp();
+  const p = usePalette();
+  const herd = summarizeHerd(lots);
+  const stale = staleLots(lots, app.today, STALE_WEIGHING_DAYS).length;
+  return (
+    <View style={[styles.summary, { backgroundColor: p.surface, borderColor: p.border }]}>
+      <View style={styles.summaryMain}>
+        <AppText variant="display" numeric>
+          {formatNumber(herd.heads)}
+        </AppText>
+        <AppText tone="muted">cabeças no rebanho</AppText>
+      </View>
+      <View style={styles.summarySide}>
+        <AppText variant="caption" tone="muted" numeric>
+          {herd.avgWeightKg === null ? '' : `${herd.estimated ? '≈' : ''}${formatNumber(herd.avgWeightKg)} kg em média`}
+        </AppText>
+        {stale > 0 ? (
+          <AppText variant="caption" tone="warning">
+            {plural(stale, 'lote para pesar', 'lotes para pesar')}
+          </AppText>
+        ) : (
+          <AppText variant="caption" tone="success">
+            Pesagens em dia
+          </AppText>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  summary: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  summaryMain: { gap: 0 },
+  summarySide: { alignItems: 'flex-end', gap: 2, paddingBottom: 4 },
+});
