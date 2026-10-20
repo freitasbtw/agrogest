@@ -19,6 +19,7 @@ import {
   installmentViews,
   paymentConflict,
   paymentErrors,
+  SETTLING,
   type AccountInput,
   type InstallmentView,
   type PaymentInput,
@@ -1024,7 +1025,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       const failure = accountErrors(input, snapshot.accounts.filter((a) => a.operationId === current.operationId && a.id !== accountId));
       if (failure) throw new Error(failure);
       // O saldo inicial não pode começar depois de uma baixa já registrada na conta.
-      const first = snapshot.payments.filter((x) => x.accountId === accountId).map((x) => x.paidAt).sort()[0];
+      const first = snapshot.payments.filter((x) => x.accountId === accountId && SETTLING.includes(x.status)).map((x) => x.paidAt).sort()[0];
       if (first && input.openingDate > first) throw new Error('Já há baixas antes desta data. O saldo inicial precisa ser anterior a elas.');
       const next: FinancialAccount = { ...current, ...input, name: input.name.trim(), bank: input.bank.trim(), agency: input.agency.trim(), number: input.number.trim() };
       if (cloudEnabled) {
