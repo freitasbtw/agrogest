@@ -1,19 +1,21 @@
 import { CRITERION_LABEL } from '@/domain/allocation';
 import { carcassArrobas, saleGrossCents } from '@/domain/cattle';
 import { formatDate } from '@/domain/dates';
+import { saleInstallments } from '@/domain/finance';
 import { formatCents, formatNumber, plural } from '@/domain/format';
 import { lotAllocations } from '@/domain/lot-metrics';
-import type { Entry, Installment } from '@/domain/types';
+import { formatQty, LOSS_TO_LOTS } from '@/domain/stock';
+import type { Entry, Installment, StockItem } from '@/domain/types';
 import { useApp } from '@/state/app-state';
 
 import { WeightTag } from './status';
 import { Note } from './ui/controls';
 import { Card, Divider, KV, Section } from './ui/layout';
 
-function Installments({ items }: { items: Installment[] }) {
+function Installments({ items, title = 'Pagamento' }: { items: Installment[]; title?: string }) {
   if (items.length === 0) return null;
   return (
-    <Section title={`Pagamento · ${plural(items.length, 'parcela', 'parcelas')}`}>
+    <Section title={`${title} · ${plural(items.length, 'parcela', 'parcelas')}`}>
       <Card>
         {items.map((item, i) => (
           <KV key={`${item.dueDate}-${i}`} label={`Vence ${formatDate(item.dueDate)}`} value={formatCents(item.cents)} />
@@ -21,6 +23,33 @@ function Installments({ items }: { items: Installment[] }) {
       </Card>
     </Section>
   );
+}
+
+function StockItems({ items, finance }: { items: StockItem[]; finance: boolean }) {
+  const app = useApp();
+  return (
+    <Section title="Entra no estoque">
+      <Card>
+        {items.map((item, i) => {
+          const supply = app.supply(item.supplyId);
+          return (
+            <KV
+              key={`${item.supplyId}-${i}`}
+              label={supply?.name ?? 'Insumo'}
+              hint={item.purchaseUnit !== supply?.unit ? `${formatNumber(item.purchaseQuantity, 3)} ${item.purchaseUnit}` : undefined}
+              value={`${formatQty(item.quantity, supply?.unit ?? '')}${finance ? ` · ${formatCents(item.cents)}` : ''}`}
+            />
+          );
+        })}
+      </Card>
+    </Section>
+  );
+}
+
+function basisText(criterion: string, basis: number, period: boolean): string {
+  if (criterion === 'manual') return `${formatNumber(basis, 2)}%`;
+  if (criterion === 'peso') return `${formatNumber(basis)} kg`;
+  return `${formatNumber(basis)} ${period ? 'cab.-dia' : 'cab.'}`;
 }
 
 /** Conteúdo e impacto do lançamento, para o autor e o aprovador. */
@@ -115,32 +144,50 @@ export function EntryDetails({ entry }: { entry: Entry }) {
       const gross = saleGrossCents(payload.carcassKg, payload.pricePerArrobaCents);
       const s = app.lotSummary(payload.lotId);
       return (
-        <Card>
-          <KV label="Lote" value={lotName(payload.lotId)} />
-          {pastureRow(payload.pastureId)}
-          <KV label="Comprador" value={payload.buyer} />
-          <KV label="Cabeças" value={String(payload.heads)} />
-          <KV
-            label="Carcaça (romaneio)"
-            value={`${formatNumber(payload.carcassKg)} kg`}
-            hint={`${formatNumber(carcassArrobas(payload.carcassKg), 2)} @`}
-          />
-          <KV label="Preço negociado" value={`${formatCents(payload.pricePerArrobaCents)}/@`} />
-          <Divider />
-          <KV label="Receita bruta" value={formatCents(gross)} />
-          <KV label="Deduções" value={`− ${formatCents(payload.deductionsCents)}`} />
-          <KV label="Receita líquida" value={formatCents(gross - payload.deductionsCents)} strong />
-          {s && entry.status !== 'aprovado' ? (
-            <KV label="Saldo, se aprovado" value={`${s.headsCurrent} → ${Math.max(0, s.headsCurrent - payload.heads)} cab.`} />
-          ) : null}
-        </Card>
+        <>
+          <Card>
+            <KV label="Lote" value={lotName(payload.lotId)} />
+            {pastureRow(payload.pastureId)}
+            <KV label="Comprador" value={payload.buyer} />
+            <KV label="Cabeças" value={String(payload.heads)} />
+            <KV
+              label="Carcaça (romaneio)"
+              value={`${formatNumber(payload.carcassKg)} kg`}
+              hint={`${formatNumber(carcassArrobas(payload.carcassKg), 2)} @`}
+            />
+            <KV label="Preço negociado" value={`${formatCents(payload.pricePerArrobaCents)}/@`} />
+            <Divider />
+            <KV label="Receita bruta" value={formatCents(gross)} />
+            <KV label="Deduções" value={`− ${formatCents(payload.deductionsCents)}`} />
+            <KV label="Receita líquida" value={formatCents(gross - payload.deductionsCents)} strong />
+            {s && entry.status !== 'aprovado' ? (
+              <KV label="Saldo, se aprovado" value={`${s.headsCurrent} → ${Math.max(0, s.headsCurrent - payload.heads)} cab.`} />
+            ) : null}
+          </Card>
+          <Installments items={saleInstallments(entry)} title="Recebimento" />
+        </>
       );
     }
     case 'despesa':
+      if (entry.payload.destination === 'estoque') {
+        return (
+          <>
+            <Card>
+              <KV label="Categoria" value={entry.payload.category} />
+              {entry.payload.supplier ? <KV label="Fornecedor" value={entry.payload.supplier} /> : null}
+              {entry.payload.document ? <KV label="Documento" value={entry.payload.document} /> : null}
+              <KV label="Valor" value={formatCents(entry.amountCents ?? 0)} strong />
+            </Card>
+            <StockItems items={entry.payload.stockItems ?? []} finance={finance} />
+            <Note icon="silo">Compra não é consumo: o custo vai para os lotes quando o insumo for usado.</Note>
+            <Installments items={entry.payload.installments} />
+          </>
+        );
+      }
       return (
         <>
           <Card>
-            <KV label="Natureza" value={entry.payload.category} />
+            <KV label="Categoria" value={entry.payload.category} />
             {entry.payload.supplier ? <KV label="Fornecedor" value={entry.payload.supplier} /> : null}
             {entry.payload.document ? <KV label="Documento" value={entry.payload.document} /> : null}
             <KV label="Valor" value={formatCents(entry.amountCents ?? 0)} strong />
@@ -183,6 +230,7 @@ export function EntryDetails({ entry }: { entry: Entry }) {
               <KV label="Total" value={formatCents(x.totalCents)} strong />
             </Card>
           </Section>
+          {payload.destination === 'estoque' && payload.stockItems?.length ? <StockItems items={payload.stockItems} finance={finance} /> : null}
           {payload.destination === 'estoque' ? (
             <Note icon="warehouse" title="Entrada em estoque">
               Compra não é consumo: o custo vai para os lotes quando o insumo for usado.
@@ -192,6 +240,64 @@ export function EntryDetails({ entry }: { entry: Entry }) {
           )}
           <Installments items={payload.installments} />
         </>
+      );
+    }
+    case 'consumo': {
+      const { payload } = entry;
+      const supply = app.supply(payload.supplyId);
+      const unit = supply?.unit ?? '';
+      const costs = entry.derivedAllocations ?? [];
+      return (
+        <>
+          <Card>
+            <KV label="Insumo" value={supply?.name ?? 'Insumo'} />
+            <KV label="Quantidade" value={formatQty(payload.quantity, unit)} strong />
+            {payload.periodStart ? <KV label="Período" value={`${formatDate(payload.periodStart)} a ${formatDate(entry.occurredAt)}`} /> : null}
+            {finance && entry.derivedCents !== undefined ? <KV label="Custo pelo custo médio" value={formatCents(entry.derivedCents)} strong /> : null}
+            {payload.notes ? <KV label="Observação" value={payload.notes} /> : null}
+          </Card>
+          <Section title={`Rateio · ${CRITERION_LABEL[payload.criterion].toLowerCase()}`}>
+            <Card>
+              {payload.targets.map((t) => (
+                <KV
+                  key={t.lotId}
+                  label={lotName(t.lotId)}
+                  hint={basisText(payload.criterion, t.basis, payload.periodStart !== null)}
+                  value={finance ? `+ ${formatCents(costs.find((c) => c.lotId === t.lotId)?.cents ?? 0)}` : ''}
+                />
+              ))}
+            </Card>
+          </Section>
+          {entry.status !== 'aprovado' ? (
+            <Note icon="silo">O estoque baixa e o custo vai para os lotes quando o consumo for aprovado.</Note>
+          ) : null}
+        </>
+      );
+    }
+    case 'ajuste_estoque': {
+      const supply = app.supply(entry.payload.supplyId);
+      return (
+        <>
+          <Card>
+            <KV label="Insumo" value={supply?.name ?? 'Insumo'} />
+            <KV label={entry.payload.delta < 0 ? 'Saída' : 'Entrada'} value={formatQty(Math.abs(entry.payload.delta), supply?.unit ?? '')} strong />
+            <KV label="Motivo" value={entry.payload.reason} />
+            {finance && entry.derivedCents !== undefined ? <KV label="Valor pelo custo médio" value={formatCents(Math.abs(entry.derivedCents))} /> : null}
+          </Card>
+          {entry.payload.delta < 0 && !LOSS_TO_LOTS ? <Note icon="information-outline">A perda sai do estoque e não vira custo dos lotes.</Note> : null}
+        </>
+      );
+    }
+    case 'transferencia_estoque': {
+      const supply = app.supply(entry.payload.supplyId);
+      return (
+        <Card>
+          <KV label="Insumo" value={supply?.name ?? 'Insumo'} />
+          <KV label="Quantidade" value={formatQty(entry.payload.quantity, supply?.unit ?? '')} strong />
+          <KV label="De" value={app.farm(entry.farmId)?.name ?? ''} />
+          <KV label="Para" value={app.farm(entry.payload.toFarmId)?.name ?? ''} />
+          {entry.payload.notes ? <KV label="Observação" value={entry.payload.notes} /> : null}
+        </Card>
       );
     }
   }

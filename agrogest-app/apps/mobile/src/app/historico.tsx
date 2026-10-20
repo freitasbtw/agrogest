@@ -9,7 +9,7 @@ import { monthTitle } from '@/domain/dates';
 import type { Entry, EntryKind } from '@/domain/types';
 import { useApp } from '@/state/app-state';
 
-const KINDS: EntryKind[] = ['pesagem', 'manejo', 'despesa', 'nota_fiscal', 'mortalidade', 'venda'];
+const KINDS: EntryKind[] = ['pesagem', 'manejo', 'despesa', 'nota_fiscal', 'mortalidade', 'venda', 'consumo', 'ajuste_estoque', 'transferencia_estoque'];
 
 /** Tudo o que foi registrado, do mais recente para o mais antigo, agrupado por mês. */
 export default function HistoricoScreen() {
