@@ -1,18 +1,35 @@
-import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { ALERT_HOUR, type DueAlert } from '@/domain/finance';
 
+type NotificationsModule = typeof import('expo-notifications');
+
 const PREFIX = 'agrogest-due:';
 const CHANNEL = 'vencimentos';
 
-/** Avisos locais: o aparelho dispara na hora marcada, mesmo sem internet. Push remoto fica para depois. */
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
-});
+/**
+ * O Expo Go (SDK 57) não traz o módulo nativo do `expo-notifications`: importar o pacote no topo
+ * derruba o app inteiro. Carrega sob demanda e, sem o módulo, os avisos ficam desligados (os
+ * vencimentos continuam em Pendências). Em build próprio, funciona normalmente.
+ */
+let cached: NotificationsModule | null | undefined;
+function notifications(): NotificationsModule | null {
+  if (cached !== undefined) return cached;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const module = require('expo-notifications') as NotificationsModule;
+    module.setNotificationHandler({
+      handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+    });
+    cached = module;
+  } catch {
+    cached = null;
+  }
+  return cached;
+}
 
 let channelReady = false;
-async function ensureChannel(): Promise<void> {
+async function ensureChannel(Notifications: NotificationsModule): Promise<void> {
   if (Platform.OS !== 'android' || channelReady) return;
   await Notifications.setNotificationChannelAsync(CHANNEL, {
     name: 'Vencimentos',
@@ -24,6 +41,8 @@ async function ensureChannel(): Promise<void> {
 
 /** Pede a permissão uma vez (o sistema não pergunta de novo depois de uma resposta). */
 export async function requestDueAlertPermission(): Promise<boolean> {
+  const Notifications = notifications();
+  if (!Notifications) return false;
   try {
     const current = await Notifications.getPermissionsAsync();
     if (current.granted) return true;
@@ -44,6 +63,8 @@ function fireAt(alert: DueAlert): Date {
  * conta estornada, troca de conta) e agenda os novos. Avisos cuja hora já passou não voltam.
  */
 export async function syncDueAlerts(alerts: DueAlert[]): Promise<void> {
+  const Notifications = notifications();
+  if (!Notifications) return;
   try {
     const permission = await Notifications.getPermissionsAsync();
     const scheduled = (await Notifications.getAllScheduledNotificationsAsync()).filter((n) => n.identifier.startsWith(PREFIX));
@@ -58,7 +79,7 @@ export async function syncDueAlerts(alerts: DueAlert[]): Promise<void> {
       }
     }
     if (!permission.granted) return;
-    await ensureChannel();
+    await ensureChannel(Notifications);
     for (const [identifier, alert] of wanted) {
       await Notifications.scheduleNotificationAsync({
         identifier,
@@ -73,9 +94,15 @@ export async function syncDueAlerts(alerts: DueAlert[]): Promise<void> {
 
 /** Tocar no aviso abre o Financeiro. */
 export function onDueAlertOpened(open: (url: string) => void): () => void {
-  const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-    const url = response.notification.request.content.data?.url;
-    if (typeof url === 'string') open(url);
-  });
-  return () => subscription.remove();
+  const Notifications = notifications();
+  if (!Notifications) return () => {};
+  try {
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      const url = response.notification.request.content.data?.url;
+      if (typeof url === 'string') open(url);
+    });
+    return () => subscription.remove();
+  } catch {
+    return () => {};
+  }
 }
