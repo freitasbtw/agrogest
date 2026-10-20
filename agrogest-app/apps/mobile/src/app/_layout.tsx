@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 
 import '../global.css';
 import { ContextTransition } from '@/components/context-transition';
+import { DueAlertsScheduler } from '@/components/due-alerts-scheduler';
 import { GluestackUIProvider } from '@/components/gluestack/gluestack-ui-provider';
 import { AnimatedSplash } from '@/components/splash';
 import { KeyboardEnvironment } from '@/components/ui/keyboard';
@@ -66,6 +67,7 @@ function AppShell() {
           <AppStateProvider onReady={markReady}>
             <RootStack />
             <ContextTransition />
+            <DueAlertsScheduler />
           </AppStateProvider>
         </SQLiteProvider>
         {splashDone ? null : <AnimatedSplash ready={ready} onDone={finishSplash} />}
@@ -128,6 +130,21 @@ function RootStack() {
         <Stack.Screen name="novo/mortalidade" options={{ title: 'Mortalidade' }} />
         <Stack.Screen name="novo/venda" options={{ title: 'Venda' }} />
         <Stack.Screen name="novo/nota-fiscal" options={{ title: 'Nota fiscal' }} />
+        <Stack.Screen name="novo/consumo" options={{ title: 'Consumo de insumo' }} />
+        <Stack.Screen name="novo/ajuste-estoque" options={{ title: 'Ajuste de estoque' }} />
+        <Stack.Screen name="novo/transferencia-estoque" options={{ title: 'Transferir estoque' }} />
+        <Stack.Screen name="financeiro/index" options={{ title: 'Financeiro' }} />
+        <Stack.Screen name="financeiro/parcela/[id]" options={{ title: 'Parcela' }} />
+        <Stack.Screen name="financeiro/baixa" options={{ presentation: 'modal', title: 'Registrar baixa' }} />
+        <Stack.Screen name="financeiro/contas" options={{ title: 'Contas e saldos' }} />
+        <Stack.Screen name="financeiro/conta/[id]" options={{ title: 'Extrato' }} />
+        <Stack.Screen name="financeiro/conta/editar" options={{ presentation: 'modal', title: 'Conta' }} />
+        <Stack.Screen name="financeiro/categorias" options={{ title: 'Plano de contas' }} />
+        <Stack.Screen name="financeiro/contatos" options={{ title: 'Fornecedores e clientes' }} />
+        <Stack.Screen name="financeiro/contato" options={{ presentation: 'modal', title: 'Contato' }} />
+        <Stack.Screen name="estoque/index" options={{ title: 'Estoque de insumos' }} />
+        <Stack.Screen name="estoque/[id]" options={{ title: '' }} />
+        <Stack.Screen name="estoque/insumo" options={{ presentation: 'modal', title: 'Insumo' }} />
       </Stack.Protected>
       <Stack.Screen name="auth/callback" options={{ title: 'Confirmar acesso' }} />
       <Stack.Screen name="recuperar-senha" options={{ title: 'Recuperar senha' }} />

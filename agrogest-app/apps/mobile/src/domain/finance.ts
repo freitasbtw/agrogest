@@ -4,6 +4,7 @@ import { formatCents } from './format';
 import type {
   AccountKind,
   CategoryNature,
+  CounterpartyKind,
   Entry,
   FinancialAccount,
   Installment,
@@ -66,6 +67,12 @@ export const ACCOUNT_KIND_LABEL: Record<AccountKind, string> = {
   poupanca: 'Poupança',
   caixa: 'Caixa (dinheiro)',
   investimento: 'Investimento',
+};
+
+export const COUNTERPARTY_KIND_LABEL: Record<CounterpartyKind, string> = {
+  fornecedor: 'Fornecedor',
+  cliente: 'Cliente',
+  ambos: 'Fornecedor e cliente',
 };
 
 export const METHOD_LABEL: Record<PaymentMethod, string> = {

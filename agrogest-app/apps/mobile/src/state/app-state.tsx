@@ -182,6 +182,8 @@ interface AppContextValue {
   payments: Payment[];
   /** Parcelas a pagar e a receber das fazendas do contexto, com a situação de hoje. */
   installments: InstallmentView[];
+  /** Todas as parcelas das operações em que é sócio (para os avisos do aparelho). */
+  allInstallments: InstallmentView[];
   accountBalance: (accountId: string) => number;
   /** Insumos das operações visíveis (todos os membros veem nomes e quantidades). */
   supplies: Supply[];
@@ -393,12 +395,13 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   const payments = snapshot.payments.filter((x) => financeOperationIds.has(x.operationId));
   const counterparties = snapshot.counterparties.filter((c) => financeOperationIds.has(c.operationId));
   const supplies = snapshot.supplies.filter((x) => visibleOperationIds.has(x.operationId));
-  const installments = installmentViews(
-    visibleEntries.filter((e) => financeOperationIds.has(e.operationId) && scopedFarmIds.has(e.farmId)),
+  const allInstallments = installmentViews(
+    visibleEntries.filter((e) => financeOperationIds.has(e.operationId)),
     payments,
     today,
     categories,
   );
+  const installments = allInstallments.filter((v) => scopedFarmIds.has(v.farmId));
   const timelines = lotTimelines(visibleLots, visibleEntries, pastureName);
   /** Status que já contam ou vão contar: o app valida antes do servidor, como no lote. */
   const binding: Entry['status'][] = [...RESERVING, 'aguardando_envio'];
@@ -558,6 +561,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     counterparties,
     payments,
     installments,
+    allInstallments,
     accountBalance: (accountId) => {
       const found = accounts.find((a) => a.id === accountId);
       return found ? accountBalance(found, payments) : 0;

@@ -1,14 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { ToggleGroup } from '@/components/fields';
+import { CounterpartyField } from '@/components/finance-ui';
 import { IllustrationHeader } from '@/components/illustration-header';
 import { FarmPicker, LotGroupPicker, LotPicker, useLotGroup } from '@/components/pickers';
-import { Note } from '@/components/ui/controls';
+import { Chip, ChipWrap, Note } from '@/components/ui/controls';
 import { DateField, Field, MoneyField, TextField } from '@/components/ui/form';
 import { Card, Divider, KV, Screen, Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { DoneState, SubmitButtons } from '@/components/wizard';
+import { monthlyInstallments } from '@/domain/allocation';
 import { carcassArrobas, saleGrossCents } from '@/domain/cattle';
+import { formatDate } from '@/domain/dates';
 import { formatCents, formatNumber, parseDecimal, parseInteger } from '@/domain/format';
 import type { Entry } from '@/domain/types';
 import { useApp } from '@/state/app-state';
@@ -31,6 +35,10 @@ export default function VendaScreen() {
   const [priceCents, setPriceCents] = useState(initial?.payload.pricePerArrobaCents ?? 0);
   const [deductionsCents, setDeductionsCents] = useState(initial?.payload.deductionsCents ?? 0);
   const [groupId, setGroupId] = useState<string | null>(initial?.payload.pastureId ?? null);
+  const [counterpartyId, setCounterpartyId] = useState<string | null>(initial?.payload.counterpartyId ?? null);
+  const [term, setTerm] = useState<'avista' | 'prazo'>((initial?.payload.installments?.length ?? 0) > 1 || (initial?.payload.installments?.[0] && initial.payload.installments[0].dueDate !== initial.occurredAt) ? 'prazo' : 'avista');
+  const [count, setCount] = useState(Math.max(1, initial?.payload.installments?.length ?? 1));
+  const [firstDue, setFirstDue] = useState(initial?.payload.installments?.[0]?.dueDate ?? '');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Entry | null>(null);
 
@@ -59,6 +67,8 @@ export default function VendaScreen() {
   const arrobas = carcassKg ? carcassArrobas(carcassKg) : 0;
   const gross = carcassKg ? saleGrossCents(carcassKg, priceCents) : 0;
   const soldCostEstimate = summary && heads ? summary.costPerHeadCents * heads : 0;
+  const net = gross - deductionsCents;
+  const installments = net > 0 ? (term === 'avista' ? [{ dueDate: date, cents: net }] : monthlyInstallments(net, count, firstDue || date)) : [];
 
   if (saved) {
     return (
@@ -75,7 +85,8 @@ export default function VendaScreen() {
     const entry = await app.saveEntry(
       {
         kind: 'venda',
-        payload: { lotId: summary.lot.id, buyer: buyer.trim(), heads, carcassKg, pricePerArrobaCents: priceCents, deductionsCents, pastureId: group.pastureId },
+        payload: { lotId: summary.lot.id, buyer: buyer.trim(), heads, carcassKg, pricePerArrobaCents: priceCents, deductionsCents, pastureId: group.pastureId,
+          installments, counterpartyId },
         operationId: farm.operationId,
         farmId: farm.id,
         title: `Venda de ${heads} cabeças — Origem ${summary.lot.code}`,
@@ -117,9 +128,23 @@ export default function VendaScreen() {
       {summary ? (
         <FadeIn>
           <LotGroupPicker lotId={summary.lot.id} value={group.pastureId} onChange={setGroupId} title="De qual pasto saem os animais?" />
-          <Field label="Frigorífico">
-            <TextField value={buyer} onChangeText={setBuyer} placeholder="Frigorífico Vale do Rio" />
-          </Field>
+          {finance ? (
+            <CounterpartyField
+              operationId={summary.lot.operationId}
+              kind="cliente"
+              label="Frigorífico"
+              name={buyer}
+              counterpartyId={counterpartyId}
+              onChange={(name, id) => {
+                setBuyer(name);
+                setCounterpartyId(id);
+              }}
+            />
+          ) : (
+            <Field label="Frigorífico">
+              <TextField value={buyer} onChangeText={setBuyer} placeholder="Frigorífico Vale do Rio" />
+            </Field>
+          )}
           <Field label="Cabeças vendidas" error={headsError}>
             <TextField keyboardType="number-pad" suffix="cab." value={headsText} onChangeText={setHeadsText} />
           </Field>
@@ -157,6 +182,39 @@ export default function VendaScreen() {
               ) : null}
             </Card>
           </Section>
+          {finance ? (
+            <Section title="Recebimento">
+              <ToggleGroup
+                accessibilityLabel="Recebimento"
+                options={[
+                  { value: 'avista', label: 'À vista' },
+                  { value: 'prazo', label: 'A prazo' },
+                ]}
+                value={term}
+                onChange={setTerm}
+              />
+              {term === 'prazo' ? (
+                <>
+                  <Field label="Parcelas">
+                    <ChipWrap>
+                      {[1, 2, 3, 4, 5, 6].map((n) => (
+                        <Chip key={n} label={n === 1 ? 'Uma vez' : `${n}x`} selected={count === n} onPress={() => setCount(n)} />
+                      ))}
+                    </ChipWrap>
+                  </Field>
+                  <DateField label={count > 1 ? 'Primeiro recebimento' : 'Data do recebimento'} value={firstDue || date} onChange={setFirstDue} />
+                </>
+              ) : null}
+              {installments.length > 0 ? (
+                <Card>
+                  {installments.map((item, i) => (
+                    <KV key={i} label={`${installments.length > 1 ? `${i + 1}ª · ` : ''}${formatDate(item.dueDate)}`} value={formatCents(item.cents)} />
+                  ))}
+                </Card>
+              ) : null}
+              <Note>A receita conta na data do abate. Cada parcela vira conta a receber até o dinheiro entrar.</Note>
+            </Section>
+          ) : null}
           {heads !== null && !headsError && heads < summary.headsCurrent ? (
             <Note>{`Venda parcial: ${summary.headsCurrent - heads} cabeças continuam no lote com o custo delas.`}</Note>
           ) : null}
