@@ -3,9 +3,12 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { LEGACY_DEFAULT_PASTURE, legacyPastureId } from '@/domain/pasture';
 
 /** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
-const TABLES = ['users', 'operations', 'memberships', 'farms', 'pastures', 'lots', 'entries', 'invites', 'activity', 'settings'];
+const TABLES = [
+  'users', 'operations', 'memberships', 'farms', 'pastures', 'lots', 'entries', 'invites', 'activity',
+  'financial_accounts', 'categories', 'counterparties', 'supplies', 'payments', 'settings',
+];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -43,6 +46,9 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       }
       // v10: atividade da fazenda vinda do servidor, para abrir sem internet.
       if (version < 10) await db.execAsync(ACTIVITY);
+      // v11: financeiro (contas, plano de contas, contatos, baixas) e insumos do estoque.
+      // As contas a pagar e o saldo do estoque vêm dos lançamentos, que não mudam.
+      if (version < 11) await db.execAsync(FINANCE_AND_STOCK);
       await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     });
     return;
@@ -127,8 +133,75 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(OUTBOX);
   await db.execAsync(PASTURES);
   await db.execAsync(ACTIVITY);
+  await db.execAsync(FINANCE_AND_STOCK);
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
+
+const FINANCE_AND_STOCK = `
+CREATE TABLE IF NOT EXISTS financial_accounts (
+  id TEXT PRIMARY KEY NOT NULL,
+  operation_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  bank TEXT NOT NULL DEFAULT '',
+  agency TEXT NOT NULL DEFAULT '',
+  number TEXT NOT NULL DEFAULT '',
+  opening_balance_cents INTEGER NOT NULL DEFAULT 0,
+  opening_date TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS categories (
+  id TEXT PRIMARY KEY NOT NULL,
+  operation_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  nature TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS counterparties (
+  id TEXT PRIMARY KEY NOT NULL,
+  operation_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  document TEXT NOT NULL DEFAULT '',
+  contact TEXT NOT NULL DEFAULT '',
+  pix_key TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS supplies (
+  id TEXT PRIMARY KEY NOT NULL,
+  operation_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  unit TEXT NOT NULL,
+  conversions TEXT NOT NULL DEFAULT '[]',
+  min_quantity REAL,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY NOT NULL,
+  operation_id TEXT NOT NULL,
+  direction TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  paid_at TEXT NOT NULL,
+  items TEXT NOT NULL,
+  interest_cents INTEGER NOT NULL DEFAULT 0,
+  fine_cents INTEGER NOT NULL DEFAULT 0,
+  discount_cents INTEGER NOT NULL DEFAULT 0,
+  method TEXT NOT NULL,
+  proof TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,
+  conflict_reason TEXT,
+  author_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  reversed_by TEXT,
+  reversed_at TEXT,
+  reverse_reason TEXT
+);`;
 
 const ACTIVITY = `CREATE TABLE IF NOT EXISTS activity (
   id TEXT PRIMARY KEY NOT NULL,

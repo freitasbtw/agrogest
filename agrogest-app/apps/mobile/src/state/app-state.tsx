@@ -12,6 +12,18 @@ import { approvalBlockReason, eligibleApprovers, requiresApproval } from '@/doma
 import { nowISO, todayISO } from '@/domain/dates';
 import { closeRing, isSimpleRing, isValidPosition, type Position } from '@/domain/geo';
 import { localActivity, type ActivityItem } from '@/domain/activity';
+import {
+  accountBalance,
+  accountErrors,
+  DEFAULT_CATEGORIES,
+  installmentViews,
+  paymentConflict,
+  paymentErrors,
+  type AccountInput,
+  type InstallmentView,
+  type PaymentInput,
+} from '@/domain/finance';
+import { costEntries, purchaseItems, stockPositions, supplyErrors, type StockPosition, type SupplyInput } from '@/domain/stock';
 import { lotEditLimits, type LotEditLimits } from '@/domain/lot-edit';
 import { prepareLotTransfer, type TransferLotInput } from '@/domain/lot-transfer';
 import { entryLotIds, summarizeLot, type LotSummary } from '@/domain/lot-metrics';
@@ -29,16 +41,22 @@ import {
   type PastureReportResult,
 } from '@/domain/pasture';
 import type {
+  CategoryNature,
+  Counterparty,
   Decision,
   Entry,
   EntryContent,
   Farm,
+  FinancialAccount,
   Invite,
+  LedgerCategory,
   Lot,
   MemberRole,
   Mode,
   Operation,
   Pasture,
+  Payment,
+  Supply,
   User,
 } from '@/domain/types';
 import {
@@ -69,6 +87,7 @@ export type LotInput = Omit<Lot, 'id' | 'operationId'>;
 /** Fazenda fica fixa: pesagens, vendas e rateios do lote pertencem a ela. */
 export type LotEditInput = Omit<Lot, 'id' | 'operationId' | 'farmId'>;
 export type InviteInput = Pick<Invite, 'operationId' | 'name' | 'contact' | 'role' | 'sharePct'>;
+export type CounterpartyInput = Pick<Counterparty, 'name' | 'kind' | 'document' | 'contact' | 'pixKey' | 'notes' | 'active'>;
 
 type EntryRef = Pick<Entry, 'authorId' | 'operationId' | 'kind'>;
 
@@ -154,6 +173,20 @@ interface AppContextValue {
   canManagePastures: (operationId: string) => boolean;
   /** Convites pendentes das operações do usuário. */
   invites: Invite[];
+  /** Plano de contas: padrão + criadas nas operações visíveis. */
+  categories: LedgerCategory[];
+  /** Financeiro das operações em que o usuário é sócio (vazio para funcionário). */
+  accounts: FinancialAccount[];
+  counterparties: Counterparty[];
+  payments: Payment[];
+  /** Parcelas a pagar e a receber das fazendas do contexto, com a situação de hoje. */
+  installments: InstallmentView[];
+  accountBalance: (accountId: string) => number;
+  /** Insumos das operações visíveis (todos os membros veem nomes e quantidades). */
+  supplies: Supply[];
+  supply: (id: string) => Supply | undefined;
+  /** Estoque por insumo nas fazendas pedidas (padrão: as do contexto). */
+  stock: (farmIds?: string[]) => StockPosition[];
   counts: { unsent: number; intents: number; toApprove: number; conflicts: number; drafts: number };
   /** Fazenda sugerida nos formulários ('' quando ainda não há nenhuma). */
   defaultFarmId: string;
@@ -204,6 +237,17 @@ interface AppContextValue {
   cancelInvite: (inviteId: string) => Promise<void>;
   /** Protótipo: simula a pessoa aceitando o convite (vira vínculo e passa a aprovar). */
   acceptInvite: (inviteId: string) => Promise<void>;
+  createAccount: (operationId: string, input: AccountInput) => Promise<FinancialAccount>;
+  updateAccount: (accountId: string, input: AccountInput) => Promise<void>;
+  createCategory: (operationId: string, name: string, nature: CategoryNature) => Promise<LedgerCategory>;
+  /** Cria ou edita fornecedor/cliente. */
+  saveCounterparty: (operationId: string, input: CounterpartyInput, id?: string) => Promise<Counterparty>;
+  /** Cria ou edita insumo: só sócio. */
+  saveSupply: (operationId: string, input: SupplyInput, id?: string) => Promise<Supply>;
+  /** Baixa por quem pagou ou recebeu, sem segunda aprovação, sobre obrigação já aprovada. */
+  registerPayment: (input: PaymentInput) => Promise<Payment>;
+  /** Estorna uma baixa efetivada ou descarta uma em conflito. Nada é apagado. */
+  reversePayment: (paymentId: string, reason: string) => Promise<void>;
   setOnline: (online: boolean) => Promise<void>;
   setReduceMotion: (value: boolean) => Promise<void>;
   sync: () => Promise<void>;
@@ -307,7 +351,9 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     return <View style={[styles.loading, { backgroundColor: p.background }]} />;
   }
 
-  const { users, operations, memberships, farms, pastures, lots, entries, invites, settings } = snapshot;
+  const { users, operations, memberships, farms, pastures, lots, invites, settings } = snapshot;
+  // Custo do consumo e do ajuste vem do custo médio do estoque, derivado a cada leitura.
+  const entries = costEntries(snapshot.entries);
   const today = todayISO();
   const account = users.find((u) => u.id === (cloudEnabled ? cloudUser?.id : settings.accountId)) ?? null;
   const signedIn = account !== null;
@@ -333,9 +379,25 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
           users,
           lotCode: (lotId) => lots.find((l) => l.id === lotId)?.code,
           pastureName,
+          supply: (id) => snapshot.supplies.find((x) => x.id === id),
         })
     ).filter((a) => visibleOperationIds.has(a.operationId) && (a.farmId ? scopedFarmIds.has(a.farmId) : scopedFarms.some((f) => f.operationId === a.operationId)));
   const visibleLots = lots.filter((l) => visibleOperationIds.has(l.operationId));
+  // Financeiro só para sócio: no protótipo os dados estão todos no aparelho, inclusive em "Ver como".
+  const financeOperationIds = new Set(
+    memberships.filter((m) => m.userId === user.id && m.role === 'socio').map((m) => m.operationId),
+  );
+  const categories = [...DEFAULT_CATEGORIES, ...snapshot.categories.filter((c) => c.operationId && visibleOperationIds.has(c.operationId))];
+  const accounts = snapshot.accounts.filter((a) => financeOperationIds.has(a.operationId));
+  const payments = snapshot.payments.filter((x) => financeOperationIds.has(x.operationId));
+  const counterparties = snapshot.counterparties.filter((c) => financeOperationIds.has(c.operationId));
+  const supplies = snapshot.supplies.filter((x) => visibleOperationIds.has(x.operationId));
+  const installments = installmentViews(
+    visibleEntries.filter((e) => financeOperationIds.has(e.operationId) && scopedFarmIds.has(e.farmId)),
+    payments,
+    today,
+    categories,
+  );
   const timelines = lotTimelines(visibleLots, visibleEntries, pastureName);
   /** Status que já contam ou vão contar: o app valida antes do servidor, como no lote. */
   const binding: Entry['status'][] = [...RESERVING, 'aguardando_envio'];
@@ -378,6 +440,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     memberships,
     entries,
     pastures,
+    supplies: snapshot.supplies,
     today,
     now: nowISO(),
   });
@@ -446,6 +509,9 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   };
 
   const canManagePastures = (operationId: string) => roleIn(operationId) === 'socio';
+  const requirePartner = (operationId: string, action: string) => {
+    if (roleIn(operationId) !== 'socio') throw new Error(`Somente um sócio pode ${action}.`);
+  };
 
   const value: AppContextValue = {
     cloudMode: cloudEnabled,
@@ -486,6 +552,24 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       }),
     canManagePastures,
     invites: invites.filter((i) => visibleOperationIds.has(i.operationId) || (cloudEnabled && i.contact === account?.email)),
+    categories,
+    accounts,
+    counterparties,
+    payments,
+    installments,
+    accountBalance: (accountId) => {
+      const found = accounts.find((a) => a.id === accountId);
+      return found ? accountBalance(found, payments) : 0;
+    },
+    supplies,
+    supply: (id) => snapshot.supplies.find((x) => x.id === id),
+    stock: (farmIds = scopedFarms.map((f) => f.id)) =>
+      stockPositions(
+        supplies.filter((x) => farmIds.some((id) => farms.find((f) => f.id === id)?.operationId === x.operationId)),
+        entries,
+        farmIds,
+        today,
+      ),
     counts,
     defaultFarmId: contextFarm?.id ?? visibleFarms[0]?.id ?? '',
     userName: (id) => (id === SYSTEM_USER ? 'Sistema' : (users.find((u) => u.id === id)?.name ?? 'Desconhecido')),
@@ -910,6 +994,176 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       });
       await reload();
     },
+    createAccount: async (operationId, input) => {
+      requirePartner(operationId, 'cadastrar contas');
+      const failure = accountErrors(input, snapshot.accounts.filter((a) => a.operationId === operationId));
+      if (failure) throw new Error(failure);
+      const created: FinancialAccount = {
+        id: randomUUID(),
+        operationId,
+        ...input,
+        name: input.name.trim(),
+        bank: input.bank.trim(),
+        agency: input.agency.trim(),
+        number: input.number.trim(),
+        createdAt: nowISO(),
+      };
+      if (cloudEnabled) {
+        const { createdAt: _createdAt, ...payload } = created;
+        await persistCloud('create_account', payload, () => repo.saveAccount(db, created));
+        return created;
+      }
+      await repo.saveAccount(db, created);
+      await reload();
+      return created;
+    },
+    updateAccount: async (accountId, input) => {
+      const current = snapshot.accounts.find((a) => a.id === accountId);
+      if (!current) throw new Error('Conta não encontrada.');
+      requirePartner(current.operationId, 'editar contas');
+      const failure = accountErrors(input, snapshot.accounts.filter((a) => a.operationId === current.operationId && a.id !== accountId));
+      if (failure) throw new Error(failure);
+      // O saldo inicial não pode começar depois de uma baixa já registrada na conta.
+      const first = snapshot.payments.filter((x) => x.accountId === accountId).map((x) => x.paidAt).sort()[0];
+      if (first && input.openingDate > first) throw new Error('Já há baixas antes desta data. O saldo inicial precisa ser anterior a elas.');
+      const next: FinancialAccount = { ...current, ...input, name: input.name.trim(), bank: input.bank.trim(), agency: input.agency.trim(), number: input.number.trim() };
+      if (cloudEnabled) {
+        const fields = (a: FinancialAccount) => ({ name: a.name, kind: a.kind, bank: a.bank, agency: a.agency, number: a.number,
+          openingBalanceCents: a.openingBalanceCents, openingDate: a.openingDate, active: a.active });
+        await persistCloud('update_account', { id: accountId, operationId: current.operationId, ...fields(next), previous: fields(current) },
+          () => repo.saveAccount(db, next));
+        return;
+      }
+      await repo.saveAccount(db, next);
+      await reload();
+    },
+    createCategory: async (operationId, name, nature) => {
+      requirePartner(operationId, 'criar categorias');
+      const trimmed = name.trim().replace(/\s+/g, ' ');
+      if (!trimmed || trimmed.length > 80) throw new Error('Dê um nome à categoria (até 80 caracteres).');
+      if (categories.some((c) => (c.operationId === null || c.operationId === operationId) && c.name.toLowerCase() === trimmed.toLowerCase())) {
+        throw new Error('Já existe uma categoria com este nome.');
+      }
+      const created: LedgerCategory = { id: randomUUID(), operationId, name: trimmed, nature, active: true };
+      if (cloudEnabled) {
+        await persistCloud('create_category', { id: created.id, operationId, name: trimmed, nature }, () => repo.saveCategory(db, created));
+        return created;
+      }
+      await repo.saveCategory(db, created);
+      await reload();
+      return created;
+    },
+    saveCounterparty: async (operationId, input, id) => {
+      requirePartner(operationId, 'cadastrar fornecedores e clientes');
+      const name = input.name.trim().replace(/\s+/g, ' ');
+      if (!name || name.length > 150) throw new Error('Informe o nome (até 150 caracteres).');
+      if ([input.document, input.contact, input.pixKey].some((v) => v.length > 150) || input.notes.length > 500) {
+        throw new Error('Use até 150 caracteres nos dados e 500 nas observações.');
+      }
+      const current = id ? snapshot.counterparties.find((c) => c.id === id) : undefined;
+      if (id && !current) throw new Error('Contato não encontrado.');
+      const saved: Counterparty = {
+        id: current?.id ?? randomUUID(),
+        operationId,
+        createdAt: current?.createdAt ?? nowISO(),
+        ...input,
+        name,
+        document: input.document.trim(),
+        contact: input.contact.trim(),
+        pixKey: input.pixKey.trim(),
+        notes: input.notes.trim(),
+      };
+      if (cloudEnabled) {
+        const { createdAt: _createdAt, ...payload } = saved;
+        await persistCloud('save_counterparty', payload, () => repo.saveCounterparty(db, saved));
+        return saved;
+      }
+      await repo.saveCounterparty(db, saved);
+      await reload();
+      return saved;
+    },
+    saveSupply: async (operationId, input, id) => {
+      requirePartner(operationId, 'cadastrar insumos');
+      const current = id ? snapshot.supplies.find((x) => x.id === id) : undefined;
+      if (id && !current) throw new Error('Insumo não encontrado.');
+      const failure = supplyErrors(input, snapshot.supplies.filter((x) => x.operationId === operationId && x.id !== id));
+      if (failure) throw new Error(failure);
+      // A unidade de controle não muda depois de usada: as quantidades gravadas estão nela.
+      if (current && current.unit !== input.unit && entries.some((e) => purchaseItems(e).some((i) => i.supplyId === current.id) ||
+        ((e.kind === 'consumo' || e.kind === 'ajuste_estoque' || e.kind === 'transferencia_estoque') && e.payload.supplyId === current.id))) {
+        throw new Error('Este insumo já tem movimentações. A unidade de controle não pode mudar.');
+      }
+      const saved: Supply = {
+        id: current?.id ?? randomUUID(),
+        operationId,
+        createdAt: current?.createdAt ?? nowISO(),
+        ...input,
+        name: input.name.trim().replace(/\s+/g, ' '),
+      };
+      if (cloudEnabled) {
+        const fields = (x: Supply) => ({ name: x.name, kind: x.kind, unit: x.unit, conversions: x.conversions, minQuantity: x.minQuantity, active: x.active });
+        await persistCloud(
+          current ? 'update_supply' : 'create_supply',
+          { id: saved.id, operationId, ...fields(saved), ...(current ? { previous: fields(current) } : {}) },
+          () => repo.saveSupply(db, saved),
+        );
+        return saved;
+      }
+      await repo.saveSupply(db, saved);
+      await reload();
+      return saved;
+    },
+    registerPayment: async (input) => {
+      requirePartner(input.operationId, 'registrar pagamentos e recebimentos');
+      const failure = paymentErrors(input, snapshot.accounts, today);
+      if (failure) throw new Error(failure);
+      const payment: Payment = {
+        ...input,
+        proof: input.proof.trim(),
+        notes: input.notes.trim(),
+        id: randomUUID(),
+        status: cloudEnabled ? 'aguardando_envio' : 'efetivado',
+        conflictReason: null,
+        authorId: user.id,
+        createdAt: nowISO(),
+        reversedBy: null,
+        reversedAt: null,
+        reverseReason: null,
+      };
+      // Aqui o aparelho já recusa o que não cabe, inclusive somando as baixas ainda na fila.
+      const conflict = paymentConflict(payment, entries, snapshot.payments);
+      if (conflict) throw new Error(conflict);
+      if (cloudEnabled) {
+        const { status: _s, conflictReason: _c, authorId: _a, createdAt: _t, reversedBy: _rb, reversedAt: _ra, reverseReason: _rr, ...payload } = payment;
+        await persistCloud('register_payment', payload, () => repo.savePayment(db, payment));
+        return payment;
+      }
+      await repo.savePayment(db, payment);
+      await reload();
+      return payment;
+    },
+    reversePayment: async (paymentId, reason) => {
+      const current = snapshot.payments.find((x) => x.id === paymentId);
+      if (!current) throw new Error('Baixa não encontrada.');
+      requirePartner(current.operationId, 'estornar baixas');
+      if (current.status !== 'efetivado' && current.status !== 'conflito') throw new Error('Esta baixa não pode mais ser estornada.');
+      const note = reason.trim();
+      if (current.status === 'efetivado' && !note) throw new Error('Informe o motivo do estorno.');
+      if (note.length > 500) throw new Error('Use até 500 caracteres no motivo.');
+      const next: Payment = {
+        ...current,
+        status: current.status === 'efetivado' ? 'estornado' : 'descartado',
+        reversedBy: user.id,
+        reversedAt: nowISO(),
+        reverseReason: note || null,
+      };
+      if (cloudEnabled) {
+        await persistCloud('reverse_payment', { id: paymentId, operationId: current.operationId, reason: note }, () => repo.savePayment(db, next));
+        return;
+      }
+      await repo.savePayment(db, next);
+      await reload();
+    },
     setOnline: async (next) => {
       if (cloudEnabled) { if (next) { await NetInfo.refresh(); await runSync(); } return; }
       await setSetting('online', next ? '1' : '0');
@@ -929,7 +1183,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       if (error) throw new Error('Não foi possível conferir o servidor. Sua fila foi preservada.');
       await cloudTransaction(db, async () => {
         await db.runAsync('DELETE FROM cloud_outbox');
-        await repo.replaceCloudSnapshot(db, data as unknown as Omit<repo.Snapshot, 'settings'>);
+        await repo.replaceCloudSnapshot(db, data as unknown as repo.CloudWorkspace);
       });
       setPendingCommands(0); setSyncError(null);
       await reload();
@@ -977,6 +1231,38 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         if (occurredAt > today) throw new Error('A movimentação não pode ter data futura.');
       } else if ((kind === 'pesagem' || kind === 'mortalidade' || kind === 'venda') && payload.pastureId) {
         if (pastures.find((p) => p.id === payload.pastureId)?.farmId !== farmId) throw new Error('O pasto informado não é desta fazenda.');
+      }
+      // Estoque: insumo da operação; compras fecham o valor; saídas cabem no saldo (validado ao receber).
+      const supplyOf = (supplyId: string) => {
+        const found = snapshot.supplies.find((x) => x.id === supplyId);
+        if (!found || found.operationId !== operationId) throw new Error('Escolha um insumo desta operação.');
+        return found;
+      };
+      if ((kind === 'despesa' || kind === 'nota_fiscal') && payload.destination === 'estoque' && (kind === 'despesa' || submit)) {
+        const items = payload.stockItems ?? [];
+        if (items.length === 0) throw new Error('Informe os insumos que entram no estoque.');
+        for (const item of items) {
+          if (!supplyOf(item.supplyId).active) throw new Error('Um dos insumos está inativo.');
+          if (!(item.quantity > 0)) throw new Error('Informe a quantidade de cada insumo.');
+        }
+        if (items.reduce((acc, i) => acc + i.cents, 0) !== amountCents) throw new Error('Os itens precisam somar o valor da compra.');
+      }
+      if (kind === 'consumo' || kind === 'ajuste_estoque' || kind === 'transferencia_estoque') {
+        supplyOf(payload.supplyId);
+        if (occurredAt > today) throw new Error('A data não pode ser futura.');
+      }
+      if (kind === 'consumo') {
+        if (!(payload.quantity > 0)) throw new Error('Informe a quantidade consumida.');
+        if (payload.targets.length === 0) throw new Error('Escolha os lotes que consumiram.');
+        if (payload.targets.some((t) => lots.find((l) => l.id === t.lotId)?.farmId !== farmId)) throw new Error('Os lotes precisam ser desta fazenda.');
+      }
+      if (kind === 'ajuste_estoque' && (payload.delta === 0 || !payload.reason.trim())) throw new Error('Informe a diferença e o motivo do ajuste.');
+      if (kind === 'transferencia_estoque') {
+        const destination = farms.find((f) => f.id === payload.toFarmId);
+        if (!destination || destination.operationId !== operationId || destination.id === farmId) {
+          throw new Error('Escolha outra fazenda da mesma operação.');
+        }
+        if (!(payload.quantity > 0)) throw new Error('Informe a quantidade transferida.');
       }
       if (cloudEnabled) {
         if (kind === 'nota_fiscal') throw new Error('A leitura real de notas ainda está em preparação. Registre uma despesa manual.');
