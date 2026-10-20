@@ -35,8 +35,11 @@ export function weightLabel(summary: LotSummary): string {
 /** Lançamento em lista. `hideStatus` quando o título da seção já diz o status (ex.: Pendências). */
 export function EntryRow({ entry, hideStatus = false }: { entry: Entry; hideStatus?: boolean }) {
   const app = useApp();
+  // O consumo não tem valor gravado: o custo vem do custo médio do estoque (só para sócio).
+  const derived = entry.kind === 'consumo' && app.canSeeFinance(entry.operationId) ? (entry.derivedCents ?? null) : null;
+  const amountCents = entry.amountCents ?? derived;
   const showAmount =
-    entry.amountCents !== null && (app.canSeeFinance(entry.operationId) || entry.authorId === app.user.id);
+    amountCents !== null && (app.canSeeFinance(entry.operationId) || entry.authorId === app.user.id);
   return (
     <ListRow
       icon={KIND_META[entry.kind].icon}
@@ -49,7 +52,7 @@ export function EntryRow({ entry, hideStatus = false }: { entry: Entry; hideStat
           </AppText>
           {showAmount ? (
             <AppText variant="bodyStrong" numeric>
-              {formatCents(entry.amountCents ?? 0)}
+              {formatCents(amountCents ?? 0)}
             </AppText>
           ) : null}
         </View>

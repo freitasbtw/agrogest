@@ -2,7 +2,16 @@ import type { Position } from './geo';
 
 export type Mode = 'essencial' | 'gerencial' | 'analitico';
 export type MemberRole = 'socio' | 'funcionario';
-export type EntryKind = 'pesagem' | 'despesa' | 'mortalidade' | 'venda' | 'nota_fiscal' | 'manejo';
+export type EntryKind =
+  | 'pesagem'
+  | 'despesa'
+  | 'mortalidade'
+  | 'venda'
+  | 'nota_fiscal'
+  | 'manejo'
+  | 'consumo'
+  | 'ajuste_estoque'
+  | 'transferencia_estoque';
 export type EntryStatus =
   | 'rascunho'
   | 'aguardando_envio'
@@ -112,6 +121,25 @@ export interface Lot {
   invoiceNumbers?: string[];
   /** Onde o lote está no mapa da fazenda, [lng, lat]. */
   location?: Position | null;
+  /**
+   * Como a compra é paga: parcelas de cada parte (animais, comissão, frete), que viram contas a
+   * pagar. Lotes antigos não têm: a compra só vira conta quando alguém informa o pagamento.
+   */
+  purchasePlan?: PurchasePlan | null;
+}
+
+export type PurchasePartKind = 'animais' | 'comissao' | 'frete';
+
+/** Uma parte da compra do lote, paga a quem a vendeu ou prestou o serviço. */
+export interface PurchasePart {
+  kind: PurchasePartKind;
+  counterparty: string;
+  counterpartyId: string | null;
+  installments: Installment[];
+}
+
+export interface PurchasePlan {
+  parts: PurchasePart[];
 }
 
 /** Parte de um custo apropriada a um lote. `basis` guarda a base usada: cabeças, kg ou %. */
@@ -124,6 +152,135 @@ export interface Allocation {
 export interface Installment {
   dueDate: string;
   cents: number;
+}
+
+/** Conta financeira da operação (banco, caixa em espécie, investimento). */
+export type AccountKind = 'corrente' | 'poupanca' | 'caixa' | 'investimento';
+
+export interface FinancialAccount {
+  id: string;
+  operationId: string;
+  name: string;
+  kind: AccountKind;
+  bank: string;
+  agency: string;
+  number: string;
+  /** Saldo na data de abertura, em centavos; pode ser negativo (cheque especial). */
+  openingBalanceCents: number;
+  openingDate: string;
+  active: boolean;
+  createdAt: string;
+}
+
+/** Natureza gerencial: separa custo, investimento, estoque e o que não é resultado. */
+export type CategoryNature =
+  | 'custo_producao'
+  | 'despesa_administrativa'
+  | 'investimento'
+  | 'aquisicao_estoque'
+  | 'receita_operacional'
+  | 'outra_receita'
+  | 'financiamento'
+  | 'movimentacao_socio'
+  | 'transferencia'
+  | 'imposto';
+
+/** Categoria do plano de contas. As padrão têm `operationId` nulo e servem a todas as operações. */
+export interface LedgerCategory {
+  id: string;
+  operationId: string | null;
+  name: string;
+  nature: CategoryNature;
+  active: boolean;
+}
+
+export type CounterpartyKind = 'fornecedor' | 'cliente' | 'ambos';
+
+/** Fornecedor ou cliente (frigorífico, revenda, transportadora, diarista). */
+export interface Counterparty {
+  id: string;
+  operationId: string;
+  name: string;
+  kind: CounterpartyKind;
+  /** CPF ou CNPJ, opcional, como digitado. */
+  document: string;
+  contact: string;
+  pixKey: string;
+  notes: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export type SupplyKind = 'sal' | 'sal_mineral' | 'proteinado' | 'racao' | 'medicamento' | 'outros';
+
+/** 1 `unit` de compra = `factor` unidades de controle do insumo (ex.: 1 t = 40 sacos). */
+export interface SupplyConversion {
+  unit: string;
+  factor: number;
+}
+
+/** Insumo controlado em estoque. O saldo e o custo médio vêm dos lançamentos. */
+export interface Supply {
+  id: string;
+  operationId: string;
+  name: string;
+  kind: SupplyKind;
+  /** Unidade de controle do saldo (saco, kg, t, l, dose, un). */
+  unit: string;
+  conversions: SupplyConversion[];
+  /** Estoque mínimo por fazenda, na unidade de controle; null sem alerta. */
+  minQuantity: number | null;
+  active: boolean;
+  createdAt: string;
+}
+
+/** Item de compra para o estoque: quantidade já convertida para a unidade de controle. */
+export interface StockItem {
+  supplyId: string;
+  quantity: number;
+  cents: number;
+  /** Como veio na compra (ex.: 1 t), para conferência. */
+  purchaseQuantity: number;
+  purchaseUnit: string;
+}
+
+export type PaymentDirection = 'pagar' | 'receber';
+/**
+ * `aguardando_envio` só existe no aparelho. Baixa em conflito não conta; estornada deixou de contar;
+ * descartada era um conflito que a pessoa dispensou.
+ */
+export type PaymentStatus = 'aguardando_envio' | 'efetivado' | 'conflito' | 'estornado' | 'descartado';
+export type PaymentMethod = 'pix' | 'boleto' | 'transferencia' | 'dinheiro' | 'cheque' | 'cartao' | 'outro';
+
+/** Parte de uma baixa: o principal quitado de uma parcela (`entryId` + índice). */
+export interface PaymentItem {
+  entryId: string;
+  index: number;
+  cents: number;
+}
+
+/** Pagamento ou recebimento efetivo. Muda o caixa, nunca o custo (RN-04). */
+export interface Payment {
+  id: string;
+  operationId: string;
+  direction: PaymentDirection;
+  accountId: string;
+  paidAt: string;
+  items: PaymentItem[];
+  interestCents: number;
+  fineCents: number;
+  discountCents: number;
+  method: PaymentMethod;
+  /** Referência do comprovante (autenticação, nº do Pix). O arquivo ainda não é enviado. */
+  proof: string;
+  notes: string;
+  status: PaymentStatus;
+  conflictReason: string | null;
+  authorId: string;
+  createdAt: string;
+  reversedBy: string | null;
+  reversedAt: string | null;
+  reverseReason: string | null;
 }
 
 export interface PesagemPayload {
@@ -144,6 +301,11 @@ export interface DespesaPayload {
   installments: Installment[];
   criterion: AllocationCriterion;
   allocations: Allocation[];
+  /** 'estoque': compra de insumos; o custo vai para os lotes só no consumo. Ausente = despesa. */
+  destination?: NfDestination;
+  stockItems?: StockItem[];
+  categoryId?: string | null;
+  counterpartyId?: string | null;
 }
 
 export interface MortalidadePayload {
@@ -164,6 +326,38 @@ export interface VendaPayload {
   deductionsCents: number;
   /** Pasto de onde saíram os animais, quando o lote está em mais de um. */
   pastureId?: string | null;
+  /** Recebimento. Ausente: uma parcela na data da venda, pelo valor líquido. */
+  installments?: Installment[];
+  counterpartyId?: string | null;
+}
+
+/**
+ * Consumo de insumo do estoque da fazenda. O custo não é guardado: vem do custo médio na data
+ * (`domain/stock.ts`) e é rateado pelos `basis` (cabeças, cabeça-dia, kg ou %).
+ */
+export interface ConsumoPayload {
+  supplyId: string;
+  quantity: number;
+  /** Início do período consumido (inclusive); a ocorrência é o fim. Null = consumo do dia. */
+  periodStart: string | null;
+  criterion: AllocationCriterion;
+  targets: { lotId: string; basis: number }[];
+  notes: string;
+}
+
+/** Ajuste de inventário (contagem, perda, quebra). `delta` positivo entra, negativo sai. */
+export interface AjusteEstoquePayload {
+  supplyId: string;
+  delta: number;
+  reason: string;
+}
+
+/** Transferência de estoque para outra fazenda da mesma operação, pelo custo médio. */
+export interface TransferenciaEstoquePayload {
+  supplyId: string;
+  quantity: number;
+  toFarmId: string;
+  notes: string;
 }
 
 /** Movimentação de animais entre pastos da mesma fazenda. Não é compra, venda nem transferência. */
@@ -212,6 +406,8 @@ export interface NotaFiscalPayload {
   installments: Installment[];
   criterion: AllocationCriterion;
   allocations: Allocation[];
+  /** Itens da nota que entram no estoque, já ligados aos insumos (destino 'estoque'). */
+  stockItems?: StockItem[];
 }
 
 export type HistoryAction =
@@ -257,6 +453,12 @@ interface EntryBase {
   pendingDecisionNote: string | null;
   conflictReason: string | null;
   history: HistoryItem[];
+  /**
+   * Derivados no app e nunca gravados: custo do consumo rateado entre os lotes e o valor que o
+   * consumo ou ajuste tirou do estoque. Preenchidos por `costEntries` (`domain/stock.ts`).
+   */
+  derivedAllocations?: Allocation[];
+  derivedCents?: number;
 }
 
 export type EntryContent =
@@ -265,7 +467,10 @@ export type EntryContent =
   | { kind: 'mortalidade'; payload: MortalidadePayload }
   | { kind: 'venda'; payload: VendaPayload }
   | { kind: 'nota_fiscal'; payload: NotaFiscalPayload }
-  | { kind: 'manejo'; payload: ManejoPayload };
+  | { kind: 'manejo'; payload: ManejoPayload }
+  | { kind: 'consumo'; payload: ConsumoPayload }
+  | { kind: 'ajuste_estoque'; payload: AjusteEstoquePayload }
+  | { kind: 'transferencia_estoque'; payload: TransferenciaEstoquePayload };
 
 /** Lançamento: fato de negócio sujeito a aprovação por segunda pessoa, quando houver quem aprove. */
 export type Entry = EntryBase & EntryContent;

@@ -58,8 +58,18 @@ export default function RegistrarScreen() {
             <ListRow
               leading={<AppLottie name="expense" size={68} animated={false} />}
               title="Despesa"
-              subtitle="Ração, sal, vacina, mão de obra… com parcelas e rateio"
+              subtitle="Vacina, mão de obra, frete… com parcelas e rateio"
               onPress={() => router.push('/novo/despesa')}
+            />
+            <ListRow
+              leading={
+                <View style={[styles.tile, { backgroundColor: p.accentSoft }]}>
+                  <Icon name="truck-delivery-outline" size={30} color={p.accent} />
+                </View>
+              }
+              title="Compra para o estoque"
+              subtitle="Caminhão de sal, proteinado: entra no estoque e vira conta a pagar"
+              onPress={() => router.push({ pathname: '/novo/despesa', params: { destino: 'estoque' } })}
             />
             {hasLots ? (
               <ListRow
@@ -71,6 +81,18 @@ export default function RegistrarScreen() {
                 title="Mudança de pasto"
                 subtitle="Mover todos ou parte dos animais na mesma fazenda"
                 onPress={() => router.push('/novo/manejo')}
+              />
+            ) : null}
+            {hasLots && app.supplies.some((s) => s.active) ? (
+              <ListRow
+                leading={
+                  <View style={[styles.tile, { backgroundColor: p.accentSoft }]}>
+                    <Icon name="silo" size={30} color={p.accent} />
+                  </View>
+                }
+                title="Consumo de insumo"
+                subtitle="Sal, proteinado ou ração que saiu do estoque"
+                onPress={() => router.push('/novo/consumo')}
               />
             ) : null}
             {hasLots ? (

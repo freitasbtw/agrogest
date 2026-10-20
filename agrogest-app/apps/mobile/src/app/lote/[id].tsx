@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { PurchasePaymentRow } from '@/components/purchase-payment';
 import { BarChart } from '@/components/bar-chart';
 import { CategoryIcon } from '@/components/cattle-icon';
 import { formatGmd, pastureLabel } from '@/components/rows';
@@ -249,6 +250,7 @@ function Resumo({ s, finance, onEdit }: { s: LotSummary; finance: boolean; onEdi
               subtitle={lot.transfer?.incoming ? 'Custo acumulado recebido da origem' : 'Custo de entrada · animais, comissão e frete'}
             />
           ) : null}
+          <PurchasePaymentRow lot={lot} />
           {gta.length === 0 && invoices.length === 0 ? (
             <ListRow icon="file-document-outline" title="Nenhum documento" subtitle="GTA e nota fiscal" />
           ) : null}

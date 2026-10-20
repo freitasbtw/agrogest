@@ -1,6 +1,11 @@
 import type { Entry, EntryKind, Membership, User } from './types';
 
-const FINANCIAL_KINDS: EntryKind[] = ['despesa', 'venda', 'nota_fiscal'];
+/**
+ * Exigem outro sócio. O ajuste de estoque muda o valor do estoque. Consumo e transferência
+ * de estoque são de campo: qualquer outra pessoa habilitada aprova a quantidade, e o custo vem
+ * das compras já aprovadas por sócios.
+ */
+const FINANCIAL_KINDS: EntryKind[] = ['despesa', 'venda', 'nota_fiscal', 'ajuste_estoque'];
 
 type EntryRef = Pick<Entry, 'authorId' | 'operationId' | 'kind'>;
 

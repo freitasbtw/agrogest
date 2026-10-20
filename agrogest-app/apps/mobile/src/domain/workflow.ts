@@ -1,6 +1,7 @@
 import { approvalBlockReason, requiresApproval } from './approval';
 import { summarizeLot } from './lot-metrics';
 import { pastureConflict, RESERVING, CONFIRMED } from './pasture';
+import { stockConflict, type StockMode } from './stock';
 import type {
   Decision,
   Entry,
@@ -11,6 +12,7 @@ import type {
   Membership,
   NfExtraction,
   Pasture,
+  Supply,
 } from './types';
 
 /** Simula o que o servidor teria em mãos ao validar comandos. */
@@ -20,8 +22,17 @@ export interface WorkflowContext {
   memberships: Membership[];
   entries: Entry[];
   pastures: Pasture[];
+  supplies?: Supply[];
   today: string;
   now: string;
+}
+
+/** Saldo do estoque: consumo, transferência e perda precisam caber em todas as datas. */
+function stockCheck(ctx: WorkflowContext, entry: Entry, mode: StockMode): string | null {
+  return stockConflict(ctx.entries, entry, mode, {
+    supply: (id) => ctx.supplies?.find((s) => s.id === id),
+    farm: (id) => ctx.farms.find((f) => f.id === id)?.name ?? 'esta fazenda',
+  });
 }
 
 export const SYSTEM_USER = 'sistema';
@@ -67,6 +78,8 @@ function pastureCheck(ctx: WorkflowContext, entry: Entry, reserve: boolean): str
 export function receiveConflict(ctx: WorkflowContext, entry: Entry): string | null {
   const byPasture = pastureCheck(ctx, entry, true);
   if (byPasture) return byPasture;
+  const byStock = stockCheck(ctx, entry, 'reserva');
+  if (byStock) return byStock;
   const request = headsRequested(entry);
   if (!request) return null;
   const available = confirmedHeads(ctx, request.lotId, entry.id);
@@ -86,6 +99,8 @@ export function receiveConflict(ctx: WorkflowContext, entry: Entry): string | nu
 function approvalConflict(ctx: WorkflowContext, entry: Entry): string | null {
   const byPasture = pastureCheck(ctx, entry, false);
   if (byPasture) return byPasture;
+  const byStock = stockCheck(ctx, entry, 'confirmado');
+  if (byStock) return byStock;
   const request = headsRequested(entry);
   if (!request) return null;
   const available = confirmedHeads(ctx, request.lotId, entry.id);

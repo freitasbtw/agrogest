@@ -9,10 +9,12 @@ import { cloudToken, requireSupabase } from './supabase';
 import type { Json } from './database.types';
 import { cloudTask } from './cloud-task';
 
-export type CloudCommandKind = 'create_farm' | 'update_farm' | 'create_pasture' | 'update_pasture' | 'create_lot' | 'update_lot' | 'update_farm_boundary' | 'update_pasture_boundary' | 'delete_pasture' | 'place_lot' | 'invite' | 'accept_invite' | 'cancel_invite' | 'save_entry' | 'decide_entry' | 'discard_entry';
+export type CloudCommandKind = 'create_farm' | 'update_farm' | 'create_pasture' | 'update_pasture' | 'create_lot' | 'update_lot' | 'update_farm_boundary' | 'update_pasture_boundary' | 'delete_pasture' | 'place_lot' | 'invite' | 'accept_invite' | 'cancel_invite' | 'save_entry' | 'decide_entry' | 'discard_entry'
+  | 'create_account' | 'update_account' | 'create_category' | 'save_counterparty' | 'register_payment' | 'reverse_payment' | 'create_supply' | 'update_supply'
+  | 'set_lot_payment_plan';
 export interface CloudCommand { id: string; kind: CloudCommandKind; payload: Record<string, unknown>; error: string | null }
 type CommandRow = Omit<CloudCommand, 'payload'> & { payload: string };
-type Workspace = Omit<repo.Snapshot, 'settings'>;
+type Workspace = repo.CloudWorkspace;
 
 const writes = new WeakMap<SQLiteDatabase, Promise<unknown>>();
 export async function cloudTransaction<T>(db: SQLiteDatabase, write: () => Promise<T>): Promise<T> {
@@ -84,7 +86,7 @@ async function performSync(db: SQLiteDatabase, accountId: string) {
         const workspace = authorized as Workspace | null;
         if (!readError && workspace && !workspace.operations.some((operation) => operation.id === payload.operationId)) {
           await cloudTransaction(db, async () => {
-            for (const table of ['entries', 'invites', 'lots', 'pastures', 'farms', 'memberships']) {
+            for (const table of repo.OPERATION_TABLES) {
               await db.runAsync(`DELETE FROM ${table} WHERE operation_id = ?`, [payload.operationId as string]);
             }
             await db.runAsync('DELETE FROM operations WHERE id = ?', [payload.operationId as string]);

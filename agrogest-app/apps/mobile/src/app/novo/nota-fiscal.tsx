@@ -12,6 +12,7 @@ import {
   type AllocationState,
 } from '@/components/allocation-editor';
 import { AppLottie } from '@/components/animation';
+import { draftsFrom, resolveStockItems, StockItemsEditor, type StockItemDraft } from '@/components/stock-ui';
 import { IllustrationHeader } from '@/components/illustration-header';
 import { Badge, Button, CheckRow, Note } from '@/components/ui/controls';
 import { DateField, Field, MoneyField, TextField } from '@/components/ui/form';
@@ -21,6 +22,7 @@ import { AppText, Icon, type IconName } from '@/components/ui/text';
 import { DoneState, SubmitButtons } from '@/components/wizard';
 import { formatDate } from '@/domain/dates';
 import { formatCents } from '@/domain/format';
+import { SUPPLY_UNITS } from '@/domain/stock';
 import type { Entry, NfDestination, NfExtraction, NfField, NotaFiscalPayload } from '@/domain/types';
 import { extractInvoice, suggestedInstallments } from '@/services/nf-extraction';
 import { useApp } from '@/state/app-state';
@@ -85,6 +87,11 @@ export default function NotaFiscalScreen() {
     initialAllocationState(lotsOf(confirmedFarm), draft?.payload.allocations, draft?.payload.criterion),
   );
   const [duplicateOk, setDuplicateOk] = useState(false);
+  // Itens da nota que entram no estoque: a pessoa liga cada um a um insumo cadastrado.
+  const [stockDrafts, setStockDrafts] = useState<StockItemDraft[] | null>(() => {
+    const restored = draftsFrom(draft?.payload.stockItems);
+    return restored.length > 0 ? restored : null;
+  });
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ entry: Entry; message?: string } | null>(null);
 
@@ -242,6 +249,15 @@ export default function NotaFiscalScreen() {
   const itemsSum = extraction.items.reduce((acc, item) => acc + item.totalCents, 0);
   const sumMatches = itemsSum === totalCents;
   const allocation = resolveAllocation(lots, totalCents, alloc);
+  const drafts: StockItemDraft[] =
+    stockDrafts ??
+    extraction.items.map((item) => ({
+      supplyId: null,
+      quantityText: String(item.quantity).replace('.', ','),
+      unit: SUPPLY_UNITS.includes(item.unit.toLowerCase()) ? item.unit.toLowerCase() : null,
+      cents: item.totalCents,
+    }));
+  const stock = resolveStockItems(drafts, totalCents, (id) => app.supply(id));
   const duplicate = app.visibleEntries.find(
     (e) =>
       e.id !== draft?.id &&
@@ -254,6 +270,7 @@ export default function NotaFiscalScreen() {
     !installmentsOk ? 'conferir os vencimentos' : null,
     !sumMatches ? 'acertar o total' : null,
     destination === 'despesa' && allocation.error ? 'acertar o rateio' : null,
+    destination === 'estoque' && stock.error ? 'ligar os itens aos insumos do estoque' : null,
     duplicate && !duplicateOk ? 'confirmar que não é repetida' : null,
     !supplier.trim() || !number.trim() ? 'preencher fornecedor e número' : null,
   ].filter((m): m is string => m !== null);
@@ -274,6 +291,7 @@ export default function NotaFiscalScreen() {
           installments,
           criterion: alloc.criterion,
           allocations: destination === 'despesa' ? allocation.allocations : [],
+          ...(destination === 'estoque' && !stock.error ? { stockItems: stock.items } : {}),
         },
         operationId: target.operationId,
         farmId: target.id,
@@ -422,6 +440,9 @@ export default function NotaFiscalScreen() {
             />
           </Group>
         </Section>
+        {destination === 'estoque' && farm ? (
+          <StockItemsEditor operationId={farm.operationId} drafts={drafts} onChange={setStockDrafts} totalCents={totalCents} />
+        ) : null}
         {destination === 'despesa' && farm && lots.length > 0 ? (
           <AllocationEditor lots={lots} totalCents={totalCents} state={alloc} onChange={setAlloc} />
         ) : null}

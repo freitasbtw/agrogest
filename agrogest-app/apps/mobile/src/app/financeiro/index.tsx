@@ -1,0 +1,237 @@
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { ToggleGroup } from '@/components/fields';
+import { DueCard, InstallmentRow, PAYMENT_STATUS } from '@/components/finance-ui';
+import { Button, Chip, ChipRow, Note, StatusText } from '@/components/ui/controls';
+import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
+import { FadeIn, haptics } from '@/components/ui/motion';
+import { AppText } from '@/components/ui/text';
+import { formatDate } from '@/domain/dates';
+import { dueSummary, installmentId, METHOD_LABEL, paymentTotal, type InstallmentView } from '@/domain/finance';
+import { formatCents, plural } from '@/domain/format';
+import type { PaymentDirection } from '@/domain/types';
+import { requestDueAlertPermission } from '@/services/due-alerts';
+import { useApp } from '@/state/app-state';
+import { space } from '@/theme';
+
+type Tab = PaymentDirection | 'pagas';
+type Period = 'todas' | 'vencidas' | '7' | '15' | '30';
+
+const PERIODS: { value: Period; label: string }[] = [
+  { value: 'todas', label: 'Todas' },
+  { value: 'vencidas', label: 'Vencidas' },
+  { value: '7', label: '7 dias' },
+  { value: '15', label: '15 dias' },
+  { value: '30', label: '30 dias' },
+];
+
+function inPeriod(v: InstallmentView, period: Period): boolean {
+  if (period === 'todas') return true;
+  if (period === 'vencidas') return v.daysToDue < 0;
+  return v.daysToDue <= Number(period);
+}
+
+/**
+ * Contas a pagar e a receber das fazendas do contexto. Só para sócios. A seleção junta parcelas
+ * da mesma operação para uma baixa só (ex.: um Pix que quita duas notas do mesmo fornecedor).
+ */
+export default function FinanceiroScreen() {
+  const app = useApp();
+  const [tab, setTab] = useState<Tab>('pagar');
+  const [period, setPeriod] = useState<Period>('todas');
+  const [counterparty, setCounterparty] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [selecting, setSelecting] = useState(false);
+  const financeFarms = app.scopedFarms.filter((f) => app.canSeeFinance(f.operationId));
+
+  useEffect(() => {
+    if (financeFarms.length > 0) void requestDueAlertPermission();
+  }, [financeFarms.length]);
+
+  if (financeFarms.length === 0) {
+    return (
+      <Screen>
+        <EmptyState icon="lock-outline" title="Financeiro dos sócios" message="Contas a pagar, a receber e saldos aparecem só para os sócios da operação." />
+      </Screen>
+    );
+  }
+
+  const direction: PaymentDirection = tab === 'receber' ? 'receber' : 'pagar';
+  const views = app.installments.filter((v) => v.direction === direction);
+  const open = views
+    .filter((v) => v.openCents > 0)
+    .filter((v) => inPeriod(v, period) && (!counterparty || (v.counterparty || 'Sem nome') === counterparty) && (!category || v.categoryName === category))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title));
+  const summary = dueSummary(views, direction);
+  const counterparties = [...new Set(views.filter((v) => v.openCents > 0).map((v) => v.counterparty || 'Sem nome'))].sort();
+  const categories = [...new Set(views.filter((v) => v.openCents > 0).map((v) => v.categoryName).filter(Boolean))].sort();
+  const waiting = app.visibleEntries.filter(
+    (e) => (e.kind === 'despesa' || e.kind === 'venda') && e.status === 'aguardando_aprovacao' && app.scopedFarms.some((f) => f.id === e.farmId),
+  ).length;
+
+  const chosen = app.installments.filter((v) => selected.includes(v.id));
+  const operationId = chosen[0]?.operationId ?? null;
+  const toggle = (v: InstallmentView) => {
+    haptics.tap();
+    setSelected((ids) => (ids.includes(v.id) ? ids.filter((id) => id !== v.id) : [...ids, v.id]));
+  };
+  const pay = (ids: string[]) =>
+    router.push({ pathname: '/financeiro/baixa', params: { parcelas: ids.join(','), direcao: direction } });
+
+  const scopedOps = new Set(financeFarms.map((f) => f.operationId));
+  const payments = app.payments.filter((x) => scopedOps.has(x.operationId));
+
+  return (
+    <Screen
+      footer={
+        tab !== 'pagas' && selecting && selected.length > 0 ? (
+          <>
+            <Button title="Cancelar" variant="secondary" onPress={() => { setSelecting(false); setSelected([]); }} />
+            <Button
+              title={`${direction === 'pagar' ? 'Pagar' : 'Receber'} ${plural(selected.length, 'parcela', 'parcelas')} · ${formatCents(chosen.reduce((acc, v) => acc + v.openCents, 0))}`}
+              icon="check"
+              onPress={() => pay(selected)}
+              style={styles.grow}
+            />
+          </>
+        ) : undefined
+      }>
+      <ToggleGroup<Tab>
+        accessibilityLabel="Contas"
+        options={[
+          { value: 'pagar', label: 'A pagar' },
+          { value: 'receber', label: 'A receber' },
+          { value: 'pagas', label: 'Baixas' },
+        ]}
+        value={tab}
+        onChange={(next) => { setTab(next); setSelected([]); setSelecting(false); setCounterparty(null); setCategory(null); }}
+      />
+
+      {tab !== 'pagas' ? (
+        <>
+          <FadeIn index={0}>
+            <DueCard overdue={summary.overdueCents} next7={summary.next7Cents} open={summary.openCents} label={direction === 'pagar' ? 'Em aberto' : 'A receber'} />
+          </FadeIn>
+          <ChipRow>
+            {PERIODS.map((p) => (
+              <Chip key={p.value} label={p.label} selected={period === p.value} onPress={() => setPeriod(p.value)} />
+            ))}
+          </ChipRow>
+          {counterparties.length > 1 ? (
+            <ChipRow>
+              <Chip label={direction === 'pagar' ? 'Todos os fornecedores' : 'Todos os clientes'} selected={!counterparty} onPress={() => setCounterparty(null)} />
+              {counterparties.map((c) => (
+                <Chip key={c} label={c} selected={counterparty === c} onPress={() => setCounterparty(c)} />
+              ))}
+            </ChipRow>
+          ) : null}
+          {categories.length > 1 ? (
+            <ChipRow>
+              <Chip label="Todas as categorias" selected={!category} onPress={() => setCategory(null)} />
+              {categories.map((c) => (
+                <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+              ))}
+            </ChipRow>
+          ) : null}
+
+          {open.length === 0 ? (
+            <EmptyState
+              icon={direction === 'pagar' ? 'cash-check' : 'cash-plus'}
+              title={views.some((v) => v.openCents > 0) ? 'Nada neste filtro' : direction === 'pagar' ? 'Nenhuma conta a pagar' : 'Nada a receber'}
+              message={
+                direction === 'pagar'
+                  ? 'Cada despesa aprovada vira conta a pagar, com as parcelas que você informou.'
+                  : 'Cada venda aprovada vira conta a receber, à vista ou nas parcelas combinadas.'
+              }>
+              {direction === 'pagar' && !views.length ? <Button title="Registrar despesa" variant="secondary" icon="plus" onPress={() => router.push('/novo/despesa')} /> : null}
+            </EmptyState>
+          ) : (
+            <Section
+              title={`${plural(open.length, 'parcela', 'parcelas')} · ${formatCents(open.reduce((acc, v) => acc + v.openCents, 0))}`}
+              action={{ label: selecting ? 'Concluir' : 'Selecionar', onPress: () => { setSelecting(!selecting); setSelected([]); } }}>
+              <Group>
+                {open.map((v) => (
+                  <InstallmentRow
+                    key={v.id}
+                    view={v}
+                    selected={selecting ? selected.includes(v.id) : undefined}
+                    onPress={
+                      selecting
+                        ? operationId && v.operationId !== operationId
+                          ? () => undefined
+                          : () => toggle(v)
+                        : undefined
+                    }
+                  />
+                ))}
+              </Group>
+              {selecting ? (
+                <AppText variant="caption" tone="muted">
+                  Escolha as parcelas pagas juntas, da mesma operação. Depois informe a conta, a data e os acréscimos.
+                </AppText>
+              ) : null}
+            </Section>
+          )}
+          {waiting > 0 ? (
+            <Note icon="account-clock-outline">
+              {`${plural(waiting, 'lançamento aguarda', 'lançamentos aguardam')} aprovação. A conta aparece aqui quando for aprovada.`}
+            </Note>
+          ) : null}
+        </>
+      ) : payments.length === 0 ? (
+        <EmptyState icon="history" title="Nenhuma baixa ainda" message="Pagamentos e recebimentos registrados aparecem aqui, com a conta e o comprovante." />
+      ) : (
+        <Section title="Baixas">
+          <Group>
+            {payments.map((x) => {
+              const meta = PAYMENT_STATUS[x.status];
+              const account = app.accounts.find((a) => a.id === x.accountId);
+              return (
+                <ListRow
+                  key={x.id}
+                  icon={x.direction === 'pagar' ? 'cash-minus' : 'cash-plus'}
+                  title={
+                    <View style={styles.titleRow}>
+                      <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
+                        {x.direction === 'pagar' ? 'Pagamento' : 'Recebimento'} · {plural(x.items.length, 'parcela', 'parcelas')}
+                      </AppText>
+                      <AppText variant="bodyStrong" numeric>
+                        {formatCents(paymentTotal(x))}
+                      </AppText>
+                    </View>
+                  }
+                  subtitle={
+                    <View style={styles.titleRow}>
+                      <AppText variant="caption" tone="muted" style={styles.flex} numberOfLines={1}>
+                        {`${formatDate(x.paidAt)} · ${account?.name ?? 'Conta'} · ${METHOD_LABEL[x.method]}`}
+                      </AppText>
+                      <StatusText label={meta.label} tone={meta.tone} />
+                    </View>
+                  }
+                  onPress={() => router.push({ pathname: '/financeiro/parcela/[id]', params: { id: installmentId(x.items[0].entryId, x.items[0].index) } })}
+                />
+              );
+            })}
+          </Group>
+        </Section>
+      )}
+
+      <Section title="Cadastros">
+        <Group>
+          <ListRow icon="bank-outline" title="Contas e saldos" subtitle={plural(app.accounts.filter((a) => scopedOps.has(a.operationId)).length, 'conta', 'contas')} onPress={() => router.push('/financeiro/contas')} />
+          <ListRow icon="card-account-details-outline" title="Fornecedores e clientes" subtitle={plural(app.counterparties.filter((c) => scopedOps.has(c.operationId)).length, 'contato', 'contatos')} onPress={() => router.push('/financeiro/contatos')} />
+          <ListRow icon="shape-outline" title="Plano de contas" subtitle="Categorias e natureza de cada lançamento" onPress={() => router.push('/financeiro/categorias')} />
+        </Group>
+      </Section>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  grow: { flexGrow: 2 },
+  titleRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+});

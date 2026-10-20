@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../apps/mobile/src/db/schema.ts';
-import { insertInvite, insertLot, loadSnapshot, setLotTransfer, saveFarm, savePasture, setFarmBoundary, setLotLocation } from '../apps/mobile/src/db/repo.ts';
+import { insertInvite, insertLot, loadSnapshot, setLotTransfer, saveAccount, saveCategory, saveCounterparty, saveFarm, savePasture, savePayment, saveSupply, setFarmBoundary, setLotLocation, setLotPurchasePlan } from '../apps/mobile/src/db/repo.ts';
 import { legacyPastureId } from '../apps/mobile/src/domain/pasture.ts';
 
 // Real PostgreSQL execution in WASM. The Auth schema is a fixture, so these
@@ -53,9 +53,9 @@ test('SQLite upgrade preserves existing v2 lots and creates the durable outbox',
   db.exec("create table settings(key text primary key,value text); insert into settings values('sentinel','keep'); create table farms(id text primary key); create table lots(id text primary key); insert into lots values('existing'); create table invites(id text primary key); pragma user_version=2;");
   await migrate(sqliteAdapter(db));
   assert.equal(db.prepare("select value from settings where key='sentinel'").get().value, 'keep');
-  assert.equal(db.prepare('pragma user_version').get().user_version, 10);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 12);
   assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 0);
-  assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]', location: null, transfer: '{}', pasture_id: null });
+  assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]', location: null, transfer: '{}', pasture_id: null, purchase_plan: null });
   await migrate(sqliteAdapter(db)); // Reopening a migrated database is safe.
   db.close();
 });
@@ -87,7 +87,7 @@ test('SQLite v4 upgrade adds the farm boundary and lot location', async () => {
   db.exec("create table farms(id text primary key, name text, operation_id text, pasture_rent_cents integer, city text); insert into farms values('f','Fazenda','op',0,null); create table lots(id text primary key, gta_numbers text, invoice_numbers text); insert into lots values('l','[]','[]'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); create table invites(id text primary key); pragma user_version=4;");
   const adapter = sqliteAdapter(db);
   await migrate(adapter);
-  assert.equal(db.prepare('pragma user_version').get().user_version, 10);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 12);
   assert.equal(db.prepare('select payload from cloud_outbox').get().payload, 'keep');
   const ring = [[-54.6, -20.45], [-54.59, -20.45], [-54.59, -20.44], [-54.6, -20.45]];
   await setFarmBoundary(adapter, 'f', ring);
@@ -426,9 +426,61 @@ test('SQLite v8 upgrade adds the optional pasture outline and keeps the pastures
   await migrate(adapter);
   db.exec("alter table pastures drop column boundary; insert into pastures (id, operation_id, farm_id, name, created_at) values ('p', 'op', 'farm', 'Pasto 01', '2026-10-19'); pragma user_version=8;");
   await migrate(adapter);
-  assert.equal(db.prepare('pragma user_version').get().user_version, 10);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 12);
   const pasture = (await loadSnapshot(adapter)).pastures.find((p) => p.id === 'p');
   assert.deepEqual({ name: pasture.name, boundary: pasture.boundary }, { name: 'Pasto 01', boundary: null });
+  db.close();
+});
+
+test('SQLite v10 upgrade adds finance and stock tables, keeps entries and the outbox, and round-trips them', async () => {
+  const db = new DatabaseSync(':memory:');
+  const adapter = sqliteAdapter(db);
+  await migrate(adapter);
+  db.exec(`drop table financial_accounts; drop table categories; drop table counterparties; drop table supplies; drop table payments;
+    insert into cloud_outbox (id, kind, payload, created_at) values ('pending', 'save_entry', '{}', '2026-10-20');
+    insert into entries (id, kind, status, operation_id, farm_id, author_id, title, amount_cents, occurred_at, created_at, payload, history)
+      values ('old', 'despesa', 'aprovado', 'op', 'farm', 'u', 'Sal', 100, '2026-09-01', '2026-09-01', '{"installments":[{"dueDate":"2026-10-01","cents":100}]}', '[]');
+    pragma user_version=10;`);
+  await migrate(adapter);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 12);
+  assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 1);
+  assert.equal(db.prepare('select count(*) as n from entries').get().n, 1);
+  await saveAccount(adapter, { id: 'a', operationId: 'op', name: 'Banco', kind: 'corrente', bank: 'X', agency: '1', number: '2', openingBalanceCents: -500, openingDate: '2026-10-01', active: true, createdAt: '2026-10-01' });
+  await saveSupply(adapter, { id: 's', operationId: 'op', name: 'Sal', kind: 'sal', unit: 'saco', conversions: [{ unit: 't', factor: 40 }], minQuantity: 10, active: true, createdAt: '2026-10-01' });
+  await saveCategory(adapter, { id: 'c', operationId: 'op', name: 'Arrendamento', nature: 'custo_producao', active: true });
+  await saveCounterparty(adapter, { id: 'k', operationId: 'op', name: 'Casa do Campo', kind: 'fornecedor', document: '12.345.678/0001-90', contact: '', pixKey: '', notes: '', active: true, createdAt: '2026-10-01' });
+  const payment = { id: 'p', operationId: 'op', direction: 'pagar', accountId: 'a', paidAt: '2026-10-02', items: [{ entryId: 'old', index: 0, cents: 100 }],
+    interestCents: 1, fineCents: 2, discountCents: 0, method: 'pix', proof: 'E123', notes: '', status: 'efetivado', conflictReason: null, authorId: 'u',
+    createdAt: '2026-10-02T10:00:00.000Z', reversedBy: null, reversedAt: null, reverseReason: null };
+  await savePayment(adapter, payment);
+  await savePayment(adapter, { ...payment, status: 'estornado', reversedBy: 'u', reverseReason: 'Pix devolvido' });
+  const snapshot = await loadSnapshot(adapter);
+  assert.equal(snapshot.accounts[0].openingBalanceCents, -500);
+  assert.equal(snapshot.accounts[0].active, true);
+  assert.deepEqual(snapshot.supplies[0].conversions, [{ unit: 't', factor: 40 }]);
+  assert.equal(snapshot.categories[0].nature, 'custo_producao');
+  assert.equal(snapshot.counterparties[0].document, '12.345.678/0001-90');
+  assert.equal(snapshot.payments.length, 1);
+  assert.deepEqual({ status: snapshot.payments[0].status, items: snapshot.payments[0].items }, { status: 'estornado', items: payment.items });
+  await migrate(adapter);
+  db.close();
+});
+
+test('SQLite v11 upgrade adds the lot purchase plan, keeps old lots without one, and round-trips it', async () => {
+  const db = new DatabaseSync(':memory:');
+  const adapter = sqliteAdapter(db);
+  await migrate(adapter);
+  db.exec("alter table lots drop column purchase_plan; pragma user_version=11;");
+  const base = { id: 'old', code: '001', operationId: 'op', farmId: 'farm', managementGroup: 'Pasto', supplier: '', category: 'Bois', purchasedAt: '2026-10-01', headsPurchased: 10, entryWeightKg: 300, purchaseCents: 100, commissionCents: 0, freightCents: 0 };
+  db.prepare("insert into lots (id, code, operation_id, farm_id, management_group, supplier, category, purchased_at, heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents) values ('old','001','op','farm','P','','Bois','2026-10-01',10,300,100,0,0)").run();
+  await migrate(adapter);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 12);
+  assert.equal((await loadSnapshot(adapter)).lots[0].purchasePlan, null);
+  const plan = { parts: [{ kind: 'animais', counterparty: 'Vendedor', counterpartyId: null, installments: [{ dueDate: '2026-11-01', cents: 100 }] }] };
+  await setLotPurchasePlan(adapter, 'old', plan);
+  assert.deepEqual((await loadSnapshot(adapter)).lots[0].purchasePlan, plan);
+  await insertLot(adapter, { ...base, id: 'new', code: '002', purchasePlan: plan });
+  assert.deepEqual((await loadSnapshot(adapter)).lots.find((l) => l.id === 'new').purchasePlan, plan);
   db.close();
 });
 

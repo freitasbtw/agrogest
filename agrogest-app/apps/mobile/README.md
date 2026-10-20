@@ -47,9 +47,9 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
   de segunda aprovação (veja a observação abaixo).
 - **Dados de exemplo:** *Mais › Carregar dados de exemplo* (ou o atalho no Início vazio) acrescenta duas fazendas
   fictícias, com você como sócio, ao lado do que já foi cadastrado. *Remover dados de exemplo* tira só elas.
-- **Registrar:** pesagem (medida × estimada), despesa em 5 passos com parcelas e rateio (por cabeça, peso ou
+- **Registrar:** pesagem (medida × estimada), consumo de insumo, compra para o estoque, despesa em 5 passos com parcelas e rateio (por cabeça, peso ou
   manual), mortalidade, venda por arroba de carcaça e **importação de nota fiscal com IA simulada**.
-- **Pendências:** só o que pede ação (aprovar, conflitos, recusados, rascunhos, fila sem internet). O resto fica
+- **Pendências:** só o que pede ação (aprovar, conflitos, recusados, rascunhos, fila sem internet, contas vencidas ou a vencer em 3 dias, baixas em conflito e estoque baixo). O resto fica
   em *Histórico*.
 - **Ferramentas do protótipo** (em *Mais*): internet ligada/desligada, *Ver como outra pessoa* para testar
   aprovações, marca V1/V2 com prévia da abertura e *Apagar tudo deste aparelho*.
@@ -58,6 +58,65 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 > **Divergência dos requisitos:** o RF-16 de `docs/REQUISITOS_PRODUTO.md` pede segunda aprovação sempre, "mesmo no
 > caso de um único usuário". O protótipo, por pedido do produto, efetiva direto quando não existe ninguém que possa
 > aprovar (`requiresApproval` em `src/domain/approval.ts`). A validação de saldo continua valendo.
+
+## Estoque de insumos e financeiro (issues #45 e #46, fase 1)
+
+**Estoque.** Em *Mais › Estoque de insumos*, o sócio cadastra o insumo (sal, sal mineral, proteinado, ração,
+medicamento) com a unidade em que o saldo é controlado (ex.: saco) e as conversões da compra (ex.: 1 t = 40 sacos).
+A compra é uma *Despesa* com destino **Compra para o estoque**: os itens entram no estoque da fazenda e as parcelas
+viram contas a pagar, mas **nenhum custo vai para os lotes**. No dia a dia, *Registrar › Consumo de insumo* (qualquer
+pessoa da operação, inclusive funcionário) baixa o estoque e leva o custo aos lotes, rateado pela composição na data
+do consumo ou pela cabeça-dia de um período (ex.: 5 sacos na semana). Ajuste de inventário (contagem, perda) exige
+outro sócio; transferência entre fazendas da mesma operação sai pelo custo médio e chega quando aprovada. A tela de
+estoque mostra saldo, duração prevista pelo consumo dos últimos 30 dias e alerta de estoque mínimo (também em
+Pendências). Funcionário vê quantidades, nunca valores.
+
+**Financeiro (só sócios).** Em *Mais › Financeiro*: contas a pagar e a receber das fazendas do contexto, com
+situação (em aberto, vence hoje, vencida, paga em parte, paga), filtros por período, fornecedor e categoria, e
+seleção de várias parcelas para uma baixa só. A baixa registra conta, data, forma, juros, multa, desconto e o
+número do comprovante; o estorno pede motivo e não apaga nada. Contas financeiras com saldo inicial e extrato,
+plano de contas (padrão + categorias da operação, com natureza) e fornecedores e clientes, sugeridos ao digitar o
+nome na despesa e na venda. A venda ganhou o recebimento à vista ou a prazo. Parcelas vencidas e as que vencem em
+até 3 dias aparecem em Pendências e no início Gerencial; o aparelho agenda avisos locais 3 dias antes e no dia
+(`expo-notifications`; na web não há aviso, e push remoto fica para depois).
+
+**Compra do lote no financeiro.** Ao cadastrar um lote com valor de compra, o próximo passo é *Pagamento da
+compra*: para os animais, a comissão e o frete (cada um pode ir para uma pessoa diferente), informar se já foi pago
+(com a conta e a data, vira baixa), à vista numa data ou parcelado. As parcelas viram contas a pagar na categoria
+*Compra de animais* (natureza investimento). A compra **não entra nos custos do mês**: o valor já está no custo do lote
+e vira custo do resultado quando os animais são vendidos; no caixa, sai em cada pagamento. **Lotes antigos não viram
+conta sozinhos** (senão apareceriam como vencidos): a tela do lote mostra *Informar como a compra foi paga*. Depois
+de uma parcela paga, valores e parcelas da compra ficam travados (estorne a baixa para mudar); mudar o valor sem
+pagamentos descarta o plano, que é informado de novo. Transferência entre fazendas não gera conta.
+
+Como funciona por dentro:
+
+- **Contas a pagar e a receber não são copiadas**: são as parcelas dos lançamentos aprovados (despesa, nota
+  revisada, venda), com ID `lançamento:índice` (`obligations` em `src/domain/finance.ts`). Despesas antigas com
+  parcelas já aparecem em aberto, sem migração de dados. Lançamento pendente ainda não é conta.
+- **Saldo e custo do estoque também são derivados**: `stockLedger` (`src/domain/stock.ts`) reconstrói cada
+  insumo por fazenda em ordem de ocorrência, igual a `private.stock_replay` no servidor. O custo do consumo
+  (`derivedCents`/`derivedAllocations`) é calculado a cada leitura por `costEntries` e nunca é gravado.
+- **Resultado ≠ caixa**: a baixa muda o saldo da conta, nunca o custo; a compra para o estoque não entra nos custos
+  do mês nem dos lotes; o consumo entra. Aluguel simbólico continua fora do caixa.
+
+**Padrões adotados enquanto as questões abertas não são decididas** (cada um isolado para trocar fácil):
+
+| Padrão | Onde trocar |
+| --- | --- |
+| Custo médio ponderado por insumo e fazenda | `outflowValue` em `src/domain/stock.ts` e `private.stock_replay` |
+| Estoque controlado por fazenda (não por depósito) | chave `farmId` de `stockLedger` |
+| Perda de estoque fora do custo dos lotes | `LOSS_TO_LOTS` em `src/domain/stock.ts` |
+| Baixa por quem pagou, sem segunda aprovação, só sobre conta aprovada | `paymentConflict` e `register_payment` |
+| Aviso 3 dias antes e no dia, às 8 h, para todos os sócios | `ALERT_DAYS` e `ALERT_HOUR` em `src/domain/finance.ts` |
+| Contas financeiras pertencem à operação | `FinancialAccount.operationId` |
+| Comprovante como texto (nº de autenticação/ID do Pix) | o envio de arquivos ainda não existe |
+
+**Ainda não feito (próximas fases da #46):** anexo do comprovante,
+renegociação e cancelamento de parcela, transferência entre contas, aportes e retiradas de sócios, recorrências,
+cartão de crédito, caixa projetado, DRE, exportação, financiamentos, orçamento, conciliação OFX e importação da
+planilha. Hoje cada fazenda criada pelo app tem a própria operação, então a transferência de estoque entre fazendas
+só aparece quando uma operação tiver mais de uma fazenda.
 
 ## Visual
 

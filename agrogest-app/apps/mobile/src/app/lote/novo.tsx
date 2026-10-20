@@ -66,7 +66,12 @@ export default function NovoLoteScreen() {
       onSubmit={async (result) => {
         const lot = await app.createLot({ ...result, farmId: farm.id });
         haptics.success();
-        router.replace({ pathname: '/lote/[id]', params: { id: lot.id } });
+        // Com valor de compra, o próximo passo é dizer como ela foi paga (vira conta a pagar).
+        if (finance && lot.purchaseCents + lot.commissionCents + lot.freightCents > 0) {
+          router.replace({ pathname: '/lote/pagamento/[id]', params: { id: lot.id, novo: '1' } });
+        } else {
+          router.replace({ pathname: '/lote/[id]', params: { id: lot.id } });
+        }
       }}
     />
   );

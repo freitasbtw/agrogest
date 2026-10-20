@@ -31,6 +31,8 @@ export default function MaisScreen() {
   const scopedInvites = app.invites.filter((inv) => scopedOps.has(inv.operationId));
   const peopleLabel = plural(scopedInvites.length, 'convite pendente', 'convites pendentes');
   const mapped = app.visibleFarms.filter((f) => f.boundary).length;
+  const financeVisible = app.scopedFarms.some((f) => app.canSeeFinance(f.operationId));
+  const overdue = app.installments.filter((v) => v.openCents > 0 && v.daysToDue < 0).length;
   const farmSubtitle =
     app.visibleFarms.length === 0
       ? 'Crie a primeira fazenda'
@@ -90,6 +92,34 @@ export default function MaisScreen() {
               }
               onPress={() => router.push('/pessoas')}
             />
+          </Group>
+        </Section>
+        <Section title="Insumos e financeiro">
+          <Group>
+            <ListRow
+              icon="silo"
+              title="Estoque de insumos"
+              subtitle={
+                app.supplies.length === 0
+                  ? 'Sal, proteinado, ração: compra, consumo e saldo'
+                  : app.stock().some((s) => s.low)
+                    ? 'Há insumo com estoque baixo'
+                    : `${plural(app.supplies.filter((s) => s.active).length, 'insumo', 'insumos')} · saldo e duração`
+              }
+              onPress={() => router.push('/estoque')}
+            />
+            {financeVisible ? (
+              <ListRow
+                icon="cash-multiple"
+                title="Financeiro"
+                subtitle={
+                  overdue > 0
+                    ? `${plural(overdue, 'conta vencida', 'contas vencidas')} · contas a pagar e a receber`
+                    : 'Contas a pagar e a receber, baixas e saldos'
+                }
+                onPress={() => router.push('/financeiro')}
+              />
+            ) : null}
           </Group>
         </Section>
         <Section title="Registros">
