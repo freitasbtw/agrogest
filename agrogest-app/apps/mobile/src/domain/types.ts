@@ -121,6 +121,25 @@ export interface Lot {
   invoiceNumbers?: string[];
   /** Onde o lote está no mapa da fazenda, [lng, lat]. */
   location?: Position | null;
+  /**
+   * Como a compra é paga: parcelas de cada parte (animais, comissão, frete), que viram contas a
+   * pagar. Lotes antigos não têm: a compra só vira conta quando alguém informa o pagamento.
+   */
+  purchasePlan?: PurchasePlan | null;
+}
+
+export type PurchasePartKind = 'animais' | 'comissao' | 'frete';
+
+/** Uma parte da compra do lote, paga a quem a vendeu ou prestou o serviço. */
+export interface PurchasePart {
+  kind: PurchasePartKind;
+  counterparty: string;
+  counterpartyId: string | null;
+  installments: Installment[];
+}
+
+export interface PurchasePlan {
+  parts: PurchasePart[];
 }
 
 /** Parte de um custo apropriada a um lote. `basis` guarda a base usada: cabeças, kg ou %. */

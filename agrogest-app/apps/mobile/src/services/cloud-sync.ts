@@ -10,7 +10,8 @@ import type { Json } from './database.types';
 import { cloudTask } from './cloud-task';
 
 export type CloudCommandKind = 'create_farm' | 'update_farm' | 'create_pasture' | 'update_pasture' | 'create_lot' | 'update_lot' | 'update_farm_boundary' | 'update_pasture_boundary' | 'delete_pasture' | 'place_lot' | 'invite' | 'accept_invite' | 'cancel_invite' | 'save_entry' | 'decide_entry' | 'discard_entry'
-  | 'create_account' | 'update_account' | 'create_category' | 'save_counterparty' | 'register_payment' | 'reverse_payment' | 'create_supply' | 'update_supply';
+  | 'create_account' | 'update_account' | 'create_category' | 'save_counterparty' | 'register_payment' | 'reverse_payment' | 'create_supply' | 'update_supply'
+  | 'set_lot_payment_plan';
 export interface CloudCommand { id: string; kind: CloudCommandKind; payload: Record<string, unknown>; error: string | null }
 type CommandRow = Omit<CloudCommand, 'payload'> & { payload: string };
 type Workspace = repo.CloudWorkspace;

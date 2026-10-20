@@ -194,13 +194,20 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
      FROM pastures ORDER BY name`,
   );
   const lots = await db.getAllAsync<
-    Omit<Lot, 'gtaNumbers' | 'invoiceNumbers' | 'location' | 'transfer'> & { gtaNumbers: string; invoiceNumbers: string; location: string | null; transfer: string }
+    Omit<Lot, 'gtaNumbers' | 'invoiceNumbers' | 'location' | 'transfer' | 'purchasePlan'> & {
+      gtaNumbers: string;
+      invoiceNumbers: string;
+      location: string | null;
+      transfer: string;
+      purchasePlan: string | null;
+    }
   >(
     `SELECT id, code, operation_id AS operationId, farm_id AS farmId, management_group AS managementGroup,
        supplier, category, purchased_at AS purchasedAt, heads_purchased AS headsPurchased,
        entry_weight_kg AS entryWeightKg, purchase_cents AS purchaseCents,
        commission_cents AS commissionCents, freight_cents AS freightCents,
-       gta_numbers AS gtaNumbers, invoice_numbers AS invoiceNumbers, location, transfer, pasture_id AS pastureId
+       gta_numbers AS gtaNumbers, invoice_numbers AS invoiceNumbers, location, transfer, pasture_id AS pastureId,
+       purchase_plan AS purchasePlan
      FROM lots ORDER BY code`,
   );
   const entryRows = await db.getAllAsync<EntryRow>('SELECT * FROM entries ORDER BY created_at DESC');
@@ -248,6 +255,7 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
       invoiceNumbers: JSON.parse(lot.invoiceNumbers),
       location: lot.location ? JSON.parse(lot.location) : null,
       transfer: JSON.parse(lot.transfer || '{}'),
+      purchasePlan: lot.purchasePlan ? JSON.parse(lot.purchasePlan) : null,
     })),
     entries: entryRows.map(rowToEntry),
     invites: invites.map((i) => ({ ...i, context: i.context ? JSON.parse(i.context) : undefined })),
@@ -357,8 +365,9 @@ export async function setPastureBoundary(db: SQLiteDatabase, pastureId: string, 
 export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
   await db.runAsync(
     `INSERT INTO lots (id, code, operation_id, farm_id, management_group, supplier, category, purchased_at,
-       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents, gta_numbers, invoice_numbers, location, transfer, pasture_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents, gta_numbers, invoice_numbers, location, transfer, pasture_id,
+       purchase_plan)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       l.id,
       l.code,
@@ -378,8 +387,14 @@ export async function insertLot(db: SQLiteDatabase, l: Lot): Promise<void> {
       l.location ? JSON.stringify(l.location) : null,
       JSON.stringify(l.transfer ?? {}),
       l.pastureId ?? null,
+      l.purchasePlan ? JSON.stringify(l.purchasePlan) : null,
     ],
   );
+}
+
+/** Como a compra do lote é paga; `null` apaga (lote sem pagamento informado). */
+export async function setLotPurchasePlan(db: SQLiteDatabase, lotId: string, plan: Lot['purchasePlan']): Promise<void> {
+  await db.runAsync('UPDATE lots SET purchase_plan = ? WHERE id = ?', [plan ? JSON.stringify(plan) : null, lotId]);
 }
 
 /** Corrige os dados de raiz do lote. Fazenda e operação não mudam: os lançamentos dependem delas. */

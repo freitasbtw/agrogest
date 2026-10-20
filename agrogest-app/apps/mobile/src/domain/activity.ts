@@ -161,6 +161,14 @@ export function describeActivity(item: ActivityItem): ActivityText {
       return { action: 'criou a categoria', object: s.name ?? null, detail: null, icon: 'shape-outline', tone: 'neutral' };
     case 'save_counterparty':
       return { action: 'salvou o contato', object: s.name ?? null, detail: null, icon: 'card-account-details-outline', tone: 'neutral' };
+    case 'set_lot_payment_plan':
+      return {
+        action: s.cleared ? 'tirou o pagamento da compra do lote' : 'informou o pagamento da compra do lote',
+        object: s.code ? `Origem ${s.code}` : null,
+        detail: null,
+        icon: 'cash-check',
+        tone: 'neutral',
+      };
     case 'register_payment': {
       const receiving = s.paymentDirection === 'receber';
       return {

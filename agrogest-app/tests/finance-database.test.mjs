@@ -195,3 +195,68 @@ test('finance base: registry, payments, conflicts, reversals and the employee pr
     assert.equal((await workspace(employee)).activity.some((a) => ['register_payment', 'create_account', 'save_counterparty'].includes(a.kind)), false);
   });
 });
+
+test('lot purchase: the informed payment plan becomes payables; values are locked once paid', async (t) => {
+  const lotId = randomUUID();
+  const lotPayload = { id: lotId, operationId: operation, farmId: farm, code: 'C24', managementGroup: 'Pasto', supplier: 'Fazenda Boa Esperança', category: 'Novilhas',
+    purchasedAt: '2026-10-01', headsPurchased: 10, entryWeightKg: 250, purchaseCents: 2_000_000, commissionCents: 50_000, freightCents: 0 };
+  const plan = { parts: [
+    { kind: 'animais', counterparty: 'Fazenda Boa Esperança', counterpartyId: null, installments: [{ dueDate: '2026-10-01', cents: 1_000_000 }, { dueDate: '2026-11-01', cents: 1_000_000 }] },
+    { kind: 'comissao', counterparty: 'Corretor', counterpartyId: null, installments: [{ dueDate: '2026-10-01', cents: 50_000 }] },
+  ] };
+  const setPlan = (user, next, previous = null) => command(user, 'set_lot_payment_plan', { id: lotId, operationId: operation, plan: next, previous });
+  const payLot = (index, cents) => command(alice, 'register_payment', { id: randomUUID(), operationId: operation, direction: 'pagar', accountId: account,
+    paidAt: '2026-10-15', items: [{ entryId: lotId, index, cents }], interestCents: 0, fineCents: 0, discountCents: 0, method: 'pix', proof: '', notes: '' });
+
+  await t.test('the plan is set apart from the lot, by a partner, and must close each part', async () => {
+    // The account rules test left the account inactive.
+    const current = (await workspace(alice)).financialAccounts.find((a) => a.id === account);
+    const { id: _id, operationId: _op, createdAt: _at, ...previous } = current;
+    await command(alice, 'update_account', { ...previous, id: account, operationId: operation, active: true, previous });
+    await assert.rejects(command(alice, 'create_lot', { ...lotPayload, id: randomUUID(), code: 'X1', purchasePlan: plan }), /depois de cadastrar/);
+    await command(alice, 'create_lot', lotPayload);
+    // An old lot (no plan) is not a payable: paying it finds nothing.
+    assert.match((await payLot(0, 1)).conflictReason, /não encontrada/);
+    await assert.rejects(setPlan(employee, plan), /exclusivo dos sócios/);
+    await assert.rejects(setPlan(alice, { parts: plan.parts.slice(0, 1) }), /todas as partes/);
+    await assert.rejects(setPlan(alice, { parts: [plan.parts[0], { ...plan.parts[1], installments: [{ dueDate: '2026-10-01', cents: 49_999 }] }] }), /fechar o valor/);
+    const saved = await setPlan(alice, plan);
+    assert.deepEqual(saved.purchasePlan, plan);
+    await assert.rejects(setPlan(alice, plan, null), /mudou em outro aparelho/);
+    assert.equal((await workspace(employee)).lots.find((l) => l.id === lotId).purchasePlan, undefined);
+    assert.deepEqual((await workspace(alice)).lots.find((l) => l.id === lotId).purchasePlan, plan);
+  });
+
+  let paid;
+  await t.test('installments are paid like any payable, in the fixed order animals, commission, freight', async () => {
+    paid = await payLot(0, 1_000_000);
+    assert.equal(paid.status, 'efetivado');
+    assert.equal((await payLot(2, 50_000)).status, 'efetivado');
+    assert.match((await payLot(1, 1_000_001)).conflictReason, /compra da Origem C24 tem R\$ 10\.000,00 em aberto/);
+    assert.match((await payLot(0, 1)).conflictReason, /já foi quitada/);
+    await assert.rejects(setPlan(alice, null, plan), /já tem pagamentos/);
+  });
+
+  await t.test('purchase values are locked while paid; after reversals, a change drops the plan', async () => {
+    const lot = (await workspace(alice)).lots.find((l) => l.id === lotId);
+    const previous = { ...lot };
+    await assert.rejects(command(alice, 'update_lot', { ...lot, purchaseCents: 2_100_000, previous }), /já tem pagamentos/);
+    for (const x of (await workspace(alice)).payments.filter((p) => p.status === 'efetivado' && p.items[0].entryId === lotId)) {
+      await command(alice, 'reverse_payment', { id: x.id, operationId: operation, reason: 'Valor errado' });
+    }
+    const updated = await command(alice, 'update_lot', { ...lot, purchaseCents: 2_100_000, previous });
+    assert.equal(updated.purchasePlan, undefined);
+    assert.equal(updated.purchaseCents, 2_100_000);
+    // Editing other fields keeps the plan.
+    const withPlan = await setPlan(alice, { parts: [{ ...plan.parts[0], installments: [{ dueDate: '2026-10-01', cents: 2_100_000 }] }, plan.parts[1]] });
+    const renamed = await command(alice, 'update_lot', { ...withPlan, code: 'C24B', previous: { ...withPlan } });
+    assert.equal(renamed.purchasePlan.parts.length, 2);
+  });
+
+  await t.test('activity shows the plan to partners only, without values', async () => {
+    const item = (await workspace(alice)).activity.find((a) => a.kind === 'set_lot_payment_plan');
+    assert.equal(item.subject.code, 'C24B');
+    assert.equal(item.farmId, farm);
+    assert.equal((await workspace(employee)).activity.some((a) => a.kind === 'set_lot_payment_plan'), false);
+  });
+});

@@ -49,7 +49,7 @@ export function InstallmentRow({
   selected?: boolean;
   onPress?: () => void;
 }) {
-  const parcel = view.count > 1 ? ` · ${view.index + 1}/${view.count}` : '';
+  const parcel = view.count > 1 ? ` · ${view.position}/${view.count}` : '';
   return (
     <ListRow
       icon={view.direction === 'pagar' ? 'cash-minus' : 'cash-plus'}

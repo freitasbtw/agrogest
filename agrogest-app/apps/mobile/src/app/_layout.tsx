@@ -123,6 +123,7 @@ function RootStack() {
         <Stack.Screen name="lote/[id]" options={{ title: '' }} />
         <Stack.Screen name="lote/transferir/[id]" options={{ title: 'Transferir lote' }} />
         <Stack.Screen name="lote/editar/[id]" options={{ title: 'Editar lote' }} />
+        <Stack.Screen name="lote/pagamento/[id]" options={{ title: 'Pagamento da compra' }} />
         <Stack.Screen name="lancamento/[id]" options={{ title: '' }} />
         <Stack.Screen name="novo/pesagem" options={{ title: 'Pesagem' }} />
         <Stack.Screen name="novo/manejo" options={{ title: 'Mudança de pasto' }} />

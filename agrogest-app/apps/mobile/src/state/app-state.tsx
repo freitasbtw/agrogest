@@ -17,7 +17,9 @@ import {
   accountErrors,
   DEFAULT_CATEGORIES,
   installmentViews,
+  lotHasPayments,
   paymentConflict,
+  purchasePlanError,
   paymentErrors,
   SETTLING,
   type AccountInput,
@@ -57,6 +59,8 @@ import type {
   Operation,
   Pasture,
   Payment,
+  PaymentMethod,
+  PurchasePlan,
   Supply,
   User,
 } from '@/domain/types';
@@ -88,6 +92,14 @@ export type LotInput = Omit<Lot, 'id' | 'operationId'>;
 /** Fazenda fica fixa: pesagens, vendas e rateios do lote pertencem a ela. */
 export type LotEditInput = Omit<Lot, 'id' | 'operationId' | 'farmId'>;
 export type InviteInput = Pick<Invite, 'operationId' | 'name' | 'contact' | 'role' | 'sharePct'>;
+/** Parcela da compra do lote que já foi paga no ato: vira uma baixa junto com o plano. */
+export interface PaidAtPurchase {
+  index: number;
+  accountId: string;
+  paidAt: string;
+  method: PaymentMethod;
+}
+
 export type CounterpartyInput = Pick<Counterparty, 'name' | 'kind' | 'document' | 'contact' | 'pixKey' | 'notes' | 'active'>;
 
 type EntryRef = Pick<Entry, 'authorId' | 'operationId' | 'kind'>;
@@ -251,6 +263,13 @@ interface AppContextValue {
   registerPayment: (input: PaymentInput) => Promise<Payment>;
   /** Estorna uma baixa efetivada ou descarta uma em conflito. Nada é apagado. */
   reversePayment: (paymentId: string, reason: string) => Promise<void>;
+  /**
+   * Informa como a compra do lote é paga: as parcelas viram contas a pagar e as já pagas viram
+   * baixas. Só sócio; travado depois que alguma parcela foi paga.
+   */
+  setLotPurchasePlan: (lotId: string, plan: PurchasePlan, paid: PaidAtPurchase[]) => Promise<void>;
+  /** A compra do lote já tem baixa (efetivada ou na fila)? Então valores e parcelas ficam travados. */
+  lotPurchasePaid: (lotId: string) => boolean;
   setOnline: (online: boolean) => Promise<void>;
   setReduceMotion: (value: boolean) => Promise<void>;
   sync: () => Promise<void>;
@@ -400,8 +419,10 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     payments,
     today,
     categories,
+    lots.filter((l) => financeOperationIds.has(l.operationId)),
   );
   const installments = allInstallments.filter((v) => scopedFarmIds.has(v.farmId));
+  const financeLots = lots.filter((l) => financeOperationIds.has(l.operationId));
   const timelines = lotTimelines(visibleLots, visibleEntries, pastureName);
   /** Status que já contam ou vão contar: o app valida antes do servidor, como no lote. */
   const binding: Entry['status'][] = [...RESERVING, 'aguardando_envio'];
@@ -770,15 +791,28 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         input.pastureId && input.pastureId === current.pastureId
           ? pastures.find((p) => p.id === input.pastureId)
           : activePasture(current.farmId, input.pastureId);
-      const lot: Lot = { ...current, ...input, managementGroup: pasture?.name ?? input.managementGroup };
+      const valuesChanged =
+        input.purchaseCents !== current.purchaseCents || input.commissionCents !== current.commissionCents || input.freightCents !== current.freightCents;
+      if (current.purchasePlan && valuesChanged && lotHasPayments(lotId, snapshot.payments)) {
+        throw new Error('A compra deste lote já tem pagamentos. Estorne-os antes de mudar os valores da compra.');
+      }
+      // O plano deixa de fechar com os valores novos: o servidor o descarta, e o aparelho também.
+      const purchasePlan = current.purchasePlan && valuesChanged ? null : (current.purchasePlan ?? null);
+      const lot: Lot = { ...current, ...input, purchasePlan, managementGroup: pasture?.name ?? input.managementGroup };
       // Entrada, cabeças ou pasto de entrada não podem contradizer as movimentações já feitas.
       const conflict = pastureConflict(lot, entries, null, binding, pastureName);
       if (conflict) throw new Error(`${conflict} Revise as movimentações do lote antes de mudar a entrada.`);
       if (cloudEnabled) {
-        await persistCloud('update_lot', { ...lot, previous: { ...current } }, () => repo.updateLot(db, lot));
+        const { purchasePlan: _plan, ...payload } = lot;
+        const { purchasePlan: _previousPlan, ...previous } = current;
+        await persistCloud('update_lot', { ...payload, previous }, async () => {
+          await repo.updateLot(db, lot);
+          await repo.setLotPurchasePlan(db, lot.id, purchasePlan);
+        });
         return;
       }
       await repo.updateLot(db, lot);
+      await repo.setLotPurchasePlan(db, lot.id, purchasePlan);
       await reload();
     },
     createPasture: async (farmId, input) => {
@@ -1136,7 +1170,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         reverseReason: null,
       };
       // Aqui o aparelho já recusa o que não cabe, inclusive somando as baixas ainda na fila.
-      const conflict = paymentConflict(payment, entries, snapshot.payments);
+      const conflict = paymentConflict(payment, entries, snapshot.payments, undefined, financeLots);
       if (conflict) throw new Error(conflict);
       if (cloudEnabled) {
         const { status: _s, conflictReason: _c, authorId: _a, createdAt: _t, reversedBy: _rb, reversedAt: _ra, reverseReason: _rr, ...payload } = payment;
@@ -1167,6 +1201,69 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         return;
       }
       await repo.savePayment(db, next);
+      await reload();
+    },
+    lotPurchasePaid: (lotId) => lotHasPayments(lotId, snapshot.payments),
+    setLotPurchasePlan: async (lotId, plan, paid) => {
+      const current = lots.find((l) => l.id === lotId);
+      if (!current) throw new Error('Lote não encontrado.');
+      requirePartner(current.operationId, 'informar o pagamento da compra');
+      if (current.purchasePlan && lotHasPayments(lotId, snapshot.payments)) {
+        throw new Error('A compra deste lote já tem pagamentos. Estorne-os antes de mudar as parcelas.');
+      }
+      const failure = purchasePlanError(current, plan);
+      if (failure) throw new Error(failure);
+      const next: Lot = { ...current, purchasePlan: plan };
+      // As parcelas pagas no ato viram baixas, validadas como qualquer outra.
+      const now = nowISO();
+      const settled: Payment[] = [];
+      for (const item of paid) {
+        const obligation = installmentViews([], [], today, categories, [next]).find((o) => o.index === item.index);
+        if (!obligation) throw new Error('Parcela da compra não encontrada.');
+        const payment: Payment = {
+          id: randomUUID(),
+          operationId: current.operationId,
+          direction: 'pagar',
+          accountId: item.accountId,
+          paidAt: item.paidAt,
+          items: [{ entryId: lotId, index: item.index, cents: obligation.cents }],
+          interestCents: 0,
+          fineCents: 0,
+          discountCents: 0,
+          method: item.method,
+          proof: '',
+          notes: 'Pago no ato da compra',
+          status: cloudEnabled ? 'aguardando_envio' : 'efetivado',
+          conflictReason: null,
+          authorId: user.id,
+          createdAt: now,
+          reversedBy: null,
+          reversedAt: null,
+          reverseReason: null,
+        };
+        const formError = paymentErrors(payment, snapshot.accounts, today);
+        if (formError) throw new Error(formError);
+        settled.push(payment);
+      }
+      if (cloudEnabled) {
+        await cloudTransaction(db, async () => {
+          await repo.setLotPurchasePlan(db, lotId, plan);
+          await enqueue(db, 'set_lot_payment_plan', { id: lotId, operationId: current.operationId, plan, previous: current.purchasePlan ?? null });
+          for (const payment of settled) {
+            await repo.savePayment(db, payment);
+            const { status: _s, conflictReason: _c, authorId: _a, createdAt: _t, reversedBy: _rb, reversedAt: _ra, reverseReason: _rr, ...payload } = payment;
+            await enqueue(db, 'register_payment', payload);
+          }
+        });
+        setPendingCommands((await queuedCommands(db)).length);
+        await reload();
+        await runSync();
+        return;
+      }
+      await db.withTransactionAsync(async () => {
+        await repo.setLotPurchasePlan(db, lotId, plan);
+        for (const payment of settled) await repo.savePayment(db, payment);
+      });
       await reload();
     },
     setOnline: async (next) => {

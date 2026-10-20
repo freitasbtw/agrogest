@@ -9,10 +9,13 @@ import type {
   FinancialAccount,
   Installment,
   LedgerCategory,
+  Lot,
   Payment,
   PaymentDirection,
   PaymentMethod,
   PaymentStatus,
+  PurchasePartKind,
+  PurchasePlan,
 } from './types';
 
 /**
@@ -29,6 +32,7 @@ export const DEFAULT_CATEGORIES: LedgerCategory[] = [
   { id: 'cat-combustivel', name: 'Combustível', nature: 'custo_producao' },
   { id: 'cat-frete', name: 'Frete', nature: 'custo_producao' },
   { id: 'cat-estoque', name: 'Compra de insumos para estoque', nature: 'aquisicao_estoque' },
+  { id: 'cat-animais', name: 'Compra de animais', nature: 'investimento' },
   { id: 'cat-administrativas', name: 'Despesas administrativas', nature: 'despesa_administrativa' },
   { id: 'cat-impostos', name: 'Impostos e taxas', nature: 'imposto' },
   { id: 'cat-investimentos', name: 'Máquinas, benfeitorias e equipamentos', nature: 'investimento' },
@@ -39,6 +43,59 @@ export const DEFAULT_CATEGORIES: LedgerCategory[] = [
 
 export const STOCK_CATEGORY_ID = 'cat-estoque';
 export const SALE_CATEGORY_ID = 'cat-venda-animais';
+export const LIVESTOCK_CATEGORY_ID = 'cat-animais';
+
+export const PART_LABEL: Record<PurchasePartKind, string> = {
+  animais: 'Animais',
+  comissao: 'Comissão',
+  frete: 'Frete',
+};
+
+const PART_TITLE: Record<PurchasePartKind, string> = {
+  animais: 'Compra de animais',
+  comissao: 'Comissão da compra',
+  frete: 'Frete da compra',
+};
+
+export const PURCHASE_PARTS: PurchasePartKind[] = ['animais', 'comissao', 'frete'];
+
+/** Valor de cada parte da compra do lote, em centavos. */
+export function purchasePartCents(lot: Pick<Lot, 'purchaseCents' | 'commissionCents' | 'freightCents'>, kind: PurchasePartKind): number {
+  return kind === 'animais' ? lot.purchaseCents : kind === 'comissao' ? lot.commissionCents : lot.freightCents;
+}
+
+/**
+ * Parcelas do plano em ordem fixa (animais, comissão, frete; e as parcelas de cada um). O índice
+ * nessa ordem identifica a conta a pagar (`lote:índice`), como as parcelas de uma despesa.
+ */
+export function planInstallments(plan: PurchasePlan): { kind: PurchasePartKind; counterparty: string; counterpartyId: string | null; installment: Installment }[] {
+  return PURCHASE_PARTS.flatMap((kind) => {
+    const part = plan.parts.find((p) => p.kind === kind);
+    return part ? part.installments.map((installment) => ({ kind, counterparty: part.counterparty, counterpartyId: part.counterpartyId, installment })) : [];
+  });
+}
+
+/** O plano fecha cada parte da compra do lote? Sem parte para valor zero, até 60 parcelas cada. */
+export function purchasePlanError(lot: Pick<Lot, 'purchaseCents' | 'commissionCents' | 'freightCents'>, plan: PurchasePlan): string | null {
+  const kinds = plan.parts.map((p) => p.kind);
+  if (new Set(kinds).size !== kinds.length) return 'Cada parte da compra aparece uma vez só.';
+  for (const kind of PURCHASE_PARTS) {
+    const cents = purchasePartCents(lot, kind);
+    const part = plan.parts.find((p) => p.kind === kind);
+    if (cents > 0 && !part) return `Informe o pagamento ${kind === 'animais' ? 'dos animais' : kind === 'comissao' ? 'da comissão' : 'do frete'}.`;
+    if (cents === 0 && part) return `${PART_LABEL[kind]} não tem valor no lote.`;
+    if (!part) continue;
+    if (part.installments.length === 0 || part.installments.length > 60) return `${PART_LABEL[kind]}: de 1 a 60 parcelas.`;
+    if (part.installments.some((i) => !/^\d{4}-\d{2}-\d{2}$/.test(i.dueDate) || !Number.isInteger(i.cents) || i.cents <= 0)) {
+      return `${PART_LABEL[kind]}: confira as datas e os valores das parcelas.`;
+    }
+    if (part.installments.reduce((acc, i) => acc + i.cents, 0) !== cents) {
+      return `${PART_LABEL[kind]}: as parcelas precisam somar ${formatCents(cents)}.`;
+    }
+    if (part.counterparty.length > 150) return 'Use até 150 caracteres no nome.';
+  }
+  return null;
+}
 
 export const NATURE_LABEL: Record<CategoryNature, string> = {
   custo_producao: 'Custo de produção',
@@ -102,6 +159,8 @@ export interface Obligation {
   id: string;
   entryId: string;
   index: number;
+  /** Posição dentro do grupo de parcelas (1 de 3), para exibir. */
+  position: number;
   count: number;
   direction: PaymentDirection;
   operationId: string;
@@ -137,8 +196,35 @@ export function saleInstallments(entry: Extract<Entry, { kind: 'venda' }>): Inst
  * para o estoque), notas fiscais revisadas e vendas. Uma obrigação por fato (RN-05); despesas
  * antigas com parcelas entram aqui sem cópia nem migração de dados.
  */
-export function obligations(entries: Entry[], categories: LedgerCategory[] = DEFAULT_CATEGORIES): Obligation[] {
+export function obligations(entries: Entry[], categories: LedgerCategory[] = DEFAULT_CATEGORIES, lots: Lot[] = []): Obligation[] {
   const result: Obligation[] = [];
+  // Compra do lote com o pagamento informado. Lote antigo, sem plano, não vira conta sozinho.
+  const livestock = categories.find((c) => c.id === LIVESTOCK_CATEGORY_ID);
+  for (const lot of lots) {
+    if (!lot.purchasePlan) continue;
+    const list = planInstallments(lot.purchasePlan);
+    list.forEach((item, index) => {
+      const sameKind = list.filter((x) => x.kind === item.kind);
+      result.push({
+        id: installmentId(lot.id, index),
+        entryId: lot.id,
+        index,
+        position: sameKind.indexOf(item) + 1,
+        count: sameKind.length,
+        direction: 'pagar',
+        operationId: lot.operationId,
+        farmId: lot.farmId,
+        title: `${PART_TITLE[item.kind]} · Origem ${lot.code}`,
+        counterparty: item.counterparty,
+        counterpartyId: item.counterpartyId,
+        categoryId: livestock?.id ?? null,
+        categoryName: livestock?.name ?? 'Compra de animais',
+        occurredAt: lot.purchasedAt,
+        dueDate: item.installment.dueDate,
+        cents: item.installment.cents,
+      });
+    });
+  }
   for (const entry of entries) {
     if (entry.status !== 'aprovado') continue;
     let direction: PaymentDirection;
@@ -175,6 +261,7 @@ export function obligations(entries: Entry[], categories: LedgerCategory[] = DEF
         id: installmentId(entry.id, index),
         entryId: entry.id,
         index,
+        position: index + 1,
         count: installments.length,
         direction,
         operationId: entry.operationId,
@@ -242,9 +329,10 @@ export function installmentViews(
   payments: Payment[],
   today: string,
   categories: LedgerCategory[] = DEFAULT_CATEGORIES,
+  lots: Lot[] = [],
 ): InstallmentView[] {
   const settled = settledByInstallment(payments);
-  return obligations(entries, categories).map((o) => {
+  return obligations(entries, categories, lots).map((o) => {
     const paidCents = Math.min(o.cents, settled.get(o.id) ?? 0);
     return {
       ...o,
@@ -296,23 +384,32 @@ export function paymentConflict(
   entries: Entry[],
   payments: Payment[],
   statuses: PaymentStatus[] = SETTLING,
+  lots: Lot[] = [],
 ): string | null {
   const settled = settledByInstallment(payments.filter((p) => p.id !== payment.id), statuses);
-  const all = obligations(entries);
+  const all = obligations(entries, DEFAULT_CATEGORIES, lots);
   for (const item of payment.items) {
     const entry = entries.find((e) => e.id === item.entryId);
-    if (!entry || entry.operationId !== payment.operationId) return 'A conta não pertence a esta operação.';
-    if (entry.status !== 'aprovado') return `"${entry.title}" ainda não foi aprovada. A baixa só vale para conta aprovada.`;
+    const lot = entry ? undefined : lots.find((l) => l.id === item.entryId);
+    const owner = entry ?? lot;
+    if (!owner || owner.operationId !== payment.operationId) return 'A conta não pertence a esta operação.';
+    if (entry && entry.status !== 'aprovado') return `"${entry.title}" ainda não foi aprovada. A baixa só vale para conta aprovada.`;
     const obligation = all.find((o) => o.entryId === item.entryId && o.index === item.index);
     if (!obligation || obligation.direction !== payment.direction) return 'Parcela não encontrada.';
+    const title = obligation.title;
     const open = obligation.cents - (settled.get(obligation.id) ?? 0);
     if (item.cents > open) {
       return open <= 0
-        ? `A parcela ${item.index + 1} de "${entry.title}" já foi quitada, talvez em outro aparelho.`
-        : `A parcela ${item.index + 1} de "${entry.title}" tem ${formatCents(open)} em aberto; a baixa pede ${formatCents(item.cents)}.`;
+        ? `A parcela ${obligation.position} de "${title}" já foi quitada, talvez em outro aparelho.`
+        : `A parcela ${obligation.position} de "${title}" tem ${formatCents(open)} em aberto; a baixa pede ${formatCents(item.cents)}.`;
     }
   }
   return null;
+}
+
+/** Baixas que já quitam alguma parcela da compra do lote (efetivadas ou na fila). */
+export function lotHasPayments(lotId: string, payments: Payment[]): boolean {
+  return payments.some((p) => SETTLING.includes(p.status) && p.items.some((i) => i.entryId === lotId));
 }
 
 /** Sinal da baixa no caixa: recebimento entra, pagamento sai. */
@@ -392,7 +489,7 @@ export function dueAlerts(views: InstallmentView[], today: string, limit = 60): 
         id: `${v.id}:${days}`,
         date,
         title: days === 0 ? `${verb} hoje: ${formatCents(v.openCents)}` : `${verb} em ${days} dias: ${formatCents(v.openCents)}`,
-        body: `${v.title}${v.count > 1 ? ` · parcela ${v.index + 1}/${v.count}` : ''}${v.counterparty ? ` · ${v.counterparty}` : ''} · vence ${formatDate(v.dueDate)}`,
+        body: `${v.title}${v.count > 1 ? ` · parcela ${v.position}/${v.count}` : ''}${v.counterparty ? ` · ${v.counterparty}` : ''} · vence ${formatDate(v.dueDate)}`,
       });
     }
   }

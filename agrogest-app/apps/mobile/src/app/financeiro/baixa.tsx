@@ -96,7 +96,7 @@ export default function BaixaScreen() {
           <Card key={v.id} style={styles.card}>
             <AppText variant="bodyStrong">
               {v.title}
-              {v.count > 1 ? ` · ${v.index + 1}/${v.count}` : ''}
+              {v.count > 1 ? ` · ${v.position}/${v.count}` : ''}
             </AppText>
             <AppText variant="caption" tone="muted">
               {[v.counterparty || null, dueText(v), `${formatCents(v.openCents)} em aberto`].filter(Boolean).join(' · ')}

@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { LEGACY_DEFAULT_PASTURE, legacyPastureId } from '@/domain/pasture';
 
 /** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 
 const TABLES = [
   'users', 'operations', 'memberships', 'farms', 'pastures', 'lots', 'entries', 'invites', 'activity',
@@ -49,6 +49,11 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       // v11: financeiro (contas, plano de contas, contatos, baixas) e insumos do estoque.
       // As contas a pagar e o saldo do estoque vêm dos lançamentos, que não mudam.
       if (version < 11) await db.execAsync(FINANCE_AND_STOCK);
+      // v12: como a compra do lote é paga (parcelas por parte); lotes antigos ficam sem.
+      if (version < 12) {
+        const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(lots)');
+        if (!columns.some((c) => c.name === 'purchase_plan')) await db.execAsync('ALTER TABLE lots ADD COLUMN purchase_plan TEXT');
+      }
       await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     });
     return;
@@ -93,7 +98,8 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       invoice_numbers TEXT NOT NULL DEFAULT '[]',
       location TEXT,
       transfer TEXT NOT NULL DEFAULT '{}',
-      pasture_id TEXT
+      pasture_id TEXT,
+      purchase_plan TEXT
     );
     CREATE TABLE entries (
       id TEXT PRIMARY KEY NOT NULL,

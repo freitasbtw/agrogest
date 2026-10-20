@@ -67,7 +67,7 @@ export default function ParcelaScreen() {
       <View style={styles.head}>
         <AppText variant="caption" tone="muted">
           {view.direction === 'pagar' ? 'Conta a pagar' : 'Conta a receber'}
-          {view.count > 1 ? ` · parcela ${view.index + 1} de ${view.count}` : ''}
+          {view.count > 1 ? ` · parcela ${view.position} de ${view.count}` : ''}
         </AppText>
         <AppText variant="title">{view.title}</AppText>
         <StatusText label={STATE_LABEL[view.state]} tone={STATE_TONE[view.state]} />
@@ -85,7 +85,11 @@ export default function ParcelaScreen() {
         {farm ? <KV label="Fazenda" value={farm.name} /> : null}
       </Card>
       <Group>
-        <ListRow icon="file-document-outline" title="Ver o lançamento" subtitle="Aprovação, rateio e histórico" onPress={() => router.push({ pathname: '/lancamento/[id]', params: { id: view.entryId } })} />
+        {app.lotSummary(view.entryId) ? (
+          <ListRow icon="cow" title="Ver o lote" subtitle="Dados e pagamento da compra" onPress={() => router.push({ pathname: '/lote/[id]', params: { id: view.entryId } })} />
+        ) : (
+          <ListRow icon="file-document-outline" title="Ver o lançamento" subtitle="Aprovação, rateio e histórico" onPress={() => router.push({ pathname: '/lancamento/[id]', params: { id: view.entryId } })} />
+        )}
       </Group>
 
       <Section title="Baixas">

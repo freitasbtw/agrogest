@@ -80,6 +80,15 @@ nome na despesa e na venda. A venda ganhou o recebimento à vista ou a prazo. Pa
 até 3 dias aparecem em Pendências e no início Gerencial; o aparelho agenda avisos locais 3 dias antes e no dia
 (`expo-notifications`; na web não há aviso, e push remoto fica para depois).
 
+**Compra do lote no financeiro.** Ao cadastrar um lote com valor de compra, o próximo passo é *Pagamento da
+compra*: para os animais, a comissão e o frete (cada um pode ir para uma pessoa diferente), informar se já foi pago
+(com a conta e a data, vira baixa), à vista numa data ou parcelado. As parcelas viram contas a pagar na categoria
+*Compra de animais* (natureza investimento). A compra **não entra nos custos do mês**: o valor já está no custo do lote
+e vira custo do resultado quando os animais são vendidos; no caixa, sai em cada pagamento. **Lotes antigos não viram
+conta sozinhos** (senão apareceriam como vencidos): a tela do lote mostra *Informar como a compra foi paga*. Depois
+de uma parcela paga, valores e parcelas da compra ficam travados (estorne a baixa para mudar); mudar o valor sem
+pagamentos descarta o plano, que é informado de novo. Transferência entre fazendas não gera conta.
+
 Como funciona por dentro:
 
 - **Contas a pagar e a receber não são copiadas**: são as parcelas dos lançamentos aprovados (despesa, nota
@@ -103,7 +112,7 @@ Como funciona por dentro:
 | Contas financeiras pertencem à operação | `FinancialAccount.operationId` |
 | Comprovante como texto (nº de autenticação/ID do Pix) | o envio de arquivos ainda não existe |
 
-**Ainda não feito (próximas fases da #46):** compra de animais (lote) como conta a pagar, anexo do comprovante,
+**Ainda não feito (próximas fases da #46):** anexo do comprovante,
 renegociação e cancelamento de parcela, transferência entre contas, aportes e retiradas de sócios, recorrências,
 cartão de crédito, caixa projetado, DRE, exportação, financiamentos, orçamento, conciliação OFX e importação da
 planilha. Hoje cada fazenda criada pelo app tem a própria operação, então a transferência de estoque entre fazendas

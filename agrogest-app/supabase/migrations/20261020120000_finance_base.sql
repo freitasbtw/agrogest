@@ -2,6 +2,8 @@
 -- clientes, e baixas (pagamentos e recebimentos). Contas a pagar e a receber não ganham tabela:
 -- são as parcelas dos lançamentos aprovados (despesa, nota revisada, venda), identificadas por
 -- lançamento + índice. Despesas antigas com parcelas viram contas em aberto sem cópia.
+-- A compra do lote vira conta a pagar quando o sócio informa o pagamento (`purchasePlan` no lote);
+-- lotes antigos, sem plano, não viram conta sozinhos.
 -- Só sócios veem e movimentam o financeiro. New AgroGest only. Never apply to the legacy/Noude database.
 
 create table private.financial_accounts (
@@ -96,6 +98,7 @@ language sql immutable set search_path = '' as $$
     {"id":"cat-combustivel","name":"Combustível","nature":"custo_producao"},
     {"id":"cat-frete","name":"Frete","nature":"custo_producao"},
     {"id":"cat-estoque","name":"Compra de insumos para estoque","nature":"aquisicao_estoque"},
+    {"id":"cat-animais","name":"Compra de animais","nature":"investimento"},
     {"id":"cat-administrativas","name":"Despesas administrativas","nature":"despesa_administrativa"},
     {"id":"cat-impostos","name":"Impostos e taxas","nature":"imposto"},
     {"id":"cat-investimentos","name":"Máquinas, benfeitorias e equipamentos","nature":"investimento"},
@@ -155,6 +158,58 @@ language sql immutable set search_path = '' as $$
   end
 $$;
 revoke all on function private.installment_cents(text, jsonb, int) from public, anon, authenticated;
+
+-- Installment `p_index` of a lot purchase plan, in the fixed order of `planInstallments` in the app:
+-- animals, commission, freight, and the installments of each.
+create function private.lot_installment_cents(p_data jsonb, p_index int) returns bigint
+language sql immutable set search_path = '' as $$
+  select (i.value->>'cents')::bigint
+  from jsonb_array_elements(coalesce(p_data->'purchasePlan'->'parts', '[]'::jsonb)) with ordinality as part(value, ord)
+  cross join lateral jsonb_array_elements(part.value->'installments') with ordinality as i(value, ord)
+  order by array_position(array['animais', 'comissao', 'frete'], part.value->>'kind'), i.ord
+  offset p_index limit 1
+$$;
+revoke all on function private.lot_installment_cents(jsonb, int) from public, anon, authenticated;
+
+-- The plan closes each part of the lot cost (purchase, commission, freight), like `purchasePlanError`.
+create function private.validate_purchase_plan(p_lot jsonb, p_plan jsonb, p_operation uuid) returns void
+language plpgsql stable security definer set search_path = '' as $$
+declare part jsonb; item jsonb; kind text; owed bigint; total bigint;
+begin
+  if jsonb_typeof(p_plan) is distinct from 'object' or jsonb_typeof(p_plan->'parts') is distinct from 'array' then raise exception 'Pagamento da compra inválido.'; end if;
+  if (select count(*) <> count(distinct value->>'kind') from jsonb_array_elements(p_plan->'parts')) then raise exception 'Cada parte da compra aparece uma vez só.'; end if;
+  foreach kind in array array['animais', 'comissao', 'frete'] loop
+    owed := (p_lot->>(case kind when 'animais' then 'purchaseCents' when 'comissao' then 'commissionCents' else 'freightCents' end))::bigint;
+    select value into part from jsonb_array_elements(p_plan->'parts') where value->>'kind' = kind;
+    if owed > 0 and part is null then raise exception 'Informe o pagamento de todas as partes da compra.'; end if;
+    if owed = 0 and part is not null then raise exception 'Uma parte sem valor no lote não tem pagamento.'; end if;
+    if part is null then continue; end if;
+    if jsonb_typeof(part->'installments') is distinct from 'array' or jsonb_array_length(part->'installments') not between 1 and 60
+      then raise exception 'Use de 1 a 60 parcelas em cada parte da compra.'; end if;
+    if char_length(coalesce(part->>'counterparty', '')) > 150 then raise exception 'Use até 150 caracteres no nome.'; end if;
+    if nullif(part->>'counterpartyId', '') is not null and not exists(
+      select 1 from private.counterparties c where c.id::text = part->>'counterpartyId' and c.operation_id = p_operation)
+      then raise exception 'Fornecedor fora desta operação.'; end if;
+    total := 0;
+    for item in select value from jsonb_array_elements(part->'installments') loop
+      if not private.valid_iso_date(item->>'dueDate') then raise exception 'Vencimento inválido.'; end if;
+      if private.cents(item->'cents') = 0 then raise exception 'Parcela sem valor.'; end if;
+      total := total + private.cents(item->'cents');
+    end loop;
+    if total <> owed then raise exception 'As parcelas precisam fechar o valor de cada parte da compra.'; end if;
+    part := null;
+  end loop;
+  if exists(select 1 from jsonb_array_elements(p_plan->'parts') where value->>'kind' not in ('animais', 'comissao', 'frete'))
+    then raise exception 'Parte da compra inválida.'; end if;
+end $$;
+revoke all on function private.validate_purchase_plan(jsonb, jsonb, uuid) from public, anon, authenticated;
+
+create function private.lot_has_payments(p_operation uuid, p_lot text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists(select 1 from private.payments p cross join lateral jsonb_array_elements(p.items) i
+    where p.operation_id = p_operation and p.status = 'efetivado' and i->>'entryId' = p_lot)
+$$;
+revoke all on function private.lot_has_payments(uuid, text) from public, anon, authenticated;
 
 create function private.settled_cents(p_operation uuid, p_entry text, p_index int) returns bigint
 language sql stable security definer set search_path = '' as $$
@@ -230,9 +285,27 @@ language plpgsql security definer set search_path = '' as $$
 declare uid uuid; op uuid; target uuid; previous private.commands%rowtype; outcome jsonb;
   acc private.financial_accounts%rowtype; pay private.payments%rowtype; cp private.counterparties%rowtype; cat private.categories%rowtype;
   item jsonb; e private.entries%rowtype; reason text; owed bigint; open_cents bigint; idx int; total bigint; t text;
-  fields jsonb; first_payment date;
+  fields jsonb; first_payment date; lot_row private.lots%rowtype; title text;
 begin
-  if p_kind is null or p_kind not in ('create_account','update_account','create_category','save_counterparty','register_payment','reverse_payment') then
+  -- The lot purchase plan is set by its own command; create_lot and update_lot never write it.
+  if p_kind = 'create_lot' and p_payload ? 'purchasePlan' then raise exception 'Informe o pagamento da compra depois de cadastrar o lote.'; end if;
+  if p_kind = 'update_lot' then
+    select * into lot_row from private.lots l where l.id = (p_payload->>'id')::uuid and l.operation_id = (p_payload->>'operationId')::uuid;
+    -- Changing the purchase values drops the plan, which no longer closes; refused once something was paid.
+    if found and lot_row.data ? 'purchasePlan' and not exists(select 1 from private.commands c where c.user_id = (select auth.uid()) and c.id = p_id)
+      and (lot_row.data->'purchaseCents', lot_row.data->'commissionCents', lot_row.data->'freightCents')
+        is distinct from (p_payload->'purchaseCents', p_payload->'commissionCents', p_payload->'freightCents') then
+      if private.lot_has_payments(lot_row.operation_id, lot_row.id::text) then
+        raise exception 'A compra deste lote já tem pagamentos. Estorne-os antes de mudar os valores da compra.';
+      end if;
+      outcome := private.command_before_finance(p_id, p_kind, p_payload);
+      update private.lots l set data = l.data - 'purchasePlan' where l.id = lot_row.id returning data into outcome;
+      update private.commands c set result = outcome where c.user_id = (select auth.uid()) and c.id = p_id;
+      return outcome;
+    end if;
+  end if;
+  if p_kind is null or p_kind not in ('create_account','update_account','create_category','save_counterparty','register_payment','reverse_payment',
+    'set_lot_payment_plan') then
     return private.command_before_finance(p_id, p_kind, p_payload);
   end if;
   uid := private.ensure_profile();
@@ -308,6 +381,21 @@ begin
       returning * into cp;
     outcome := private.counterparty_json(cp);
 
+  elsif p_kind = 'set_lot_payment_plan' then
+    select * into lot_row from private.lots l where l.id = target and l.operation_id = op for update;
+    if not found then raise exception 'Lote não encontrado.'; end if;
+    if not (p_payload ? 'plan') or not (p_payload ? 'previous') then raise exception 'Pagamento da compra inválido.'; end if;
+    if coalesce(lot_row.data->'purchasePlan', 'null'::jsonb) is distinct from p_payload->'previous'
+      then raise exception 'O pagamento da compra mudou em outro aparelho. Sincronize antes de editar.'; end if;
+    if lot_row.data ? 'purchasePlan' and private.lot_has_payments(op, target::text)
+      then raise exception 'A compra deste lote já tem pagamentos. Estorne-os antes de mudar as parcelas.'; end if;
+    if jsonb_typeof(p_payload->'plan') = 'null' then
+      update private.lots l set data = l.data - 'purchasePlan' where l.id = target returning data into outcome;
+    else
+      perform private.validate_purchase_plan(lot_row.data, p_payload->'plan', op);
+      update private.lots l set data = l.data || jsonb_build_object('purchasePlan', p_payload->'plan') where l.id = target returning data into outcome;
+    end if;
+
   elsif p_kind = 'register_payment' then
     if p_payload->>'direction' is null or p_payload->>'direction' not in ('pagar','receber') then raise exception 'Baixa inválida.'; end if;
     if p_payload->>'method' is null or p_payload->>'method' not in ('pix','boleto','transferencia','dinheiro','cheque','cartao','outro') then raise exception 'Forma de pagamento inválida.'; end if;
@@ -340,17 +428,26 @@ begin
       for item in select value from jsonb_array_elements(p_payload->'items') loop
         idx := (item->>'index')::int;
         select * into e from private.entries x where x.id::text = item->>'entryId' and x.operation_id = op;
-        if not found then reason := 'A conta não pertence a esta operação.'; exit; end if;
-        if e.status <> 'aprovado' then reason := format('"%s" ainda não foi aprovada. A baixa só vale para conta aprovada.', e.data->>'title'); exit; end if;
-        if (p_payload->>'direction' = 'pagar') <> (e.kind in ('despesa','nota_fiscal')) or (p_payload->>'direction' = 'receber') <> (e.kind = 'venda')
-          then reason := 'Parcela não encontrada.'; exit; end if;
-        owed := private.installment_cents(e.kind, e.data, idx);
+        if found then
+          if e.status <> 'aprovado' then reason := format('"%s" ainda não foi aprovada. A baixa só vale para conta aprovada.', e.data->>'title'); exit; end if;
+          if (p_payload->>'direction' = 'pagar') <> (e.kind in ('despesa','nota_fiscal')) or (p_payload->>'direction' = 'receber') <> (e.kind = 'venda')
+            then reason := 'Parcela não encontrada.'; exit; end if;
+          owed := private.installment_cents(e.kind, e.data, idx);
+          title := format('parcela %s de "%s"', idx + 1, e.data->>'title');
+        else
+          -- The lot purchase: payable once its plan was informed.
+          select * into lot_row from private.lots l where l.id::text = item->>'entryId' and l.operation_id = op;
+          if not found then reason := 'A conta não pertence a esta operação.'; exit; end if;
+          if p_payload->>'direction' <> 'pagar' then reason := 'Parcela não encontrada.'; exit; end if;
+          owed := private.lot_installment_cents(lot_row.data, idx);
+          title := format('compra da Origem %s', lot_row.data->>'code');
+        end if;
         if owed is null then reason := 'Parcela não encontrada.'; exit; end if;
-        open_cents := owed - private.settled_cents(op, e.id::text, idx);
+        open_cents := owed - private.settled_cents(op, item->>'entryId', idx);
         if private.cents(item->'cents') > open_cents then
           reason := case when open_cents <= 0
-            then format('A parcela %s de "%s" já foi quitada, talvez em outro aparelho.', idx + 1, e.data->>'title')
-            else format('A parcela %s de "%s" tem %s em aberto; a baixa pede %s.', idx + 1, e.data->>'title', private.brl(open_cents), private.brl(private.cents(item->'cents'))) end;
+            then format('A %s já foi quitada, talvez em outro aparelho.', title)
+            else format('A %s tem %s em aberto; a baixa pede %s.', title, private.brl(open_cents), private.brl(private.cents(item->'cents'))) end;
           exit;
         end if;
       end loop;
@@ -392,6 +489,9 @@ language plpgsql security definer set search_path = '' as $$
 declare w jsonb;
 begin
   w := private.workspace_before_finance();
+  -- The purchase plan carries values: employees receive the lot without it.
+  w := jsonb_set(w, '{lots}', coalesce((select jsonb_agg(case when private.member_role((l->>'operationId')::uuid) = 'socio' then l else l - 'purchasePlan' end)
+    from jsonb_array_elements(coalesce(w->'lots', '[]'::jsonb)) l), '[]'::jsonb));
   return w || jsonb_build_object(
     'financialAccounts', coalesce((select jsonb_agg(private.account_json(a) order by a.name) from private.financial_accounts a
       where private.member_role(a.operation_id) = 'socio'), '[]'::jsonb),
@@ -414,10 +514,15 @@ language plpgsql stable security definer set search_path = '' as $$
 declare c private.commands%rowtype; item jsonb; s jsonb; pay private.payments%rowtype;
 begin
   item := private.activity_item_before_finance(a);
-  if a.kind not in ('create_account','update_account','create_category','save_counterparty','register_payment','reverse_payment') then
+  if a.kind not in ('create_account','update_account','create_category','save_counterparty','register_payment','reverse_payment',
+    'set_lot_payment_plan') then
     return item;
   end if;
   select * into c from private.commands where user_id = a.actor_id and id = a.command_id;
+  if a.kind = 'set_lot_payment_plan' then
+    return item || jsonb_build_object('farmId', c.result->>'farmId',
+      'subject', jsonb_strip_nulls(jsonb_build_object('lotId', c.payload->>'id', 'code', coalesce((select l.data->>'code' from private.lots l where l.id::text = c.payload->>'id'), c.result->>'code'), 'cleared', jsonb_typeof(c.payload->'plan') = 'null')));
+  end if;
   if a.kind in ('register_payment', 'reverse_payment') then
     select * into pay from private.payments p where p.id::text = c.payload->>'id';
     s := jsonb_build_object('paymentDirection', pay.direction, 'count', jsonb_array_length(coalesce(pay.items, '[]'::jsonb)));

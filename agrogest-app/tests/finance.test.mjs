@@ -139,3 +139,48 @@ test('a stock purchase is a payable in the stock category; categories resolve by
   assert.equal(categoryOf({ categoryId: 'cat-impostos', category: 'Outros' }, DEFAULT_CATEGORIES).nature, 'imposto');
   assert.equal(new Set(DEFAULT_CATEGORIES.map((c) => c.id)).size, DEFAULT_CATEGORIES.length);
 });
+
+const { purchasePlanError, lotHasPayments, planInstallments } = finance;
+const boughtLot = (plan) => ({ id: 'lot-24', code: '024', operationId: 'o1', farmId: 'f1', managementGroup: 'P', supplier: 'Fazenda Boa Esperança', category: 'Novilhas',
+  purchasedAt: '2026-10-01', headsPurchased: 100, entryWeightKg: 210, purchaseCents: 22_000_000, commissionCents: 600_000, freightCents: 400_000, ...(plan ? { purchasePlan: plan } : {}) });
+const plan = { parts: [
+  { kind: 'frete', counterparty: 'Transportes Rio', counterpartyId: null, installments: [{ dueDate: '2026-10-01', cents: 400_000 }] },
+  { kind: 'animais', counterparty: 'Fazenda Boa Esperança', counterpartyId: null, installments: [{ dueDate: '2026-10-31', cents: 11_000_000 }, { dueDate: '2026-11-30', cents: 11_000_000 }] },
+  { kind: 'comissao', counterparty: 'Corretor', counterpartyId: null, installments: [{ dueDate: '2026-10-01', cents: 600_000 }] },
+] };
+
+test('a lot purchase becomes payables only when its payment is informed; old lots stay out', () => {
+  assert.equal(obligations([], DEFAULT_CATEGORIES, [boughtLot()]).length, 0);
+  const list = obligations([], DEFAULT_CATEGORIES, [boughtLot(plan)]);
+  // Fixed order: animals, commission, freight, whatever order the parts were saved in.
+  assert.deepEqual(list.map((o) => [o.id, o.title, o.position, o.count, o.cents, o.counterparty]), [
+    ['lot-24:0', 'Compra de animais · Origem 024', 1, 2, 11_000_000, 'Fazenda Boa Esperança'],
+    ['lot-24:1', 'Compra de animais · Origem 024', 2, 2, 11_000_000, 'Fazenda Boa Esperança'],
+    ['lot-24:2', 'Comissão da compra · Origem 024', 1, 1, 600_000, 'Corretor'],
+    ['lot-24:3', 'Frete da compra · Origem 024', 1, 1, 400_000, 'Transportes Rio'],
+  ]);
+  assert.ok(list.every((o) => o.direction === 'pagar' && o.categoryId === 'cat-animais' && o.occurredAt === '2026-10-01'));
+  assert.equal(planInstallments(plan).length, 4);
+});
+
+test('the purchase plan closes each part of the lot cost', () => {
+  assert.equal(purchasePlanError(boughtLot(), plan), null);
+  assert.match(purchasePlanError(boughtLot(), { parts: plan.parts.filter((p) => p.kind !== 'animais') }), /pagamento dos animais/);
+  assert.match(purchasePlanError({ ...boughtLot(), freightCents: 0 }, plan), /Frete não tem valor/);
+  const short = { parts: plan.parts.map((p) => (p.kind === 'animais' ? { ...p, installments: [{ dueDate: '2026-10-31', cents: 1 }] } : p)) };
+  assert.match(purchasePlanError(boughtLot(), short), /somar R\$\s?220\.000,00/);
+  assert.match(purchasePlanError(boughtLot(), { parts: [...plan.parts, plan.parts[0]] }), /uma vez só/);
+});
+
+test('paying the lot purchase: open amount, overpayment and the lock on editing the plan', () => {
+  const lot = boughtLot(plan);
+  const first = payment([{ entryId: lot.id, index: 0, cents: 11_000_000 }]);
+  assert.equal(paymentConflict(first, [], [], undefined, [lot]), null);
+  assert.match(paymentConflict({ ...first, id: 'x' }, [], [first], undefined, [lot]), /parcela 1 de "Compra de animais · Origem 024" já foi quitada/);
+  assert.match(paymentConflict({ ...first, id: 'y', items: [{ entryId: lot.id, index: 3, cents: 400_001 }] }, [], [], undefined, [lot]), /tem R\$\s?4\.000,00 em aberto/);
+  assert.match(paymentConflict(first, [], [], undefined, [boughtLot()]), /não encontrada/);
+  const views = installmentViews([], [first], '2026-10-20', DEFAULT_CATEGORIES, [lot]);
+  assert.deepEqual(views.map((v) => v.state), ['paga', 'em_aberto', 'vencida', 'vencida']);
+  assert.equal(lotHasPayments(lot.id, [first]), true);
+  assert.equal(lotHasPayments(lot.id, [{ ...first, status: 'estornado' }]), false);
+});
