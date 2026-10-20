@@ -182,5 +182,5 @@ test('the app replay (stockLedger) gives the same balances and values as the ser
   assert.deepEqual(app, server);
   // The employee's masked view keeps the quantities exactly (values are zero by design).
   const masked = stockLedger((await workspace(employee)).entries, salt, 'confirmado').farms;
-  assert.deepEqual([...masked].map(([id, s]) => [id, s.qty]), Object.entries(server).map(([id, s]) => [id, s.qty]));
+  assert.deepEqual(Object.fromEntries([...masked].map(([id, s]) => [id, s.qty])), Object.fromEntries(Object.entries(server).map(([id, s]) => [id, s.qty])));
 });
