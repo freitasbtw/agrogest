@@ -1,5 +1,5 @@
 import { formatDate } from './dates';
-import { plural } from './format';
+import { formatNumber, plural } from './format';
 import type { Entry, EntryKind, Pasture, User } from './types';
 
 /**
@@ -40,6 +40,15 @@ export interface ActivitySubject {
   fromFarm?: string;
   toFarm?: string;
   role?: string;
+  /** Insumo e quantidade (estoque); nunca valores. */
+  supplyName?: string;
+  quantity?: number;
+  unit?: string;
+  /** Baixa: pagamento ou recebimento e quantas parcelas. */
+  paymentDirection?: 'pagar' | 'receber';
+  count?: number;
+  /** Baixa estornada (true) ou conflito descartado (false). */
+  reversed?: boolean;
 }
 
 export type ActivityTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
@@ -62,6 +71,9 @@ const ENTRY_NOUN: Record<EntryKind, string> = {
   nota_fiscal: 'uma nota fiscal',
   mortalidade: 'uma morte',
   venda: 'uma venda',
+  consumo: 'um consumo de insumo',
+  ajuste_estoque: 'um ajuste de estoque',
+  transferencia_estoque: 'uma transferência de estoque',
 };
 
 const ENTRY_ICON: Record<EntryKind, string> = {
@@ -71,6 +83,9 @@ const ENTRY_ICON: Record<EntryKind, string> = {
   nota_fiscal: 'file-document-outline',
   mortalidade: 'heart-broken-outline',
   venda: 'cash-plus',
+  consumo: 'silo',
+  ajuste_estoque: 'clipboard-check-outline',
+  transferencia_estoque: 'truck-outline',
 };
 
 function entryDetail(s: ActivitySubject): string | null {
@@ -78,6 +93,8 @@ function entryDetail(s: ActivitySubject): string | null {
     s.lotCode ? `Origem ${s.lotCode}` : null,
     typeof s.heads === 'number' ? plural(s.heads, 'cabeça', 'cabeças') : null,
     s.fromPasture && s.toPasture ? `${s.fromPasture} → ${s.toPasture}` : null,
+    s.supplyName ? `${s.supplyName}${typeof s.quantity === 'number' ? ` · ${formatNumber(s.quantity, 3)} ${s.unit ?? ''}`.trimEnd() : ''}` : null,
+    s.toFarm && s.entryKind === 'transferencia_estoque' ? `para ${s.toFarm}` : null,
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
 }
@@ -132,6 +149,36 @@ export function describeActivity(item: ActivityItem): ActivityText {
     }
     case 'discard_entry':
       return { action: `descartou ${entry}`, object: null, detail: entryDetail(s), icon: 'delete-outline', tone: 'neutral' };
+    case 'create_supply':
+      return { action: 'cadastrou o insumo', object: s.name ?? null, detail: null, icon: 'silo', tone: 'accent' };
+    case 'update_supply':
+      return { action: 'editou o insumo', object: s.name ?? null, detail: null, icon: 'pencil-outline', tone: 'neutral' };
+    case 'create_account':
+      return { action: 'cadastrou a conta', object: s.name ?? null, detail: null, icon: 'bank-outline', tone: 'accent' };
+    case 'update_account':
+      return { action: 'editou a conta', object: s.name ?? null, detail: null, icon: 'bank-outline', tone: 'neutral' };
+    case 'create_category':
+      return { action: 'criou a categoria', object: s.name ?? null, detail: null, icon: 'shape-outline', tone: 'neutral' };
+    case 'save_counterparty':
+      return { action: 'salvou o contato', object: s.name ?? null, detail: null, icon: 'card-account-details-outline', tone: 'neutral' };
+    case 'register_payment': {
+      const receiving = s.paymentDirection === 'receber';
+      return {
+        action: receiving ? 'registrou um recebimento' : 'registrou um pagamento',
+        object: null,
+        detail: typeof s.count === 'number' ? plural(s.count, 'parcela', 'parcelas') : null,
+        icon: receiving ? 'cash-plus' : 'cash-check',
+        tone: 'success',
+      };
+    }
+    case 'reverse_payment':
+      return {
+        action: s.reversed === false ? 'descartou uma baixa em conflito' : s.paymentDirection === 'receber' ? 'estornou um recebimento' : 'estornou um pagamento',
+        object: null,
+        detail: null,
+        icon: 'undo-variant',
+        tone: 'warning',
+      };
     default:
       return { action: 'fez uma alteração', object: null, detail: null, icon: 'history', tone: 'neutral' };
   }
@@ -170,6 +217,7 @@ export function localActivity(input: {
   users: User[];
   lotCode: (lotId: string) => string | undefined;
   pastureName: (pastureId: string) => string;
+  supply?: (supplyId: string) => { name: string; unit: string } | undefined;
 }): ActivityItem[] {
   const name = (id: string) => input.users.find((u) => u.id === id)?.name ?? null;
   const items: ActivityItem[] = [];
@@ -198,6 +246,12 @@ export function localActivity(input: {
         subject.fromPasture = input.pastureName(entry.payload.fromPastureId);
         subject.toPasture = input.pastureName(entry.payload.toPastureId);
       }
+    }
+    if (entry.kind === 'consumo' || entry.kind === 'ajuste_estoque' || entry.kind === 'transferencia_estoque') {
+      const supply = input.supply?.(entry.payload.supplyId);
+      subject.supplyName = supply?.name;
+      subject.unit = supply?.unit;
+      subject.quantity = entry.kind === 'ajuste_estoque' ? entry.payload.delta : entry.payload.quantity;
     }
     entry.history.forEach((h, i) => {
       const kind = h.action === 'aprovado' || h.action === 'recusado' ? 'decide_entry' : h.action === 'criado' || h.action === 'enviado' ? 'save_entry' : null;

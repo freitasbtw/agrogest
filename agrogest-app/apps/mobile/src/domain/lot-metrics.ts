@@ -65,9 +65,19 @@ export interface LotSummary {
   pendingCount: number;
 }
 
+/** Compra de insumos para o estoque: obrigação financeira, mas ainda não é custo de lote. */
+export function isStockPurchase(entry: Entry): boolean {
+  return (entry.kind === 'despesa' || entry.kind === 'nota_fiscal') && entry.payload.destination === 'estoque';
+}
+
+/**
+ * Custo apropriado aos lotes. Compra para o estoque não entra; o consumo entra pelo custo
+ * derivado em `costEntries` (domain/stock.ts), vazio enquanto não foi calculado.
+ */
 export function lotAllocations(entry: Entry): Allocation[] {
-  if (entry.kind === 'despesa') return entry.payload.allocations;
+  if (entry.kind === 'despesa') return isStockPurchase(entry) ? [] : entry.payload.allocations;
   if (entry.kind === 'nota_fiscal' && entry.payload.destination === 'despesa') return entry.payload.allocations;
+  if (entry.kind === 'consumo') return entry.derivedAllocations ?? [];
   return [];
 }
 
@@ -78,6 +88,8 @@ export function entryLotIds(entry: Entry): string[] {
     case 'venda':
     case 'manejo':
       return [entry.payload.lotId];
+    case 'consumo':
+      return entry.payload.targets.map((t) => t.lotId);
     default:
       return lotAllocations(entry).map((a) => a.lotId);
   }
@@ -131,7 +143,8 @@ export function summarizeLot(
         });
         break;
       case 'despesa':
-      case 'nota_fiscal': {
+      case 'nota_fiscal':
+      case 'consumo': {
         const share = lotAllocations(entry).find((a) => a.lotId === lot.id);
         if (share) {
           pool += share.cents;
@@ -263,7 +276,8 @@ export function monthlyCosts(
   for (const entry of entries) {
     if (entry.status !== 'aprovado' || !operationIds.has(entry.operationId) || !farmIds.has(entry.farmId)) continue;
     const allocated = lotAllocations(entry).reduce((acc, a) => acc + a.cents, 0);
-    const isGeneralExpense = entry.kind === 'despesa' && entry.payload.allocations.length === 0;
+    // Compra para o estoque não é custo do mês: o custo aparece no consumo.
+    const isGeneralExpense = entry.kind === 'despesa' && !isStockPurchase(entry) && entry.payload.allocations.length === 0;
     const cents = isGeneralExpense ? (entry.amountCents ?? 0) : allocated;
     const bucket = buckets.find((b) => b.key === entry.occurredAt.slice(0, 7));
     if (bucket) bucket.cents += cents;
