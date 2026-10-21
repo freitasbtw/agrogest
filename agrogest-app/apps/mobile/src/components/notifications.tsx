@@ -13,7 +13,8 @@ export function useNotifications() {
   const entries = app.visibleEntries.filter((e) =>
     e.status === 'conflito' || (e.status === 'rejeitado' && e.authorId === app.user.id) ||
     (e.status === 'aguardando_aprovacao' && !e.pendingDecision && app.blockReason(e) === null));
-  return { invites, entries, count: invites.length + entries.length };
+  const purchases = app.allPendingPurchases;
+  return { invites, entries, purchases, count: invites.length + entries.length + purchases.length };
 }
 
 export function NotificationBell() {

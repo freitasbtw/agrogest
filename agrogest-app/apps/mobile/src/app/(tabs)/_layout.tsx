@@ -64,7 +64,7 @@ export default function TabsLayout() {
   const app = useApp();
   const motion = useMotion();
   const insets = useSafeAreaInsets();
-  const attention = app.counts.toApprove + app.counts.conflicts;
+  const attention = app.counts.toApprove + app.counts.conflicts + app.pendingPurchases.length;
 
   return (
     <Tabs

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 
 import { InstallmentRow } from '@/components/finance-ui';
 import { AppHeader } from '@/components/header';
+import { PendingPurchases } from '@/components/pending-purchases';
 import { EntryRow } from '@/components/rows';
 import { StockRow } from '@/components/stock-ui';
 import { SyncBar } from '@/components/sync-bar';
@@ -58,12 +59,13 @@ export default function PendenciasScreen() {
   const paymentConflicts = app.payments.filter((x) => x.status === 'conflito' && scopedOps.has(x.operationId));
   const lowStock = app.stock().filter((p) => p.low);
   const queue = app.counts.unsent + app.counts.intents > 0 || !app.online;
-  const nothing = visible.length === 0 && overdue.length === 0 && dueSoon.length === 0 && paymentConflicts.length === 0 && lowStock.length === 0;
+  const nothing = visible.length === 0 && overdue.length === 0 && dueSoon.length === 0 && paymentConflicts.length === 0 && lowStock.length === 0 && app.pendingPurchases.length === 0;
   const sum = (list: typeof overdue) => formatCents(list.reduce((acc, v) => acc + v.openCents, 0));
 
   return (
     <Screen tab header={<AppHeader title="Pendências" />}>
       {queue ? <SyncBar /> : null}
+      <PendingPurchases lots={app.pendingPurchases} />
       {nothing ? (
         <FadeIn>
           <EmptyState

@@ -1,4 +1,5 @@
 import { HomeHeader } from '@/components/header';
+import { PendingPurchases } from '@/components/pending-purchases';
 import { AnalyticHome } from '@/components/home/analytic-home';
 import { EssentialHome } from '@/components/home/essential-home';
 import { FirstSteps, StartWithFarm, useFirstSteps } from '@/components/home/getting-started';
@@ -16,6 +17,7 @@ export default function HomeScreen() {
     <Screen tab header={<HomeHeader />}>
       {!hasFarm ? <StartWithFarm /> : null}
       {hasFarm && firstSteps.visible ? <FirstSteps /> : null}
+      <PendingPurchases lots={app.pendingPurchases} />
       {hasFarm && firstSteps.hasLots ? (
         app.mode === 'essencial' ? (
           <EssentialHome />

@@ -14,6 +14,36 @@ const {
 } = finance;
 
 const today = '2026-10-20';
+
+test('missing purchase payments follow transferred animals back to the original purchase exactly once', () => {
+  const source = { id: 'source', farmId: 'f1', operationId: 'o1', purchaseCents: 24597260, freightCents: 1016000, commissionCents: 0,
+    transfer: { outgoing: { destinationLotId: 'received' } } };
+  const received = { ...source, id: 'received', farmId: 'f2', operationId: 'o2', purchaseCents: 25613260, freightCents: 0,
+    transfer: { incoming: { sourceLotId: source.id }, outgoing: { destinationLotId: 'again' } } };
+  const again = { ...received, id: 'again', farmId: 'f3', transfer: { incoming: { sourceLotId: received.id } } };
+  const lots = [again, received, source];
+  const partner = new Set(['o1', 'o2']);
+  const find = (farms, input = lots, roles = partner) => finance.pendingLotPurchases(input, new Set(farms), roles).map((l) => l.id);
+  assert.deepEqual(find(['f2']), ['source']);
+  assert.deepEqual(find(['f3']), ['source']);
+  assert.deepEqual(find(['f1', 'f2', 'f3']), ['source']);
+  assert.deepEqual(find(['unrelated']), []);
+  assert.deepEqual(find([]), []);
+  assert.deepEqual(find(['f2'], [received]), [], 'an inaccessible source must not turn transferred cost into a purchase');
+  assert.deepEqual(find(['f2'], lots, new Set(['o2'])), [], 'partner at destination cannot see source finances');
+  assert.deepEqual(find(['f1', 'f2'], lots, new Set()), [], 'employees do not receive financial reminders');
+  const withPlan = lots.map((l) => l.id === source.id ? { ...l, purchasePlan: { parts: [{ kind: 'animais', installments: [{ cents: 24597260 }] }] } } : l);
+  assert.deepEqual(find(['f1', 'f2', 'f3'], withPlan), [], 'informing the plan clears the reminder even before payment is due');
+});
+
+test('missing purchase payment reminders include closed purchases and freight, skip zero values, and tolerate broken transfer chains', () => {
+  const lot = { id: 'closed', farmId: 'f1', operationId: 'o1', purchaseCents: 0, commissionCents: 0, freightCents: 100, headsPurchased: 0 };
+  const zero = { ...lot, id: 'zero', freightCents: 0 };
+  const a = { ...lot, id: 'a', transfer: { incoming: { sourceLotId: 'b' } } };
+  const b = { ...lot, id: 'b', transfer: { incoming: { sourceLotId: 'a' } } };
+  assert.deepEqual(finance.pendingLotPurchases([lot, zero, a, b], new Set(['f1']), new Set(['o1'])).map((l) => l.id), ['closed']);
+});
+
 let seq = 0;
 const entry = (kind, payload, extra = {}) => ({
   id: `e${++seq}`, kind, status: 'aprovado', operationId: 'o1', farmId: 'f1', authorId: 'u1', title: `Lançamento ${seq}`,

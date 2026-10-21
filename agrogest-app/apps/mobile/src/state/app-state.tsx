@@ -19,6 +19,7 @@ import {
   installmentViews,
   lotHasPayments,
   paymentConflict,
+  pendingLotPurchases,
   purchasePlanError,
   paymentErrors,
   SETTLING,
@@ -196,6 +197,10 @@ interface AppContextValue {
   installments: InstallmentView[];
   /** Todas as parcelas das operações em que é sócio (para os avisos do aparelho). */
   allInstallments: InstallmentView[];
+  /** Compras sem plano no contexto, incluindo origens de transferências acessíveis ao sócio. */
+  pendingPurchases: Lot[];
+  /** Compras sem plano de todas as fazendas visíveis, para o sino. */
+  allPendingPurchases: Lot[];
   accountBalance: (accountId: string) => number;
   /** Insumos das operações visíveis (todos os membros veem nomes e quantidades). */
   supplies: Supply[];
@@ -422,6 +427,8 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     lots.filter((l) => financeOperationIds.has(l.operationId)),
   );
   const installments = allInstallments.filter((v) => scopedFarmIds.has(v.farmId));
+  const pendingPurchases = pendingLotPurchases(visibleLots, scopedFarmIds, financeOperationIds);
+  const allPendingPurchases = pendingLotPurchases(visibleLots, new Set(visibleFarms.map((f) => f.id)), financeOperationIds);
   const financeLots = lots.filter((l) => financeOperationIds.has(l.operationId));
   const timelines = lotTimelines(visibleLots, visibleEntries, pastureName);
   /** Status que já contam ou vão contar: o app valida antes do servidor, como no lote. */
@@ -583,6 +590,8 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     payments,
     installments,
     allInstallments,
+    pendingPurchases,
+    allPendingPurchases,
     accountBalance: (accountId) => {
       const found = accounts.find((a) => a.id === accountId);
       return found ? accountBalance(found, payments) : 0;

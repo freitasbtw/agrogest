@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ToggleGroup } from '@/components/fields';
 import { DueCard, InstallmentRow, PAYMENT_STATUS } from '@/components/finance-ui';
+import { PendingPurchases } from '@/components/pending-purchases';
 import { Button, Chip, ChipRow, Note, StatusText } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { FadeIn, haptics } from '@/components/ui/motion';
@@ -99,6 +100,7 @@ export default function FinanceiroScreen() {
           </>
         ) : undefined
       }>
+      <PendingPurchases lots={app.pendingPurchases} />
       <ToggleGroup<Tab>
         accessibilityLabel="Contas"
         options={[
@@ -143,7 +145,9 @@ export default function FinanceiroScreen() {
               title={views.some((v) => v.openCents > 0) ? 'Nada neste filtro' : direction === 'pagar' ? 'Nenhuma conta a pagar' : 'Nada a receber'}
               message={
                 direction === 'pagar'
-                  ? 'Cada despesa aprovada vira conta a pagar, com as parcelas que você informou.'
+                  ? app.pendingPurchases.length > 0
+                    ? 'Há compras com pagamento não informado acima. Confira como foram ou serão pagas para completar o financeiro.'
+                    : 'Cada despesa aprovada vira conta a pagar, com as parcelas que você informou.'
                   : 'Cada venda aprovada vira conta a receber, à vista ou nas parcelas combinadas.'
               }>
               {direction === 'pagar' && !views.length ? <Button title="Registrar despesa" variant="secondary" icon="plus" onPress={() => router.push('/novo/despesa')} /> : null}

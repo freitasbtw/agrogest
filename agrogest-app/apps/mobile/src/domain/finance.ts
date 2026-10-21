@@ -59,6 +59,24 @@ const PART_TITLE: Record<PurchasePartKind, string> = {
 
 export const PURCHASE_PARTS: PurchasePartKind[] = ['animais', 'comissao', 'frete'];
 
+/** Compras ainda sem plano, incluindo a origem de animais transferidos para o contexto. */
+export function pendingLotPurchases(lots: Lot[], farmIds: ReadonlySet<string>, financeOperationIds: ReadonlySet<string>): Lot[] {
+  const byId = new Map(lots.map((lot) => [lot.id, lot]));
+  const relevant = new Set<string>();
+  for (const lot of lots) {
+    if (!farmIds.has(lot.farmId)) continue;
+    let current: Lot | undefined = lot;
+    while (current && !relevant.has(current.id)) {
+      relevant.add(current.id);
+      const sourceId: string | undefined = current.transfer?.incoming?.sourceLotId;
+      current = sourceId ? byId.get(sourceId) : undefined;
+    }
+  }
+  return lots.filter((lot) => relevant.has(lot.id) && financeOperationIds.has(lot.operationId)
+    && !lot.transfer?.incoming && !lot.purchasePlan
+    && lot.purchaseCents + lot.commissionCents + lot.freightCents > 0);
+}
+
 /** Valor de cada parte da compra do lote, em centavos. */
 export function purchasePartCents(lot: Pick<Lot, 'purchaseCents' | 'commissionCents' | 'freightCents'>, kind: PurchasePartKind): number {
   return kind === 'animais' ? lot.purchaseCents : kind === 'comissao' ? lot.commissionCents : lot.freightCents;
