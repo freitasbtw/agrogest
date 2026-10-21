@@ -39,6 +39,14 @@ O schema `private` não está exposto pela Data API. Suas tabelas têm RLS e nã
 - Aprovação e reserva de cabeças bloqueiam a operação até o fim da transação. Um lançamento aprovado não aceita edição ou descarte pelo comando de rascunho.
 - Notas fiscais simuladas não podem virar dados financeiros na nuvem.
 
+## Gestão de pessoas: 21/10/2026
+
+A migração `20261021100516_people_management.sql` foi aplicada no projeto novo `aomkvgosqgfuhzllnmic`. O convite exige somente o e-mail e o cargo; o nome vem da conta, sem busca pública de usuários. Para quem ainda não tem conta, o convite aparece pelo e-mail e passa a usar o nome quando a conta existir. Payloads antigos com nome continuam aceitos, mas esse nome não substitui o da conta. Convites duplicados e para membros atuais são recusados.
+
+Sócios podem abrir uma pessoa em Pessoas, alternar entre sócio e funcionário ou remover o vínculo com a operação. `update_member` e `remove_member` exigem `previous: { role, sharePct }`, são serializados pela operação, idempotentes e auditados. Não permitem alterar o próprio acesso nem o do criador da operação. A remoção preserva Auth, perfil, demais operações e histórico; rebaixar para funcionário apaga a participação percentual. A gestão de acessos é online, sem fila pendente nem alteração otimista. O servidor usa os vínculos atuais; aparelhos desconectados só atualizam o cache ao sincronizar. Se um comando pendente for recusado por perda de acesso, a projeção autorizada da operação substitui seu cache, preservando a fila para resolução e as outras operações.
+
+SQLite v13 adiciona `operations.owner_id`, preservando os dados e a fila existentes. O servidor projeta `ownerId` para proteger o criador também na interface. Validação: 118 testes passaram, incluindo convites sem nome, nome atualizado da conta, proteção do criador e do próprio acesso, promoção/rebaixamento, conflito de edição, revogação e preservação da fila na atualização de permissões. Teste hospedado com papel `authenticated` validou rebaixamento, ocultação financeira, remoção em uma operação sem afetar a outra e convite por e-mail com nome da conta; tudo foi desfeito por rollback. Vínculos reais e dados dos lotes preservados; advisors sem novos avisos de segurança.
+
 ## Offline e recuperação
 
 Os números locais são provisórios enquanto houver fila. O aplicativo mostra a quantidade pendente e erros de envio. Uma falha preserva a fila e impede a substituição dos dados locais por uma resposta anterior.

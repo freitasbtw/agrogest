@@ -56,6 +56,7 @@ import type {
   LedgerCategory,
   Lot,
   MemberRole,
+  Membership,
   Mode,
   Operation,
   Pasture,
@@ -92,7 +93,7 @@ export type FarmInput = Pick<Farm, 'name' | 'city' | 'pastureRentCents'>;
 export type LotInput = Omit<Lot, 'id' | 'operationId'>;
 /** Fazenda fica fixa: pesagens, vendas e rateios do lote pertencem a ela. */
 export type LotEditInput = Omit<Lot, 'id' | 'operationId' | 'farmId'>;
-export type InviteInput = Pick<Invite, 'operationId' | 'name' | 'contact' | 'role' | 'sharePct'>;
+export type InviteInput = Pick<Invite, 'operationId' | 'contact' | 'role' | 'sharePct'>;
 /** Parcela da compra do lote que já foi paga no ato: vira uma baixa junto com o plano. */
 export interface PaidAtPurchase {
   index: number;
@@ -254,6 +255,9 @@ interface AppContextValue {
   placeLot: (lotId: string, location: Position | null) => Promise<void>;
   lotEditLimits: (lotId: string) => LotEditLimits;
   invitePerson: (input: InviteInput) => Promise<Invite>;
+  memberManagementReason: (operationId: string, userId: string) => string | null;
+  updateMemberRole: (operationId: string, userId: string, role: MemberRole, previous: Pick<Membership, 'role' | 'sharePct'>) => Promise<void>;
+  removeMember: (operationId: string, userId: string, previous: Pick<Membership, 'role' | 'sharePct'>) => Promise<void>;
   cancelInvite: (inviteId: string) => Promise<void>;
   /** Protótipo: simula a pessoa aceitando o convite (vira vínculo e passa a aprovar). */
   acceptInvite: (inviteId: string) => Promise<void>;
@@ -544,6 +548,36 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   const requirePartner = (operationId: string, action: string) => {
     if (roleIn(operationId) !== 'socio') throw new Error(`Somente um sócio pode ${action}.`);
   };
+  const memberManagementReason = (operationId: string, targetId: string): string | null => {
+    if (roleIn(operationId) !== 'socio') return 'Somente um sócio pode gerenciar pessoas nesta operação.';
+    if (targetId === user.id) return 'Você não pode alterar nem remover seu próprio acesso.';
+    const ownerId = operations.find((o) => o.id === operationId)?.ownerId ?? (!cloudEnabled ? account?.id : null);
+    if (!ownerId) return 'Sincronize para identificar o criador da operação antes de editar.';
+    if (targetId === ownerId) return 'O criador da operação não pode ter o acesso alterado ou removido.';
+    return memberships.some((m) => m.operationId === operationId && m.userId === targetId) ? null : 'Esta pessoa não participa mais da operação.';
+  };
+  const manageMember = async (kind: 'update_member' | 'remove_member', operationId: string, targetId: string, previous: Pick<Membership, 'role' | 'sharePct'>, role?: MemberRole) => {
+    const reason = memberManagementReason(operationId, targetId);
+    if (reason) throw new Error(reason);
+    if (kind === 'update_member' && role !== 'socio' && role !== 'funcionario') throw new Error('Escolha o cargo.');
+    const member = memberships.find((m) => m.operationId === operationId && m.userId === targetId)!;
+    if (member.role !== previous.role || member.sharePct !== previous.sharePct) throw new Error('O acesso mudou. Volte para Pessoas e abra a edição novamente.');
+    if (cloudEnabled) {
+      if (!online || pendingCommands > 0) throw new Error('Conecte-se e sincronize os registros pendentes antes de gerenciar acessos.');
+      await cloudTask(db, async () => {
+        const token = await cloudToken(account!.id);
+        const { error } = await requireSupabase().rpc('agrogest_command', { command_id: randomUUID(), kind,
+          payload: { id: targetId, operationId, ...(role ? { role } : {}), previous } })
+          .setHeader('Authorization', `Bearer ${token}`);
+        if (error) throw new Error(error.message);
+      });
+      await runSync();
+      return;
+    }
+    if (kind === 'remove_member') await repo.deleteMembership(db, operationId, targetId);
+    else await repo.insertMembership(db, { ...member, role: role!, sharePct: role === 'funcionario' ? null : member.sharePct });
+    await reload();
+  };
 
   const value: AppContextValue = {
     cloudMode: cloudEnabled,
@@ -640,6 +674,9 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
           return operation ? [{ operation, role: m.role, sharePct: m.sharePct }] : [];
         }),
     peopleIn,
+    memberManagementReason,
+    updateMemberRole: (operationId, userId, role, previous) => manageMember('update_member', operationId, userId, previous, role),
+    removeMember: (operationId, userId, previous) => manageMember('remove_member', operationId, userId, previous),
     canSeeFinance: (operationId) => roleIn(operationId) === 'socio',
     blockReason,
     approversFor: (e) => eligibleApprovers(e, memberships, users),
@@ -724,7 +761,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       } : current);
     },
     createFarm: async (input) => {
-      const operation: Operation = { id: randomUUID(), name: input.name };
+      const operation: Operation = { id: randomUUID(), name: input.name, ownerId: user.id };
       const farm: Farm = { id: randomUUID(), operationId: operation.id, ...input };
       if (cloudEnabled) {
         await persistCloud('create_farm', { ...farm }, async () => {
@@ -999,13 +1036,18 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await reload();
     },
     invitePerson: async (input) => {
-      const invite: Invite = { id: randomUUID(), createdAt: nowISO(), createdBy: user.id, ...input };
+      requirePartner(input.operationId, 'convidar pessoas');
+      const contact = input.contact.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(contact)) throw new Error('Informe o e-mail da conta convidada.');
+      if (users.some((u) => u.email?.toLowerCase() === contact && memberships.some((m) => m.operationId === input.operationId && m.userId === u.id))) {
+        throw new Error('Esta pessoa já participa da operação.');
+      }
+      if (invites.some((i) => i.operationId === input.operationId && i.contact === contact)) throw new Error('Já existe um convite pendente para este e-mail.');
+      const invite: Invite = { id: randomUUID(), createdAt: nowISO(), createdBy: user.id, ...input, contact,
+        name: users.find((u) => u.email?.toLowerCase() === contact)?.name ?? contact };
       if (cloudEnabled) {
-        if (roleIn(input.operationId) !== 'socio') throw new Error('Somente um sócio pode criar convites.');
-        if (!/^\S+@\S+\.\S+$/.test(input.contact.trim())) throw new Error('Informe o e-mail da conta que vai receber o convite.');
-        invite.contact = input.contact.trim().toLowerCase();
-        await persistCloud('invite', { ...invite }, () => repo.insertInvite(db, invite));
-        return invite;
+        await persistCloud('invite', { ...input, id: invite.id, contact }, () => repo.insertInvite(db, invite));
+        return (await cloudTransaction(db, () => repo.loadSnapshot(db))).invites.find((i) => i.id === invite.id) ?? invite;
       }
       await repo.insertInvite(db, invite);
       await reload();
@@ -1029,7 +1071,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         await persistCloud('accept_invite', { id: inviteId });
         return;
       }
-      const person: User = { id: randomUUID(), name: invite.name, email: null };
+      const person: User = users.find((u) => u.email?.toLowerCase() === invite.contact) ?? { id: randomUUID(), name: invite.name, email: invite.contact };
       await db.withTransactionAsync(async () => {
         await repo.insertUser(db, person);
         await repo.insertMembership(db, {

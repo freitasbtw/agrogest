@@ -535,7 +535,7 @@ export async function loadSampleData(db: SQLiteDatabase, meId: string): Promise<
   const me = (id: string) => (id === ANA ? meId : id);
   await db.withTransactionAsync(async () => {
     for (const u of users) await db.runAsync('INSERT OR IGNORE INTO users (id, name, email) VALUES (?, ?, ?)', [u.id, u.name, u.email]);
-    for (const o of operations) await insertOperation(db, o);
+    for (const o of operations) await insertOperation(db, { ...o, ownerId: meId });
     for (const m of memberships) await insertMembership(db, { ...m, userId: me(m.userId) });
     for (const f of farms) await saveFarm(db, f);
     for (const p of pastures) await savePasture(db, p);

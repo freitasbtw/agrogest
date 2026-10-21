@@ -54,6 +54,30 @@ export type CloudWorkspace = Omit<
 
 const FINANCE_TABLES = ['financial_accounts', 'categories', 'counterparties', 'payments', 'supplies'];
 
+/** Uma recusa de acesso atualiza a operação mesmo com fila; os comandos e as outras operações ficam intactos. */
+export async function refreshOperationAccess(db: SQLiteDatabase, authorized: CloudWorkspace, operationId: string): Promise<void> {
+  const local = await loadSnapshot(db);
+  const merge = <T extends { operationId: string }>(oldRows: T[], newRows: T[]) => [
+    ...oldRows.filter((row) => row.operationId !== operationId), ...newRows.filter((row) => row.operationId === operationId),
+  ];
+  await replaceCloudSnapshot(db, {
+    users: [...new Map([...local.users, ...authorized.users].map((u) => [u.id, u])).values()],
+    operations: [...local.operations.filter((o) => o.id !== operationId), ...authorized.operations.filter((o) => o.id === operationId)],
+    memberships: merge(local.memberships, authorized.memberships),
+    farms: merge(local.farms, authorized.farms),
+    lots: merge(local.lots, authorized.lots),
+    entries: merge(local.entries, authorized.entries),
+    invites: merge(local.invites, authorized.invites),
+    pastures: merge(local.pastures, authorized.pastures ?? []),
+    activity: merge(local.activity, authorized.activity ?? []),
+    financialAccounts: merge(local.accounts, authorized.financialAccounts ?? []),
+    categories: [...local.categories.filter((c) => c.operationId !== operationId), ...(authorized.categories ?? []).filter((c) => c.operationId === operationId)],
+    counterparties: merge(local.counterparties, authorized.counterparties ?? []),
+    payments: merge(local.payments, authorized.payments ?? []),
+    supplies: merge(local.supplies, authorized.supplies ?? []),
+  });
+}
+
 /** Tabelas com `operation_id`, limpas quando o acesso a uma operação é revogado. */
 export const OPERATION_TABLES = ['entries', 'invites', 'lots', 'pastures', 'farms', 'memberships', ...FINANCE_TABLES];
 
@@ -181,7 +205,7 @@ function rowToEntry(row: EntryRow): Entry {
 
 export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
   const users = await db.getAllAsync<User>('SELECT id, name, email FROM users ORDER BY name');
-  const operations = await db.getAllAsync<Operation>('SELECT id, name FROM operations ORDER BY name');
+  const operations = await db.getAllAsync<Operation>('SELECT id, name, owner_id AS ownerId FROM operations ORDER BY name');
   const memberships = await db.getAllAsync<Membership>(
     'SELECT operation_id AS operationId, user_id AS userId, role, share_pct AS sharePct FROM memberships',
   );
@@ -316,7 +340,11 @@ export async function insertUser(db: SQLiteDatabase, u: User): Promise<void> {
 }
 
 export async function insertOperation(db: SQLiteDatabase, o: Operation): Promise<void> {
-  await db.runAsync('INSERT INTO operations (id, name) VALUES (?, ?)', [o.id, o.name]);
+  await db.runAsync('INSERT INTO operations (id, name, owner_id) VALUES (?, ?, ?)', [o.id, o.name, o.ownerId ?? null]);
+}
+
+export async function deleteMembership(db: SQLiteDatabase, operationId: string, userId: string): Promise<void> {
+  await db.runAsync('DELETE FROM memberships WHERE operation_id = ? AND user_id = ?', [operationId, userId]);
 }
 
 export async function insertMembership(db: SQLiteDatabase, m: Membership): Promise<void> {

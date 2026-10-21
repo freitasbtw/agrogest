@@ -78,18 +78,15 @@ async function performSync(db: SQLiteDatabase, accountId: string) {
     if (error) {
       const message = cloudError(error);
       await db.runAsync('UPDATE cloud_outbox SET error = ? WHERE id = ?', [message, command.id]);
-      // A revoked membership must disappear from the connected cache, even when
-      // its rejected command remains in the outbox for explicit resolution.
+      // Revocation or demotion must refresh the connected cache even when a
+      // rejected command remains in the outbox for explicit resolution.
       if (error.code === '42501' && typeof payload.operationId === 'string') {
         const token = await cloudToken(accountId);
         const { data: authorized, error: readError } = await client.rpc('agrogest_workspace').setHeader('Authorization', `Bearer ${token}`);
         const workspace = authorized as Workspace | null;
-        if (!readError && workspace && !workspace.operations.some((operation) => operation.id === payload.operationId)) {
+        if (!readError && workspace) {
           await cloudTransaction(db, async () => {
-            for (const table of repo.OPERATION_TABLES) {
-              await db.runAsync(`DELETE FROM ${table} WHERE operation_id = ?`, [payload.operationId as string]);
-            }
-            await db.runAsync('DELETE FROM operations WHERE id = ?', [payload.operationId as string]);
+            await repo.refreshOperationAccess(db, workspace, payload.operationId as string);
           });
         }
       }

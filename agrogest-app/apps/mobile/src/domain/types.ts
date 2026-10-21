@@ -33,6 +33,7 @@ export interface User {
 export interface Operation {
   id: string;
   name: string;
+  ownerId?: string | null;
 }
 
 export interface Membership {

@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../apps/mobile/src/db/schema.ts';
 import { insertInvite, insertLot, loadSnapshot, setLotTransfer, saveAccount, saveCategory, saveCounterparty, saveFarm, savePasture, savePayment, saveSupply, setFarmBoundary, setLotLocation, setLotPurchasePlan } from '../apps/mobile/src/db/repo.ts';
 import { legacyPastureId } from '../apps/mobile/src/domain/pasture.ts';
+import { insertOperation, insertUser, insertMembership, deleteMembership, refreshOperationAccess } from '../apps/mobile/src/db/repo.ts';
 
 // Real PostgreSQL execution in WASM. The Auth schema is a fixture, so these
 // tests prove SQL authorization/invariants, not hosted GoTrue or network races.
@@ -48,12 +49,60 @@ function sqliteAdapter(db) {
   };
 }
 
+test('SQLite v12 upgrade keeps the outbox, owner and membership edits after reopening', async () => {
+  const db = new DatabaseSync(':memory:');
+  const sql = sqliteAdapter(db);
+  await migrate(sql);
+  await insertUser(sql, { id: 'owner', name: 'Dono', email: 'owner@example.invalid' });
+  await insertUser(sql, { id: 'member', name: 'Pessoa', email: 'member@example.invalid' });
+  await insertOperation(sql, { id: 'op', name: 'Operação', ownerId: 'owner' });
+  await insertMembership(sql, { operationId: 'op', userId: 'member', role: 'socio', sharePct: 40 });
+  db.exec("alter table operations drop column owner_id; insert into cloud_outbox values('pending','invite','{}','2026-10-21',null); pragma user_version=12;");
+  await migrate(sql);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 13);
+  assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 1);
+  assert.equal((await loadSnapshot(sql)).operations[0].ownerId, null);
+  db.exec("update operations set owner_id='owner'");
+  await insertMembership(sql, { operationId: 'op', userId: 'member', role: 'funcionario', sharePct: null });
+  await migrate(sql);
+  assert.equal((await loadSnapshot(sql)).operations[0].ownerId, 'owner');
+  assert.equal((await loadSnapshot(sql)).memberships[0].role, 'funcionario');
+  await deleteMembership(sql, 'op', 'member');
+  assert.equal((await loadSnapshot(sql)).memberships.length, 0);
+  assert.equal((await loadSnapshot(sql)).users.length, 2, 'removing access preserves accounts');
+  db.close();
+});
+
+test('a permission error refreshes demoted access without losing the queued commands or another operation', async () => {
+  const db = new DatabaseSync(':memory:');
+  const sql = sqliteAdapter(db);
+  await migrate(sql);
+  await insertUser(sql, { id: 'me', name: 'Pessoa', email: null });
+  for (const id of ['op', 'other']) {
+    await insertOperation(sql, { id, name: id, ownerId: 'owner' });
+    await insertMembership(sql, { operationId: id, userId: 'me', role: 'socio', sharePct: null });
+    await saveAccount(sql, { id: `account-${id}`, operationId: id, name: 'Banco', kind: 'caixa', bank: '', agency: '', number: '', openingBalanceCents: 100, openingDate: '2026-10-01', active: true, createdAt: '2026-10-01' });
+  }
+  db.exec("insert into cloud_outbox values('pending','register_payment','{\"operationId\":\"op\"}','2026-10-21',null)");
+  const authorized = { users: [{ id: 'me', name: 'Pessoa', email: null }], operations: [{ id: 'op', name: 'op', ownerId: 'owner' }],
+    memberships: [{ operationId: 'op', userId: 'me', role: 'funcionario', sharePct: null }], farms: [], lots: [], entries: [], invites: [] };
+  await sql.withTransactionAsync(() => refreshOperationAccess(sql, authorized, 'op'));
+  const demoted = await loadSnapshot(sql);
+  assert.equal(demoted.memberships.find((m) => m.operationId === 'op').role, 'funcionario');
+  assert.deepEqual(demoted.accounts.map((a) => a.id), ['account-other']);
+  assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 1);
+  await sql.withTransactionAsync(() => refreshOperationAccess(sql, { ...authorized, operations: [], memberships: [] }, 'op'));
+  assert.deepEqual((await loadSnapshot(sql)).operations.map((o) => o.id), ['other']);
+  assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 1);
+  db.close();
+});
+
 test('SQLite upgrade preserves existing v2 lots and creates the durable outbox', async () => {
   const db = new DatabaseSync(':memory:');
   db.exec("create table settings(key text primary key,value text); insert into settings values('sentinel','keep'); create table farms(id text primary key); create table lots(id text primary key); insert into lots values('existing'); create table invites(id text primary key); pragma user_version=2;");
   await migrate(sqliteAdapter(db));
   assert.equal(db.prepare("select value from settings where key='sentinel'").get().value, 'keep');
-  assert.equal(db.prepare('pragma user_version').get().user_version, 12);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 13);
   assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 0);
   assert.deepEqual({ ...db.prepare('select * from lots').get() }, { id: 'existing', gta_numbers: '[]', invoice_numbers: '[]', location: null, transfer: '{}', pasture_id: null, purchase_plan: null });
   await migrate(sqliteAdapter(db)); // Reopening a migrated database is safe.
@@ -87,7 +136,7 @@ test('SQLite v4 upgrade adds the farm boundary and lot location', async () => {
   db.exec("create table farms(id text primary key, name text, operation_id text, pasture_rent_cents integer, city text); insert into farms values('f','Fazenda','op',0,null); create table lots(id text primary key, gta_numbers text, invoice_numbers text); insert into lots values('l','[]','[]'); create table cloud_outbox(id text,payload text); insert into cloud_outbox values('pending','keep'); create table invites(id text primary key); pragma user_version=4;");
   const adapter = sqliteAdapter(db);
   await migrate(adapter);
-  assert.equal(db.prepare('pragma user_version').get().user_version, 12);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 13);
   assert.equal(db.prepare('select payload from cloud_outbox').get().payload, 'keep');
   const ring = [[-54.6, -20.45], [-54.59, -20.45], [-54.59, -20.44], [-54.6, -20.45]];
   await setFarmBoundary(adapter, 'f', ring);
@@ -426,7 +475,7 @@ test('SQLite v8 upgrade adds the optional pasture outline and keeps the pastures
   await migrate(adapter);
   db.exec("alter table pastures drop column boundary; insert into pastures (id, operation_id, farm_id, name, created_at) values ('p', 'op', 'farm', 'Pasto 01', '2026-10-19'); pragma user_version=8;");
   await migrate(adapter);
-  assert.equal(db.prepare('pragma user_version').get().user_version, 12);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 13);
   const pasture = (await loadSnapshot(adapter)).pastures.find((p) => p.id === 'p');
   assert.deepEqual({ name: pasture.name, boundary: pasture.boundary }, { name: 'Pasto 01', boundary: null });
   db.close();
@@ -442,7 +491,7 @@ test('SQLite v10 upgrade adds finance and stock tables, keeps entries and the ou
       values ('old', 'despesa', 'aprovado', 'op', 'farm', 'u', 'Sal', 100, '2026-09-01', '2026-09-01', '{"installments":[{"dueDate":"2026-10-01","cents":100}]}', '[]');
     pragma user_version=10;`);
   await migrate(adapter);
-  assert.equal(db.prepare('pragma user_version').get().user_version, 12);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 13);
   assert.equal(db.prepare('select count(*) as n from cloud_outbox').get().n, 1);
   assert.equal(db.prepare('select count(*) as n from entries').get().n, 1);
   await saveAccount(adapter, { id: 'a', operationId: 'op', name: 'Banco', kind: 'corrente', bank: 'X', agency: '1', number: '2', openingBalanceCents: -500, openingDate: '2026-10-01', active: true, createdAt: '2026-10-01' });
@@ -474,7 +523,7 @@ test('SQLite v11 upgrade adds the lot purchase plan, keeps old lots without one,
   const base = { id: 'old', code: '001', operationId: 'op', farmId: 'farm', managementGroup: 'Pasto', supplier: '', category: 'Bois', purchasedAt: '2026-10-01', headsPurchased: 10, entryWeightKg: 300, purchaseCents: 100, commissionCents: 0, freightCents: 0 };
   db.prepare("insert into lots (id, code, operation_id, farm_id, management_group, supplier, category, purchased_at, heads_purchased, entry_weight_kg, purchase_cents, commission_cents, freight_cents) values ('old','001','op','farm','P','','Bois','2026-10-01',10,300,100,0,0)").run();
   await migrate(adapter);
-  assert.equal(db.prepare('pragma user_version').get().user_version, 12);
+  assert.equal(db.prepare('pragma user_version').get().user_version, 13);
   assert.equal((await loadSnapshot(adapter)).lots[0].purchasePlan, null);
   const plan = { parts: [{ kind: 'animais', counterparty: 'Vendedor', counterpartyId: null, installments: [{ dueDate: '2026-11-01', cents: 100 }] }] };
   await setLotPurchasePlan(adapter, 'old', plan);
@@ -747,4 +796,50 @@ test('pastures and moves: registry, legacy conversion, balances per pasture, app
     const order = seen.map((e) => e.createdAt);
     assert.deepEqual(order, [...order].sort().reverse());
   });
+});
+
+test('people: email-only invitations resolve account names, role changes revoke privileges, and removals preserve history', async () => {
+  const op = randomUUID(), fid = randomUUID();
+  await command(alice, 'create_farm', { id: fid, operationId: op, name: 'Gestão de pessoas', city: null, pastureRentCents: 0 });
+  const contact = `${employee}@example.invalid`;
+  const invitation = { id: randomUUID(), operationId: op, contact: `  ${contact.toUpperCase()}  `, role: 'funcionario', sharePct: null };
+  const commandId = randomUUID();
+  assert.equal((await command(alice, 'invite', invitation, commandId)).name, 'Campo');
+  await pg.query('update auth.users set raw_user_meta_data=$1 where id=$2', [JSON.stringify({ name: 'Nome da conta atualizado' }), employee]);
+  assert.equal((await command(alice, 'invite', invitation, commandId)).name, 'Campo', 'delivery replay returns the original result');
+  assert.equal((await workspace(alice)).invites.find((i) => i.id === invitation.id).name, 'Nome da conta atualizado');
+  await assert.rejects(command(alice, 'invite', { ...invitation, id: randomUUID() }), /convite pendente/);
+  await command(employee, 'accept_invite', { id: invitation.id });
+  const previous = { role: 'funcionario', sharePct: null };
+  const promote = { id: employee, operationId: op, role: 'socio', previous };
+  await assert.rejects(command(employee, 'update_member', promote), /sócio/);
+  await assert.rejects(command(outsider, 'update_member', promote), /sócio/);
+  await command(alice, 'update_member', promote);
+  assert.equal((await workspace(employee)).memberships.find((m) => m.operationId === op && m.userId === employee).role, 'socio');
+  assert.equal((await workspace(employee)).operations.find((o) => o.id === op).ownerId, alice);
+  const account = { id: randomUUID(), operationId: op, name: 'Caixa de teste', kind: 'caixa', bank: '', agency: '', number: '', openingBalanceCents: 0, openingDate: '2026-10-01', active: true };
+  await command(employee, 'create_account', account);
+  assert.ok((await workspace(employee)).financialAccounts.some((a) => a.id === account.id));
+  await assert.rejects(command(employee, 'update_member', { id: employee, operationId: op, role: 'funcionario', previous: { role: 'socio', sharePct: null } }), /próprio acesso/);
+  await assert.rejects(command(employee, 'remove_member', { id: alice, operationId: op, previous: { role: 'socio', sharePct: 100 } }), /criador/);
+  await assert.rejects(command(employee, 'update_member', { id: alice, operationId: op, role: 'funcionario', previous: { role: 'socio', sharePct: 100 } }), /criador/);
+  await assert.rejects(command(alice, 'remove_member', { id: alice, operationId: op, previous: { role: 'socio', sharePct: 100 } }), /próprio/);
+  await assert.rejects(command(alice, 'remove_member', { id: employee, operationId: op, previous }), /mudou em outro aparelho/);
+  await command(alice, 'update_member', { id: employee, operationId: op, role: 'funcionario', previous: { role: 'socio', sharePct: null } });
+  assert.equal((await workspace(employee)).financialAccounts.length, 0, 'demotion immediately masks finance on the server');
+  await assert.rejects(command(employee, 'create_account', { ...account, id: randomUUID() }), /sócio/);
+  await assert.rejects(command(alice, 'invite', { ...invitation, id: randomUUID() }), /já participa/);
+  const remove = { id: employee, operationId: op, previous };
+  const removeId = randomUUID();
+  await command(alice, 'remove_member', remove, removeId);
+  await command(alice, 'remove_member', remove, removeId);
+  assert.ok(!(await workspace(employee)).operations.some((o) => o.id === op));
+  assert.equal((await pg.query('select count(*)::int as n from private.financial_accounts where id=$1', [account.id])).rows[0].n, 1);
+  assert.equal((await pg.query('select count(*)::int as n from auth.users where id=$1', [employee])).rows[0].n, 1);
+  const actions = (await workspace(alice)).activity.filter((a) => a.operationId === op);
+  assert.ok(actions.some((a) => a.kind === 'remove_member' && a.subject.name === 'Nome da conta atualizado'));
+  const unknown = { id: randomUUID(), operationId: op, contact: 'future@example.invalid', role: 'funcionario', sharePct: null };
+  assert.equal((await command(alice, 'invite', unknown)).name, unknown.contact);
+  await assert.rejects(command(alice, 'invite', { ...unknown, id: randomUUID(), contact: 'invalid' }), /e-mail/);
+  await pg.query('update auth.users set raw_user_meta_data=$1 where id=$2', [JSON.stringify({ name: 'Campo' }), employee]);
 });

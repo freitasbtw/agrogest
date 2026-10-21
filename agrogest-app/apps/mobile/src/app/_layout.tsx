@@ -112,6 +112,7 @@ function RootStack() {
         <Stack.Screen name="pessoas/index" options={{ title: 'Pessoas' }} />
         <Stack.Screen name="pessoas/nova" options={{ presentation: 'modal', title: 'Convidar pessoa' }} />
         <Stack.Screen name="pessoas/convite/[id]" options={{ title: 'Convite' }} />
+        <Stack.Screen name="pessoas/editar/[id]" options={{ title: 'Editar pessoa' }} />
         <Stack.Screen name="preferencias" options={{ title: 'Preferências' }} />
         <Stack.Screen name="prototipo" options={{ title: 'Ferramentas do protótipo' }} />
         <Stack.Screen name="animacoes" options={{ title: 'Ilustrações do aplicativo' }} />

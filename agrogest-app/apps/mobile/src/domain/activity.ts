@@ -141,6 +141,10 @@ export function describeActivity(item: ActivityItem): ActivityText {
       return { action: 'cancelou o convite de', object: s.name ?? null, detail: null, icon: 'account-cancel-outline', tone: 'neutral' };
     case 'accept_invite':
       return { action: 'entrou na operação', object: null, detail: null, icon: 'account-check-outline', tone: 'success' };
+    case 'update_member':
+      return { action: 'alterou o cargo de', object: s.name ?? null, detail: s.role === 'socio' ? 'para sócio' : 'para funcionário', icon: 'account-edit-outline', tone: 'info' };
+    case 'remove_member':
+      return { action: 'removeu o acesso de', object: s.name ?? null, detail: null, icon: 'account-remove-outline', tone: 'warning' };
     case 'save_entry':
       return { action: s.submit ? `registrou ${entry}` : `salvou o rascunho de ${entry}`, object: null, detail: entryDetail(s), icon: entryIcon, tone: 'neutral' };
     case 'decide_entry': {

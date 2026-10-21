@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { LEGACY_DEFAULT_PASTURE, legacyPastureId } from '@/domain/pasture';
 
 /** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 
 const TABLES = [
   'users', 'operations', 'memberships', 'farms', 'pastures', 'lots', 'entries', 'invites', 'activity',
@@ -54,6 +54,11 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
         const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(lots)');
         if (!columns.some((c) => c.name === 'purchase_plan')) await db.execAsync('ALTER TABLE lots ADD COLUMN purchase_plan TEXT');
       }
+      // v13: identifica o criador para proteger o acesso na edição de pessoas.
+      if (version < 13) {
+        const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(operations)');
+        if (columns.length > 0 && !columns.some((c) => c.name === 'owner_id')) await db.execAsync('ALTER TABLE operations ADD COLUMN owner_id TEXT');
+      }
       await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     });
     return;
@@ -64,7 +69,7 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(`
     CREATE TABLE users (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, email TEXT);
     CREATE UNIQUE INDEX users_email ON users (email);
-    CREATE TABLE operations (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);
+    CREATE TABLE operations (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, owner_id TEXT);
     CREATE TABLE memberships (
       operation_id TEXT NOT NULL,
       user_id TEXT NOT NULL,

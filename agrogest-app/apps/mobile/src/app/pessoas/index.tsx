@@ -54,7 +54,8 @@ export default function PessoasScreen() {
                         leading={<Avatar name={person.user.name} size={34} />}
                         title={person.user.id === app.user.id ? `${person.user.name} (você)` : person.user.name}
                         subtitle={`${ROLE[person.role]}${person.sharePct ? ` · ${person.sharePct}%` : ''}`}
-                        chevron={false}
+                        onPress={app.memberManagementReason(farm.operationId, person.user.id) === null
+                          ? () => router.push({ pathname: '/pessoas/editar/[id]', params: { id: person.user.id, operationId: farm.operationId } }) : undefined}
                       />
                     ))}
                     {invites.map((invite) => (
