@@ -5,7 +5,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Note } from '@/components/ui/controls';
 import { Group, ListRow, Section } from '@/components/ui/layout';
 import { haptics } from '@/components/ui/motion';
-import { AppText, Icon } from '@/components/ui/text';
+import { ChevronDown, ChevronUp, TriangleAlert } from '@/components/ui/lucide';
+import { AppText } from '@/components/ui/text';
 import { formatCents, plural } from '@/domain/format';
 import type { Lot } from '@/domain/types';
 import { useApp } from '@/state/app-state';
@@ -47,8 +48,10 @@ export function PendingPurchases({ lots, compact }: { lots: Lot[]; compact?: boo
             haptics.tap();
             setOpen(!open);
           }}
-          style={({ pressed }) => [styles.banner, { backgroundColor: soft(p.warning), opacity: pressed ? 0.85 : 1 }]}>
-          <Icon name="cash-clock" size={22} color={p.warning} />
+          style={({ pressed }) => [styles.banner, { backgroundColor: p.surface, borderColor: `${p.warning}66`, opacity: pressed ? 0.85 : 1 }]}>
+          <View style={[styles.bannerIcon, { backgroundColor: soft(p.warning) }]}>
+            <TriangleAlert size={20} color={p.warning} strokeWidth={2.2} />
+          </View>
           <View style={styles.bannerText}>
             <AppText variant="bodyStrong" style={{ color: p.warning }}>
               {`${plural(lots.length, 'compra', 'compras')} sem pagamento informado`}
@@ -57,7 +60,7 @@ export function PendingPurchases({ lots, compact }: { lots: Lot[]; compact?: boo
               {`${formatCents(total)} fora das contas a pagar até você informar`}
             </AppText>
           </View>
-          <Icon name={open ? 'chevron-up' : 'chevron-down'} size={22} color={p.warning} />
+          {open ? <ChevronUp size={22} color={p.warning} /> : <ChevronDown size={22} color={p.warning} />}
         </Pressable>
         {open ? rows : null}
       </View>
@@ -75,6 +78,7 @@ export function PendingPurchases({ lots, compact }: { lots: Lot[]; compact?: boo
 
 const styles = StyleSheet.create({
   compact: { gap: space.sm },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg, borderWidth: 1 },
   bannerText: { flex: 1, gap: 1 },
+  bannerIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

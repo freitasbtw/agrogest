@@ -2,16 +2,59 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { ToggleGroup } from '@/components/fields';
-import { BalanceHero, FilterTag, PillButton, QuickActions, SelectionBar, Sheet, SheetGroup, StatusTiles, ToolGrid } from '@/components/finance-home';
+import {
+  FilterTag,
+  IconBadge,
+  KpiBars,
+  KpiCarousel,
+  KpiFlows,
+  PillButton,
+  Reveal,
+  SegmentedTabs,
+  SelectionBar,
+  Sheet,
+  SheetGroup,
+  ShortcutRow,
+  StatusTiles,
+  ToolGrid,
+  type KpiSlide,
+  type Tool,
+} from '@/components/finance-home';
 import { DueDateTile, InstallmentRow, PAYMENT_STATUS } from '@/components/finance-ui';
 import { PendingPurchases } from '@/components/pending-purchases';
 import { Button, Chip, Note, StatusText } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  CalendarClock,
+  CalendarSync,
+  ChartLine,
+  ChartPie,
+  CircleAlert,
+  Contact,
+  CreditCard,
+  FileSpreadsheet,
+  FolderTree,
+  HandCoins,
+  Landmark,
+  ListChecks,
+  ReceiptText,
+  ScanLine,
+  SlidersHorizontal,
+  Target,
+  TrendingDown,
+  TrendingUp,
+  Users,
+  Wallet,
+  X,
+  type LucideIcon,
+} from '@/components/ui/lucide';
 import { haptics } from '@/components/ui/motion';
-import { AppText, IconTile, type IconName } from '@/components/ui/text';
+import { AppText } from '@/components/ui/text';
 import { formatDate, monthTitle } from '@/domain/dates';
-import { dueSummary, installmentId, isCashAccount, METHOD_LABEL, paymentTotal, type InstallmentView } from '@/domain/finance';
+import { dueSummary, installmentId, isCashAccount, METHOD_LABEL, paymentTotal, SETTLING, type InstallmentView } from '@/domain/finance';
 import { formatCents, plural } from '@/domain/format';
 import { MOVEMENT_LABEL } from '@/domain/treasury';
 import type { MovementKind, PaymentDirection, PaymentStatus } from '@/domain/types';
@@ -44,6 +87,23 @@ const BUCKETS: { key: string; title: string; test: (v: InstallmentView) => boole
   { key: 'depois', title: 'Mais adiante', test: (v) => v.daysToDue > 30 },
 ];
 
+/** Semanas da previsão do carrossel; o que já venceu entra na primeira. */
+const WEEKS: { label: string; test: (days: number) => boolean }[] = [
+  { label: '7d', test: (d) => d <= 7 },
+  { label: '14d', test: (d) => d > 7 && d <= 14 },
+  { label: '21d', test: (d) => d > 14 && d <= 21 },
+  { label: '30d', test: (d) => d > 21 && d <= 30 },
+];
+
+/** Degradês dos cartões: escuros o bastante para texto branco nos dois temas. */
+const GRADIENT = {
+  saldo: ['#0A3F25', '#0C502F', '#13814A'],
+  previsao: ['#0F172A', '#1E293B', '#334155'],
+  negativo: ['#4C0519', '#881337', '#BE123C'],
+  mes: ['#082F49', '#0C4A6E', '#0E7490'],
+  cartao: ['#7C2D12', '#C2410C', '#FF6F1E'],
+} as const;
+
 /** Entra (+), sai (−) ou só troca de conta (transferência). */
 const MOVEMENT_SIGN: Record<MovementKind, 1 | -1 | 0> = {
   transferencia: 0,
@@ -57,7 +117,7 @@ const MOVEMENT_SIGN: Record<MovementKind, 1 | -1 | 0> = {
 type FeedItem = {
   id: string;
   date: string;
-  icon: IconName;
+  icon: LucideIcon;
   title: string;
   subtitle: string;
   cents: number;
@@ -69,10 +129,10 @@ type FeedItem = {
 const sum = (list: InstallmentView[]) => list.reduce((acc, v) => acc + v.openCents, 0);
 
 /**
- * Financeiro dos sócios, no formato dos apps de banco: saldo em destaque, atalhos, a situação
- * das contas em blocos que filtram e a lista por faixa de vencimento. Filtros finos ficam num
- * painel; gestão e cadastros, numa grade no fim. A seleção junta parcelas da mesma operação
- * para uma baixa só (ex.: um Pix que quita duas notas do mesmo fornecedor).
+ * Financeiro dos sócios no formato dos apps de banco (referência: PicPay): indicadores em cartões
+ * que se arrastam, atalhos do dia a dia, a situação das contas em blocos que filtram e a lista por
+ * faixa de vencimento. Filtros finos ficam num painel; gestão e cadastros, numa grade no fim. A
+ * seleção junta parcelas da mesma operação para uma baixa só (ex.: um Pix que quita duas notas).
  */
 export default function FinanceiroScreen() {
   const app = useApp();
@@ -85,6 +145,7 @@ export default function FinanceiroScreen() {
   const [selecting, setSelecting] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [feedLimit, setFeedLimit] = useState(30);
+  const [hidden, setHidden] = useState(false);
   const financeFarms = app.scopedFarms.filter((f) => app.canSeeFinance(f.operationId));
 
   useEffect(() => {
@@ -102,9 +163,90 @@ export default function FinanceiroScreen() {
   const scopedOps = new Set(financeFarms.map((f) => f.operationId));
   const firstOperation = financeFarms[0].operationId;
   const accounts = app.accounts.filter((a) => scopedOps.has(a.operationId) && a.active);
-  const balance = accounts.filter(isCashAccount).reduce((acc, a) => acc + app.accountBalance(a.id), 0);
-  const cardDebt = accounts.filter((a) => !isCashAccount(a)).reduce((acc, a) => acc + Math.max(0, -app.accountBalance(a.id)), 0);
-  const within30 = (d: PaymentDirection) => sum(app.installments.filter((v) => v.direction === d && v.openCents > 0 && v.daysToDue <= 30));
+  const cashAccounts = accounts.filter(isCashAccount);
+  const cards = accounts.filter((a) => !isCashAccount(a));
+  const balance = cashAccounts.reduce((acc, a) => acc + app.accountBalance(a.id), 0);
+  const cardDebt = cards.reduce((acc, a) => acc + Math.max(0, -app.accountBalance(a.id)), 0);
+  const openAll = app.installments.filter((v) => v.openCents > 0);
+  const within30 = (d: PaymentDirection) => sum(openAll.filter((v) => v.direction === d && v.daysToDue <= 30));
+  const receivable30 = within30('receber');
+  const payable30 = within30('pagar');
+  const projected = balance + receivable30 - payable30;
+  const month = app.today.slice(0, 7);
+  const monthPayments = app.payments.filter((x) => scopedOps.has(x.operationId) && SETTLING.includes(x.status) && x.paidAt.startsWith(month));
+  const monthIn = monthPayments.filter((x) => x.direction === 'receber').reduce((acc, x) => acc + paymentTotal(x), 0);
+  const monthOut = monthPayments.filter((x) => x.direction === 'pagar').reduce((acc, x) => acc + paymentTotal(x), 0);
+  const monthName = monthTitle(app.today).split(' de ')[0].toLowerCase();
+
+  const slides: KpiSlide[] = [
+    {
+      key: 'saldo',
+      colors: GRADIENT.saldo,
+      icon: Wallet,
+      label: 'Saldo em contas',
+      value: cashAccounts.length > 0 ? formatCents(balance) : 'R$ 0,00',
+      caption: cashAccounts.length > 0 ? `em ${plural(cashAccounts.length, 'conta', 'contas')}` : 'Cadastre suas contas para ver o saldo',
+      extra: (
+        <KpiFlows
+          hidden={hidden}
+          items={[
+            { icon: ArrowDownLeft, label: 'A receber · 30d', cents: receivable30 },
+            { icon: ArrowUpRight, label: 'A pagar · 30d', cents: payable30 },
+          ]}
+        />
+      ),
+      action: cashAccounts.length > 0 ? { label: 'Contas', onPress: () => router.push('/financeiro/contas') } : { label: 'Cadastrar', onPress: () => router.push({ pathname: '/financeiro/conta/editar', params: { operacao: firstOperation } }) },
+    },
+    {
+      key: 'previsao',
+      colors: projected < 0 ? GRADIENT.negativo : GRADIENT.previsao,
+      icon: projected < 0 ? TrendingDown : TrendingUp,
+      label: 'Previsto em 30 dias',
+      value: formatCents(projected),
+      caption: projected < 0 ? 'Fica negativo: antecipe ou renegocie' : 'Saldo de hoje + a receber − a pagar',
+      extra: (
+        <KpiBars
+          weeks={WEEKS.map((w) => ({
+            label: w.label,
+            inCents: sum(openAll.filter((v) => v.direction === 'receber' && w.test(v.daysToDue))),
+            outCents: sum(openAll.filter((v) => v.direction === 'pagar' && w.test(v.daysToDue))),
+          }))}
+        />
+      ),
+      action: { label: 'Fluxo', onPress: () => router.push('/financeiro/fluxo') },
+    },
+    {
+      key: 'mes',
+      colors: GRADIENT.mes,
+      icon: ChartPie,
+      label: 'Resultado do mês',
+      value: formatCents(monthIn - monthOut),
+      caption: `${monthName[0].toUpperCase()}${monthName.slice(1)} · ${monthPayments.length > 0 ? plural(monthPayments.length, 'baixa', 'baixas') : 'nenhuma baixa ainda'}`,
+      extra: (
+        <KpiFlows
+          hidden={hidden}
+          items={[
+            { icon: ArrowDownLeft, label: 'Entrou', cents: monthIn },
+            { icon: ArrowUpRight, label: 'Saiu', cents: monthOut },
+          ]}
+        />
+      ),
+      action: { label: 'Relatórios', onPress: () => router.push('/financeiro/relatorios') },
+    },
+    ...(cards.length > 0
+      ? [
+          {
+            key: 'cartao',
+            colors: GRADIENT.cartao,
+            icon: CreditCard,
+            label: 'Faturas de cartão',
+            value: formatCents(cardDebt),
+            caption: `${plural(cards.length, 'cartão', 'cartões')} · fatura em aberto`,
+            action: { label: 'Ver faturas', onPress: () => router.push('/financeiro/contas') },
+          } satisfies KpiSlide,
+        ]
+      : []),
+  ];
 
   const direction: PaymentDirection = tab === 'receber' ? 'receber' : 'pagar';
   const views = app.installments.filter((v) => v.direction === direction);
@@ -117,6 +259,7 @@ export default function FinanceiroScreen() {
   const categories = [...new Set(openViews.map((v) => v.categoryName).filter(Boolean))].sort();
   const extraPeriod = period === '15' || period === '30';
   const filterCount = Number(extraPeriod) + Number(!!counterparty) + Number(!!category);
+  const listKey = `${tab}-${period}-${counterparty ?? ''}-${category ?? ''}`;
   const waiting = app.visibleEntries.filter(
     (e) => (e.kind === 'despesa' || e.kind === 'venda') && e.status === 'aguardando_aprovacao' && app.scopedFarms.some((f) => f.id === e.farmId),
   ).length;
@@ -144,20 +287,23 @@ export default function FinanceiroScreen() {
     setCategory(null);
   };
 
+  // Índices montados uma vez: o extrato não varre a lista inteira para cada baixa.
+  const installmentById = new Map(app.installments.map((v) => [v.id, v]));
+  const accountName = new Map(app.accounts.map((a) => [a.id, a.name]));
   const feed: FeedItem[] = [
     ...app.payments
       .filter((x) => scopedOps.has(x.operationId))
       .map((x): FeedItem => {
-        const first = app.installments.find((v) => v.id === installmentId(x.items[0].entryId, x.items[0].index));
+        const first = installmentById.get(installmentId(x.items[0].entryId, x.items[0].index));
         const account = x.partnerId
           ? `${app.userName(x.partnerId).split(' ')[0]} (próprio bolso)`
           : x.advanceId
             ? 'Adiantamento'
-            : (app.accounts.find((a) => a.id === x.accountId)?.name ?? 'Conta');
+            : ((x.accountId && accountName.get(x.accountId)) || 'Conta');
         return {
           id: x.id,
           date: x.paidAt,
-          icon: x.direction === 'pagar' ? 'arrow-up-right' : 'arrow-bottom-left',
+          icon: x.direction === 'pagar' ? ArrowUpRight : ArrowDownLeft,
           title: `${first?.title ?? (x.direction === 'pagar' ? 'Pagamento' : 'Recebimento')}${x.items.length > 1 ? ` +${x.items.length - 1}` : ''}`,
           subtitle: `${account} · ${METHOD_LABEL[x.method]}`,
           cents: paymentTotal(x),
@@ -169,16 +315,17 @@ export default function FinanceiroScreen() {
     ...app.movements
       .filter((m) => scopedOps.has(m.operationId))
       .map((m): FeedItem => {
-        const from = app.accounts.find((a) => a.id === m.fromAccountId)?.name;
-        const to = app.accounts.find((a) => a.id === m.toAccountId)?.name;
+        const from = m.fromAccountId ? accountName.get(m.fromAccountId) : undefined;
+        const to = m.toAccountId ? accountName.get(m.toAccountId) : undefined;
+        const sign = MOVEMENT_SIGN[m.kind];
         return {
           id: m.id,
           date: m.occurredAt,
-          icon: 'swap-horizontal',
+          icon: sign > 0 ? ArrowDownLeft : sign < 0 ? ArrowUpRight : ArrowLeftRight,
           title: `${MOVEMENT_LABEL[m.kind]}${m.partnerId ? ` · ${app.userName(m.partnerId).split(' ')[0]}` : ''}`,
           subtitle: [from, to].filter(Boolean).join(' → ') || 'Movimentação',
           cents: m.cents,
-          sign: MOVEMENT_SIGN[m.kind],
+          sign,
           status: m.status,
           onPress: () => router.push({ pathname: '/financeiro/movimento/[id]', params: { id: m.id } }),
         };
@@ -187,27 +334,25 @@ export default function FinanceiroScreen() {
   const feedShown = feed.slice(0, feedLimit);
   const feedMonths = [...new Set(feedShown.map((f) => f.date.slice(0, 7)))];
 
-  const tools = [
-    { icon: 'bank-outline' as const, label: 'Contas e saldos', hint: plural(accounts.length, 'conta', 'contas'), onPress: () => router.push('/financeiro/contas') },
-    { icon: 'chart-box-outline' as const, label: 'Relatórios', hint: 'DRE e gastos', onPress: () => router.push('/financeiro/relatorios') },
-    { icon: 'account-cash-outline' as const, label: 'Sócios', hint: 'Aportes e retiradas', onPress: () => router.push('/financeiro/socios') },
+  const tools: Tool[] = [
+    { icon: Wallet, label: 'Contas e saldos', hint: plural(accounts.length, 'conta', 'contas'), onPress: () => router.push('/financeiro/contas') },
+    { icon: ChartPie, label: 'Relatórios', hint: 'DRE e gastos', onPress: () => router.push('/financeiro/relatorios') },
     {
-      icon: 'bank-transfer-in' as const,
+      icon: Landmark,
       label: 'Financiamentos',
       hint: plural(app.financings.filter((f) => scopedOps.has(f.operationId)).length, 'contrato', 'contratos'),
       onPress: () => router.push('/financeiro/financiamentos'),
     },
-    { icon: 'calendar-sync' as const, label: 'Recorrentes', hint: 'Salário, energia', onPress: () => router.push('/financeiro/recorrencias') },
-    { icon: 'target' as const, label: 'Orçamento', hint: 'Orçado × real', onPress: () => router.push('/financeiro/orcamento') },
-    { icon: 'bank-check' as const, label: 'Conciliação', hint: 'Extrato OFX/CSV', onPress: () => router.push('/financeiro/conciliacao') },
+    { icon: CalendarSync, label: 'Recorrentes', hint: 'Salário, energia', onPress: () => router.push('/financeiro/recorrencias') },
+    { icon: Target, label: 'Orçamento', hint: 'Orçado × real', onPress: () => router.push('/financeiro/orcamento') },
     {
-      icon: 'card-account-details-outline' as const,
+      icon: Contact,
       label: 'Fornecedores',
       hint: plural(app.counterparties.filter((c) => scopedOps.has(c.operationId)).length, 'contato', 'contatos'),
       onPress: () => router.push('/financeiro/contatos'),
     },
-    { icon: 'shape-outline' as const, label: 'Plano de contas', hint: 'Categorias', onPress: () => router.push('/financeiro/categorias') },
-    { icon: 'file-table-outline' as const, label: 'Importar', hint: 'Planilha e saldos', onPress: () => router.push('/financeiro/importar') },
+    { icon: FolderTree, label: 'Plano de contas', hint: 'Categorias', onPress: () => router.push('/financeiro/categorias') },
+    { icon: FileSpreadsheet, label: 'Importar', hint: 'Planilha e saldos', onPress: () => router.push('/financeiro/importar') },
   ];
 
   return (
@@ -220,26 +365,31 @@ export default function FinanceiroScreen() {
           </SelectionBar>
         ) : undefined
       }>
-      <BalanceHero balance={balance} accounts={accounts.length} cardDebt={cardDebt} payable30={within30('pagar')} receivable30={within30('receber')} />
+      <KpiCarousel slides={slides} hidden={hidden} onToggleHidden={() => setHidden(!hidden)} />
 
-      <QuickActions
-        actions={[
-          { icon: 'cash-minus', label: 'Despesa', onPress: () => router.push('/novo/despesa') },
-          { icon: 'cash-plus', label: 'Receita', onPress: () => router.push('/novo/receita') },
-          { icon: 'swap-horizontal', label: 'Movimentar', onPress: () => router.push({ pathname: '/financeiro/movimentar', params: { operacao: firstOperation } }) },
-          { icon: 'chart-timeline-variant', label: 'Fluxo de caixa', onPress: () => router.push('/financeiro/fluxo') },
-        ]}
-      />
+      <Section title="Pro dia a dia">
+        <ShortcutRow
+          items={[
+            { icon: ReceiptText, label: 'Lançar despesa', onPress: () => router.push('/novo/despesa') },
+            { icon: HandCoins, label: 'Lançar receita', onPress: () => router.push('/novo/receita') },
+            { icon: ArrowLeftRight, label: 'Movimentar', onPress: () => router.push({ pathname: '/financeiro/movimentar', params: { operacao: firstOperation } }) },
+            { icon: ChartLine, label: 'Fluxo de caixa', onPress: () => router.push('/financeiro/fluxo') },
+            { icon: ChartPie, label: 'Relatórios', onPress: () => router.push('/financeiro/relatorios') },
+            { icon: ScanLine, label: 'Conciliar extrato', onPress: () => router.push('/financeiro/conciliacao') },
+            { icon: Users, label: 'Sócios', onPress: () => router.push('/financeiro/socios') },
+          ]}
+        />
+      </Section>
 
       <PendingPurchases lots={app.pendingPurchases} compact />
 
       <View style={styles.block}>
-        <ToggleGroup<Tab>
+        <SegmentedTabs<Tab>
           accessibilityLabel="Contas"
           options={[
-            { value: 'pagar', label: 'A pagar' },
-            { value: 'receber', label: 'A receber' },
-            { value: 'baixas', label: 'Baixas' },
+            { value: 'pagar', label: 'A pagar', count: openAll.filter((v) => v.direction === 'pagar').length },
+            { value: 'receber', label: 'A receber', count: openAll.filter((v) => v.direction === 'receber').length },
+            { value: 'baixas', label: 'Extrato' },
           ]}
           value={tab}
           onChange={(next) => {
@@ -252,22 +402,18 @@ export default function FinanceiroScreen() {
         {tab !== 'baixas' ? (
           <>
             <StatusTiles
+              hidden={hidden}
               tiles={[
-                { key: 'vencidas', label: 'Vencidas', cents: summary.overdueCents, count: summary.overdueCount, tone: 'danger', selected: period === 'vencidas', onPress: () => setPeriod(period === 'vencidas' ? 'todas' : 'vencidas') },
-                { key: '7', label: '7 dias', cents: summary.next7Cents, count: summary.next7Count, tone: 'warning', selected: period === '7', onPress: () => setPeriod(period === '7' ? 'todas' : '7') },
-                { key: 'todas', label: direction === 'pagar' ? 'Em aberto' : 'A receber', cents: summary.openCents, count: openViews.length, tone: 'neutral', selected: period === 'todas', onPress: () => setPeriod('todas') },
+                { key: 'vencidas', icon: CircleAlert, label: 'Vencidas', cents: summary.overdueCents, count: summary.overdueCount, tone: 'danger', selected: period === 'vencidas', onPress: () => setPeriod(period === 'vencidas' ? 'todas' : 'vencidas') },
+                { key: '7', icon: CalendarClock, label: '7 dias', cents: summary.next7Cents, count: summary.next7Count, tone: 'warning', selected: period === '7', onPress: () => setPeriod(period === '7' ? 'todas' : '7') },
+                { key: 'todas', icon: Wallet, label: direction === 'pagar' ? 'Em aberto' : 'A receber', cents: summary.openCents, count: openViews.length, tone: 'neutral', selected: period === 'todas', onPress: () => setPeriod('todas') },
               ]}
             />
 
             {openViews.length > 0 ? (
               <View style={styles.toolbar}>
-                <PillButton icon="tune-variant" label="Filtrar" count={filterCount} active={filterCount > 0} onPress={() => setFiltersOpen(true)} />
-                <PillButton
-                  icon={selecting ? 'close' : 'checkbox-multiple-marked-outline'}
-                  label={selecting ? 'Cancelar' : 'Selecionar'}
-                  active={selecting}
-                  onPress={() => (selecting ? stopSelecting() : setSelecting(true))}
-                />
+                <PillButton icon={SlidersHorizontal} label="Filtrar" count={filterCount} active={filterCount > 0} onPress={() => setFiltersOpen(true)} />
+                <PillButton icon={selecting ? X : ListChecks} label={selecting ? 'Cancelar' : 'Selecionar'} active={selecting} onPress={() => (selecting ? stopSelecting() : setSelecting(true))} />
               </View>
             ) : null}
 
@@ -279,9 +425,7 @@ export default function FinanceiroScreen() {
               </ScrollView>
             ) : null}
 
-            {selecting ? (
-              <Note icon="gesture-tap">Toque nas parcelas pagas juntas, da mesma operação. Depois informe a conta, a data e os acréscimos.</Note>
-            ) : null}
+            {selecting ? <Note icon="gesture-tap">Toque nas parcelas pagas juntas, da mesma operação. Depois informe a conta, a data e os acréscimos.</Note> : null}
           </>
         ) : null}
       </View>
@@ -308,22 +452,23 @@ export default function FinanceiroScreen() {
               ) : null}
             </EmptyState>
           ) : (
-            BUCKETS.map((bucket) => {
+            BUCKETS.filter((bucket) => open.some(bucket.test)).map((bucket, i) => {
               const items = open.filter(bucket.test);
-              if (items.length === 0) return null;
               return (
-                <Section key={bucket.key} title={`${bucket.title} · ${formatCents(sum(items))}`}>
-                  <Group>
-                    {items.map((v) => (
-                      <InstallmentRow
-                        key={v.id}
-                        view={v}
-                        selected={selecting ? selected.includes(v.id) : undefined}
-                        onPress={selecting ? (operationId && v.operationId !== operationId ? () => undefined : () => toggle(v)) : undefined}
-                      />
-                    ))}
-                  </Group>
-                </Section>
+                <Reveal key={`${listKey}-${bucket.key}`} index={i}>
+                  <Section title={`${bucket.title} · ${hidden ? 'R$ •••' : formatCents(sum(items))}`}>
+                    <Group>
+                      {items.map((v) => (
+                        <InstallmentRow
+                          key={v.id}
+                          view={v}
+                          selected={selecting ? selected.includes(v.id) : undefined}
+                          onPress={selecting ? (operationId && v.operationId !== operationId ? () => undefined : () => toggle(v)) : undefined}
+                        />
+                      ))}
+                    </Group>
+                  </Section>
+                </Reveal>
               );
             })
           )}
@@ -369,47 +514,46 @@ export default function FinanceiroScreen() {
         <EmptyState icon="history" title="Nenhuma baixa ainda" message="Pagamentos, recebimentos e movimentações registrados aparecem aqui, com a conta e o comprovante." />
       ) : (
         <>
-          {feedMonths.map((month) => (
-            <Section key={month} title={monthTitle(`${month}-01`)}>
-              <Group>
-                {feedShown
-                  .filter((f) => f.date.startsWith(month))
-                  .map((f) => {
-                    const meta = PAYMENT_STATUS[f.status];
-                    const tone: Tone = f.sign > 0 ? 'success' : 'neutral';
-                    const voided = f.status === 'estornado' || f.status === 'descartado';
-                    return (
-                      <ListRow
-                        key={f.id}
-                        leading={<IconTile name={f.icon} tone={tone} size={40} />}
-                        accessibilityLabel={`${f.title}, ${f.sign < 0 ? 'saída' : f.sign > 0 ? 'entrada' : 'transferência'} de ${formatCents(f.cents)}, ${formatDate(f.date)}, ${meta.label}`}
-                        title={
-                          <View style={styles.titleRow}>
-                            <AppText variant="bodyStrong" style={styles.flex} numberOfLines={2}>
-                              {f.title}
-                            </AppText>
-                            <AppText
-                              variant="bodyStrong"
-                              numeric
-                              style={[{ color: f.sign > 0 ? p.success : p.text }, voided && styles.voided]}>
-                              {`${f.sign > 0 ? '+ ' : f.sign < 0 ? '− ' : ''}${formatCents(f.cents)}`}
-                            </AppText>
-                          </View>
-                        }
-                        subtitle={
-                          <View style={styles.titleRow}>
-                            <AppText variant="caption" tone="muted" style={styles.flex} numberOfLines={1}>
-                              {`${formatDate(f.date).slice(0, 5)} · ${f.subtitle}`}
-                            </AppText>
-                            {f.status !== 'efetivado' ? <StatusText label={meta.label} tone={meta.tone} /> : null}
-                          </View>
-                        }
-                        onPress={f.onPress}
-                      />
-                    );
-                  })}
-              </Group>
-            </Section>
+          {feedMonths.map((m, i) => (
+            <Reveal key={m} index={i}>
+              <Section title={monthTitle(`${m}-01`)}>
+                <Group>
+                  {feedShown
+                    .filter((f) => f.date.startsWith(m))
+                    .map((f) => {
+                      const meta = PAYMENT_STATUS[f.status];
+                      const tone: Tone = f.sign > 0 ? 'success' : 'neutral';
+                      const voided = f.status === 'estornado' || f.status === 'descartado';
+                      return (
+                        <ListRow
+                          key={f.id}
+                          leading={<IconBadge icon={f.icon} tone={tone} size={42} />}
+                          accessibilityLabel={`${f.title}, ${f.sign < 0 ? 'saída' : f.sign > 0 ? 'entrada' : 'transferência'} de ${formatCents(f.cents)}, ${formatDate(f.date)}, ${meta.label}`}
+                          title={
+                            <View style={styles.titleRow}>
+                              <AppText variant="bodyStrong" style={styles.flex} numberOfLines={2}>
+                                {f.title}
+                              </AppText>
+                              <AppText variant="bodyStrong" numeric style={[{ color: f.sign > 0 ? p.success : p.text }, voided && styles.voided]}>
+                                {hidden ? 'R$ •••' : `${f.sign > 0 ? '+ ' : f.sign < 0 ? '− ' : ''}${formatCents(f.cents)}`}
+                              </AppText>
+                            </View>
+                          }
+                          subtitle={
+                            <View style={styles.titleRow}>
+                              <AppText variant="caption" tone="muted" style={styles.flex} numberOfLines={1}>
+                                {`${formatDate(f.date).slice(0, 5)} · ${f.subtitle}`}
+                              </AppText>
+                              {f.status !== 'efetivado' ? <StatusText label={meta.label} tone={meta.tone} /> : null}
+                            </View>
+                          }
+                          onPress={f.onPress}
+                        />
+                      );
+                    })}
+                </Group>
+              </Section>
+            </Reveal>
           ))}
           {feed.length > feedShown.length ? (
             <Button title={`Mostrar mais ${Math.min(30, feed.length - feedShown.length)}`} variant="secondary" onPress={() => setFeedLimit(feedLimit + 30)} />

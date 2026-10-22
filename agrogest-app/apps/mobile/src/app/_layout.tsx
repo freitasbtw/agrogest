@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import '../global.css';
 import { ContextTransition } from '@/components/context-transition';
@@ -23,15 +24,17 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   return (
-    <ThemePreferenceProvider>
-      <BrandPreferenceProvider>
-        <MotionEnvironmentProvider>
-          <KeyboardEnvironment>
-            <AuthProvider><AppShell /></AuthProvider>
-          </KeyboardEnvironment>
-        </MotionEnvironmentProvider>
-      </BrandPreferenceProvider>
-    </ThemePreferenceProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemePreferenceProvider>
+        <BrandPreferenceProvider>
+          <MotionEnvironmentProvider>
+            <KeyboardEnvironment>
+              <AuthProvider><AppShell /></AuthProvider>
+            </KeyboardEnvironment>
+          </MotionEnvironmentProvider>
+        </BrandPreferenceProvider>
+      </ThemePreferenceProvider>
+    </GestureHandlerRootView>
   );
 }
 
