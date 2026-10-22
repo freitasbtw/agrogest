@@ -1,6 +1,7 @@
-import { Segmented, SwitchRow } from '@/components/ui/controls';
+import { Chip, ChipWrap, Segmented, SwitchRow } from '@/components/ui/controls';
 import { Card, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { AppText, type IconName } from '@/components/ui/text';
+import { ALERT_DAY_OPTIONS } from '@/domain/finance';
 import type { Mode } from '@/domain/types';
 import { useApp } from '@/state/app-state';
 import { useThemePreference } from '@/state/theme-preference';
@@ -64,6 +65,36 @@ export default function PreferenciasScreen() {
           Automático segue o tema do celular.
         </AppText>
       </Section>
+
+      {app.scopedFarms.some((f) => app.canSeeFinance(f.operationId)) ? (
+        <Section title="Avisos de vencimento">
+          <ChipWrap>
+            {ALERT_DAY_OPTIONS.map((d) => {
+              const days = app.alertOptions.days ?? [];
+              const selected = days.includes(d);
+              return (
+                <Chip
+                  key={d}
+                  label={d === 0 ? 'No dia' : d === 1 ? '1 dia antes' : `${d} dias antes`}
+                  selected={selected}
+                  onPress={() => void app.setAlertPreferences(selected ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => b - a), app.alertOptions.overdueReminder ?? true)}
+                />
+              );
+            })}
+          </ChipWrap>
+          <Card>
+            <SwitchRow
+              label="Lembrar das contas vencidas"
+              description="Um aviso por dia, por uma semana, enquanto houver conta a pagar vencida."
+              value={app.alertOptions.overdueReminder ?? true}
+              onValueChange={(value) => void app.setAlertPreferences(app.alertOptions.days ?? [], value)}
+            />
+          </Card>
+          <AppText variant="caption" tone="muted">
+            Os avisos ficam agendados neste aparelho e funcionam sem internet, às 8h. Valem para as parcelas, as faturas do cartão e as despesas recorrentes de todas as operações em que você é sócio.
+          </AppText>
+        </Section>
+      ) : null}
 
       <Section title="Acessibilidade">
         <Card>

@@ -124,6 +124,18 @@ export default function RegistrarScreen() {
                 onPress={() => router.push('/novo/venda')}
               />
             ) : null}
+            {app.scopedFarms.some((farm) => app.canSeeFinance(farm.operationId)) ? (
+              <ListRow
+                leading={
+                  <View style={[styles.tile, { backgroundColor: p.accentSoft }]}>
+                    <Icon name="cash-plus" size={30} color={p.accent} />
+                  </View>
+                }
+                title="Outra receita"
+                subtitle="Couro, arrendamento recebido, serviços: vira conta a receber"
+                onPress={() => router.push('/novo/receita')}
+              />
+            ) : null}
           </Group>
           {!hasLots ? (
             <AppText variant="caption" tone="muted">

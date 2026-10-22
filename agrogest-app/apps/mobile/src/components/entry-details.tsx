@@ -198,6 +198,19 @@ export function EntryDetails({ entry }: { entry: Entry }) {
           <Installments items={entry.payload.installments} />
         </>
       );
+    case 'receita':
+      return (
+        <>
+          <Card>
+            <KV label="Categoria" value={entry.payload.category} />
+            {entry.payload.counterparty ? <KV label="Cliente" value={entry.payload.counterparty} /> : null}
+            {entry.payload.document ? <KV label="Documento" value={entry.payload.document} /> : null}
+            <KV label="Valor" value={formatCents(entry.amountCents ?? 0)} strong />
+          </Card>
+          <Note>Receita fora da venda de animais: entra no resultado da operação, fora dos lotes.</Note>
+          <Installments items={entry.payload.installments} title="Recebimento" />
+        </>
+      );
     case 'nota_fiscal': {
       const { payload } = entry;
       if (!payload.extraction) {

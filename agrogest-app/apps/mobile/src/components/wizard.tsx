@@ -118,6 +118,7 @@ export function editHref(entry: Pick<Entry, 'id' | 'kind'>): Href {
     consumo: { pathname: '/novo/consumo', params },
     ajuste_estoque: { pathname: '/novo/ajuste-estoque', params },
     transferencia_estoque: { pathname: '/novo/transferencia-estoque', params },
+    receita: { pathname: '/novo/receita', params },
   };
   return routes[entry.kind];
 }

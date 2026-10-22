@@ -59,7 +59,7 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 > caso de um único usuário". O protótipo, por pedido do produto, efetiva direto quando não existe ninguém que possa
 > aprovar (`requiresApproval` em `src/domain/approval.ts`). A validação de saldo continua valendo.
 
-## Estoque de insumos e financeiro (issues #45 e #46, fase 1)
+## Estoque de insumos e financeiro (issues #45 e #46)
 
 **Estoque.** Em *Mais › Estoque de insumos*, o sócio cadastra o insumo (sal, sal mineral, proteinado, ração,
 medicamento) com a unidade em que o saldo é controlado (ex.: saco) e as conversões da compra (ex.: 1 t = 40 sacos).
@@ -112,11 +112,45 @@ Como funciona por dentro:
 | Contas financeiras pertencem à operação | `FinancialAccount.operationId` |
 | Comprovante como texto (nº de autenticação/ID do Pix) | o envio de arquivos ainda não existe |
 
-**Ainda não feito (próximas fases da #46):** anexo do comprovante,
-renegociação e cancelamento de parcela, transferência entre contas, aportes e retiradas de sócios, recorrências,
-cartão de crédito, caixa projetado, DRE, exportação, financiamentos, orçamento, conciliação OFX e importação da
-planilha. Hoje cada fazenda criada pelo app tem a própria operação, então a transferência de estoque entre fazendas
-só aparece quando uma operação tiver mais de uma fazenda.
+**Gestão financeira (fases 2 e 3).** No Financeiro, além das contas a pagar e a receber:
+
+- **Movimentar:** transferência entre contas, aporte, retirada e distribuição de lucro de sócio, liberação de
+  financiamento e adiantamento de cliente. Mudam saldos, nunca o resultado.
+- **Cartão de crédito:** conta do tipo cartão, com dia de fechamento e vencimento. Pagar com o cartão põe a compra na
+  fatura; a fatura aparece em A pagar e nos avisos e se paga com uma transferência para o cartão.
+- **Baixa por um sócio:** "Um sócio pagou" registra a despesa paga com dinheiro próprio como reembolso a pagar a ele
+  ou como aporte. No recebimento, "Compensar adiantamento" quita a venda com o adiantamento do frigorífico.
+- **Renegociar ou cancelar** uma ou várias parcelas (mudar vencimento ou valor, dividir, agrupar), com motivo,
+  histórico e desfazer.
+- **Sócios:** conta corrente de cada sócio (aportes, retiradas, distribuições, reembolsos) e sugestão de distribuição
+  do resultado pela participação.
+- **Financiamentos:** contrato com cronograma sugerido (SAC com carência), liberação e parcelas a pagar.
+- **Despesas recorrentes:** previstas todo mês no fluxo e nos avisos; lançar o mês preenche a despesa.
+- **Outra receita** (couro, arrendamento, serviços), em Registrar: vira conta a receber, aprovada por outro sócio.
+- **Fluxo de caixa** realizado e projetado por dia, semana ou mês, com alerta de saldo negativo; **relatórios** com DRE
+  gerencial (competência) e a ponte do resultado para o caixa, contas por idade e gastos por categoria, fornecedor e
+  centro de custo comparados ao período anterior; **orçamento** por categoria e mês; **exportação** em PDF, CSV e o
+  pacote do contador (planilha do Excel com uma aba por relatório).
+- **Conciliação bancária** por extrato OFX ou CSV (sugere a parcela de mesmo valor e vencimento próximo; o ID da linha
+  vira o comprovante e não duplica) e **importação da planilha** atual (parcelas em aberto como saldo de abertura e
+  saldos iniciais das contas), com modelo para baixar.
+- **Avisos:** a antecedência (no dia, 1, 3, 5, 7 ou 15 dias) e o lembrete diário das vencidas ficam em Preferências.
+- No modo **Analítico**, custo por arroba produzida e por cabeça/mês com os custos reais apropriados aos lotes.
+
+Mais padrões provisórios, isolados para trocar fácil:
+
+| Padrão | Onde trocar |
+| --- | --- |
+| Movimentação e baixa registradas por quem fez, sem segunda aprovação (auditáveis e estornáveis) | `register_movement`/`register_payment` e `movementErrors` |
+| DRE com custo de aquisição dos vendidos pela média de compra por cabeça; custos de produção no mês da despesa | `buildDre` em `src/domain/reports.ts` |
+| Distribuição sugerida pela participação de Pessoas (sem participação, partes iguais) | `distributeByShare` em `src/domain/treasury.ts` |
+| Cronograma de financiamento sugerido em SAC | `sacSchedule` em `src/domain/treasury.ts` |
+| Saldo projetado: vencidas contam hoje | `projectedFlow` em `src/domain/reports.ts` |
+
+Ainda não: anexar o arquivo do comprovante (o número segue como texto), push pelo servidor (os avisos são locais),
+cargo de leitura para contador e o fechamento mensal (questões em aberto). Hoje cada fazenda criada pelo app tem a
+própria operação, então a transferência de estoque entre fazendas só aparece quando uma operação tiver mais de uma
+fazenda.
 
 ## Visual
 

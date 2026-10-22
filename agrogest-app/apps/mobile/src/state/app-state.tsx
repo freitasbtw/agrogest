@@ -15,18 +15,42 @@ import { localActivity, type ActivityItem } from '@/domain/activity';
 import {
   accountBalance,
   accountErrors,
+  cardInvoices,
   DEFAULT_CATEGORIES,
   installmentViews,
   lotHasPayments,
+  parseAlertDays,
   paymentConflict,
   pendingLotPurchases,
   purchasePlanError,
   paymentErrors,
+  REVENUE_NATURES,
+  reversalBlock,
   SETTLING,
   type AccountInput,
+  type AlertOptions,
+  type CardInvoice,
   type InstallmentView,
+  type ObligationExtras,
   type PaymentInput,
+  type RecurrenceOccurrence,
 } from '@/domain/finance';
+import type { FinanceBook } from '@/domain/reports';
+import type { SheetRow } from '@/domain/sheet-import';
+import {
+  financingErrors,
+  invoiceView,
+  movementErrors,
+  recurrenceErrors,
+  recurrenceOccurrences,
+  renegotiationErrors,
+  shiftMonth,
+  undoRenegotiationBlock,
+  type FinancingInput,
+  type MovementInput,
+  type RecurrenceInput,
+  type RenegotiationInput,
+} from '@/domain/treasury';
 import { costEntries, purchaseItems, stockPositions, supplyErrors, type StockPosition, type SupplyInput } from '@/domain/stock';
 import { lotEditLimits, type LotEditLimits } from '@/domain/lot-edit';
 import { prepareLotTransfer, type TransferLotInput } from '@/domain/lot-transfer';
@@ -45,24 +69,30 @@ import {
   type PastureReportResult,
 } from '@/domain/pasture';
 import type {
+  Budget,
   CategoryNature,
   Counterparty,
   Decision,
   Entry,
   EntryContent,
   Farm,
+  Financing,
   FinancialAccount,
+  ImportedTitle,
   Invite,
   LedgerCategory,
   Lot,
   MemberRole,
   Membership,
   Mode,
+  Movement,
   Operation,
   Pasture,
   Payment,
   PaymentMethod,
   PurchasePlan,
+  Recurrence,
+  Renegotiation,
   Supply,
   User,
 } from '@/domain/types';
@@ -203,6 +233,35 @@ interface AppContextValue {
   /** Compras sem plano de todas as fazendas visíveis, para o sino. */
   allPendingPurchases: Lot[];
   accountBalance: (accountId: string) => number;
+  /** Transferências, aportes, retiradas, distribuições, liberações e adiantamentos. */
+  movements: Movement[];
+  financings: Financing[];
+  renegotiations: Renegotiation[];
+  recurrences: Recurrence[];
+  budgets: Budget[];
+  titles: ImportedTitle[];
+  /** Faturas dos cartões das operações em que é sócio. */
+  invoices: CardInvoice[];
+  /** Meses das despesas recorrentes (lançados ou previstos) das fazendas do contexto, até 12 meses à frente. */
+  occurrences: RecurrenceOccurrence[];
+  /** Tudo o que os relatórios gerenciais leem, nas fazendas pedidas (padrão: as do contexto). */
+  financeBook: (farmIds?: string[]) => FinanceBook;
+  /** Sócios da operação (para aporte, retirada, distribuição e pagamento com dinheiro próprio). */
+  partnersOf: (operationId: string) => { id: string; name: string; sharePct: number | null }[];
+  /** Antecedência dos avisos e lembrete das vencidas, por pessoa neste aparelho. */
+  alertOptions: AlertOptions;
+  setAlertPreferences: (days: number[], overdueReminder: boolean) => Promise<void>;
+  registerMovement: (input: MovementInput) => Promise<Movement>;
+  /** Estorna uma movimentação efetivada ou descarta uma em conflito. */
+  reverseMovement: (movementId: string, reason: string) => Promise<void>;
+  /** Cadastra o contrato; com `release`, registra também a liberação na conta. */
+  saveFinancing: (operationId: string, input: FinancingInput, release?: { accountId: string; occurredAt: string; cents: number }) => Promise<Financing>;
+  renegotiate: (input: RenegotiationInput) => Promise<Renegotiation>;
+  undoRenegotiation: (renegotiationId: string, reason: string) => Promise<void>;
+  saveRecurrence: (operationId: string, input: RecurrenceInput, id?: string) => Promise<Recurrence>;
+  setBudget: (operationId: string, categoryId: string, month: string, cents: number) => Promise<void>;
+  /** Importa da planilha as contas em aberto (sem duplicar) e os saldos iniciais (contas novas). */
+  importSheet: (operationId: string, farmId: string, rows: SheetRow[]) => Promise<{ imported: number; skipped: number; accounts: number }>;
   /** Insumos das operações visíveis (todos os membros veem nomes e quantidades). */
   supplies: Supply[];
   supply: (id: string) => Supply | undefined;
@@ -423,14 +482,42 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   const payments = snapshot.payments.filter((x) => financeOperationIds.has(x.operationId));
   const counterparties = snapshot.counterparties.filter((c) => financeOperationIds.has(c.operationId));
   const supplies = snapshot.supplies.filter((x) => visibleOperationIds.has(x.operationId));
-  const allInstallments = installmentViews(
+  const financeOnly = <T extends { operationId: string }>(rows: T[]) => rows.filter((x) => financeOperationIds.has(x.operationId));
+  const movements = financeOnly(snapshot.movements);
+  const financings = financeOnly(snapshot.financings);
+  const renegotiations = financeOnly(snapshot.renegotiations);
+  const recurrences = financeOnly(snapshot.recurrences);
+  const budgets = financeOnly(snapshot.budgets);
+  const titles = financeOnly(snapshot.titles);
+  const extras: ObligationExtras = { financings, renegotiations, payments, titles, users };
+  const obligationViews = installmentViews(
     visibleEntries.filter((e) => financeOperationIds.has(e.operationId)),
     payments,
     today,
     categories,
     lots.filter((l) => financeOperationIds.has(l.operationId)),
+    extras,
   );
+  // Faturas do cartão entram na lista de contas a pagar (pagas por transferência para o cartão).
+  const invoices = accounts.flatMap((a) => cardInvoices(a, payments, movements, today));
+  const firstFarmOf = (operationId: string) => farms.find((f) => f.operationId === operationId)?.id ?? '';
+  const allInstallments = [
+    ...obligationViews,
+    ...invoices.filter((i) => i.chargesCents > 0).map((i) => invoiceView(i, accounts.find((a) => a.id === i.accountId)!, firstFarmOf(i.operationId), today)),
+  ];
   const installments = allInstallments.filter((v) => scopedFarmIds.has(v.farmId));
+  const allOccurrences = recurrenceOccurrences(recurrences, entries, shiftMonth(today.slice(0, 7), 12), today);
+  const occurrences = allOccurrences.filter((o) => scopedFarmIds.has(o.farmId));
+  const partnersOf = (operationId: string) =>
+    memberships
+      .filter((m) => m.operationId === operationId && m.role === 'socio')
+      .map((m) => ({ id: m.userId, name: users.find((u) => u.id === m.userId)?.name ?? 'Sócio', sharePct: m.sharePct }));
+  const alertOptions: AlertOptions = {
+    days: parseAlertDays(settings[`alertDays:${user.id}`]),
+    overdueReminder: settings[`overdueReminder:${user.id}`] !== '0',
+    invoices,
+    occurrences: allOccurrences,
+  };
   const pendingPurchases = pendingLotPurchases(visibleLots, scopedFarmIds, financeOperationIds);
   const allPendingPurchases = pendingLotPurchases(visibleLots, new Set(visibleFarms.map((f) => f.id)), financeOperationIds);
   const financeLots = lots.filter((l) => financeOperationIds.has(l.operationId));
@@ -628,7 +715,260 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     allPendingPurchases,
     accountBalance: (accountId) => {
       const found = accounts.find((a) => a.id === accountId);
-      return found ? accountBalance(found, payments) : 0;
+      return found ? accountBalance(found, payments, SETTLING, movements) : 0;
+    },
+    movements,
+    financings,
+    renegotiations,
+    recurrences,
+    budgets,
+    titles,
+    invoices,
+    occurrences,
+    partnersOf,
+    alertOptions,
+    financeBook: (farmIds = scopedFarms.map((f) => f.id)) => {
+      const ids = new Set(farmIds);
+      const ops = new Set(farms.filter((f) => ids.has(f.id) && financeOperationIds.has(f.operationId)).map((f) => f.operationId));
+      return {
+        farmIds: ids,
+        operationIds: ops,
+        entries: visibleEntries.filter((e) => ops.has(e.operationId)),
+        lots: lots.filter((l) => ops.has(l.operationId)),
+        lotSummaries: lots
+          .filter((l) => ids.has(l.farmId) && ops.has(l.operationId))
+          .map((l) => summarize(l.id))
+          .filter((s): s is LotSummary => s !== undefined),
+        categories,
+        accounts: accounts.filter((a) => ops.has(a.operationId)),
+        payments: payments.filter((x) => ops.has(x.operationId)),
+        movements: movements.filter((m) => ops.has(m.operationId)),
+        views: obligationViews.filter((v) => ops.has(v.operationId)),
+        invoices: invoices.filter((i) => ops.has(i.operationId)),
+        occurrences: allOccurrences.filter((o) => ids.has(o.farmId)),
+        financings: financings.filter((f) => ops.has(f.operationId)),
+        renegotiations: renegotiations.filter((r) => ops.has(r.operationId)),
+        budgets: budgets.filter((b) => ops.has(b.operationId)),
+        today,
+      };
+    },
+    setAlertPreferences: async (days, overdueReminder) => {
+      await repo.setSetting(db, `alertDays:${user.id}`, days.join(','));
+      await setSetting(`overdueReminder:${user.id}`, overdueReminder ? '1' : '0');
+    },
+    registerMovement: async (input) => {
+      requirePartner(input.operationId, 'movimentar as contas');
+      const clean: MovementInput = { ...input, counterparty: input.counterparty.trim(), proof: input.proof.trim(), notes: input.notes.trim() };
+      const failure = movementErrors(clean, snapshot.accounts, today, {
+        partners: partnersOf(input.operationId).map((p) => p.id),
+        financings: snapshot.financings,
+        movements: snapshot.movements,
+      });
+      if (failure) throw new Error(failure);
+      const movement: Movement = {
+        ...clean,
+        id: randomUUID(),
+        status: cloudEnabled ? 'aguardando_envio' : 'efetivado',
+        conflictReason: null,
+        authorId: user.id,
+        createdAt: nowISO(),
+        reversedBy: null,
+        reversedAt: null,
+        reverseReason: null,
+      };
+      if (cloudEnabled) {
+        await persistCloud('register_movement', { id: movement.id, ...clean }, () => repo.saveDoc(db, 'movements', movement));
+        return movement;
+      }
+      await repo.saveDoc(db, 'movements', movement);
+      await reload();
+      return movement;
+    },
+    reverseMovement: async (movementId, reason) => {
+      const current = snapshot.movements.find((m) => m.id === movementId);
+      if (!current) throw new Error('Movimentação não encontrada.');
+      requirePartner(current.operationId, 'estornar movimentações');
+      if (current.status !== 'efetivado' && current.status !== 'conflito') throw new Error('Esta movimentação não pode mais ser estornada.');
+      const note = reason.trim();
+      if (current.status === 'efetivado' && !note) throw new Error('Informe o motivo do estorno.');
+      if (note.length > 500) throw new Error('Use até 500 caracteres no motivo.');
+      if (current.status === 'efetivado' && current.kind === 'adiantamento' && snapshot.payments.some((p) => p.advanceId === current.id && SETTLING.includes(p.status))) {
+        throw new Error('Este adiantamento já foi compensado em recebimentos. Estorne-os antes.');
+      }
+      const next: Movement = { ...current, status: current.status === 'efetivado' ? 'estornado' : 'descartado', reversedBy: user.id, reversedAt: nowISO(), reverseReason: note || null };
+      if (cloudEnabled) {
+        await persistCloud('reverse_movement', { id: movementId, operationId: current.operationId, reason: note }, () => repo.saveDoc(db, 'movements', next));
+        return;
+      }
+      await repo.saveDoc(db, 'movements', next);
+      await reload();
+    },
+    saveFinancing: async (operationId, input, release) => {
+      requirePartner(operationId, 'cadastrar financiamentos');
+      const clean: FinancingInput = { ...input, bank: input.bank.trim(), contract: input.contract.trim(), guarantees: input.guarantees.trim(), notes: input.notes.trim() };
+      const failure = financingErrors(clean);
+      if (failure) throw new Error(failure);
+      if (farms.find((f) => f.id === clean.farmId)?.operationId !== operationId) throw new Error('Escolha uma fazenda desta operação.');
+      const financing: Financing = { ...clean, id: randomUUID(), operationId, authorId: user.id, createdAt: nowISO() };
+      let movement: Movement | null = null;
+      if (release) {
+        const releaseInput: MovementInput = {
+          operationId, kind: 'liberacao', fromAccountId: null, toAccountId: release.accountId, partnerId: null, financingId: financing.id,
+          counterparty: clean.bank, counterpartyId: null, invoiceMonth: null, cents: release.cents, occurredAt: release.occurredAt, method: 'transferencia', proof: '', notes: '',
+        };
+        const releaseError = movementErrors(releaseInput, snapshot.accounts, today, { financings: [financing], movements: [] });
+        if (releaseError) throw new Error(releaseError);
+        movement = { ...releaseInput, id: randomUUID(), status: cloudEnabled ? 'aguardando_envio' : 'efetivado', conflictReason: null, authorId: user.id,
+          createdAt: nowISO(), reversedBy: null, reversedAt: null, reverseReason: null };
+      }
+      if (cloudEnabled) {
+        await cloudTransaction(db, async () => {
+          await repo.saveDoc(db, 'financings', financing);
+          const { id, authorId: _a, createdAt: _c, ...fields } = financing;
+          await enqueue(db, 'save_financing', { id, ...fields });
+          if (movement) {
+            await repo.saveDoc(db, 'movements', movement);
+            const { status: _s, conflictReason: _r, authorId: _au, createdAt: _ca, reversedBy: _rb, reversedAt: _ra, reverseReason: _rr, ...payload } = movement;
+            await enqueue(db, 'register_movement', payload);
+          }
+        });
+        setPendingCommands((await queuedCommands(db)).length);
+        await reload();
+        await runSync();
+        return financing;
+      }
+      await db.withTransactionAsync(async () => {
+        await repo.saveDoc(db, 'financings', financing);
+        if (movement) await repo.saveDoc(db, 'movements', movement);
+      });
+      await reload();
+      return financing;
+    },
+    renegotiate: async (input) => {
+      requirePartner(input.operationId, 'renegociar contas');
+      const failure = renegotiationErrors(input, obligationViews);
+      if (failure) throw new Error(failure);
+      const chosen = input.items.map((i) => obligationViews.find((v) => v.entryId === i.entryId && v.index === i.index)!);
+      const reneg: Renegotiation = {
+        id: randomUUID(),
+        operationId: input.operationId,
+        direction: chosen[0].direction,
+        items: chosen.map((v) => ({ entryId: v.entryId, index: v.index, settledCents: v.paidCents })),
+        installments: input.installments,
+        reason: input.reason.trim(),
+        status: cloudEnabled ? 'aguardando_envio' : 'efetivado',
+        conflictReason: null,
+        authorId: user.id,
+        createdAt: nowISO(),
+        reversedBy: null,
+        reversedAt: null,
+        reverseReason: null,
+      };
+      if (cloudEnabled) {
+        await persistCloud('renegotiate', { id: reneg.id, operationId: reneg.operationId, direction: reneg.direction, reason: reneg.reason,
+          items: input.items.map((i) => ({ entryId: i.entryId, index: i.index })), installments: reneg.installments }, () => repo.saveDoc(db, 'renegotiations', reneg));
+        return reneg;
+      }
+      await repo.saveDoc(db, 'renegotiations', reneg);
+      await reload();
+      return reneg;
+    },
+    undoRenegotiation: async (renegotiationId, reason) => {
+      const current = snapshot.renegotiations.find((r) => r.id === renegotiationId);
+      if (!current) throw new Error('Renegociação não encontrada.');
+      requirePartner(current.operationId, 'desfazer renegociações');
+      const block = undoRenegotiationBlock(current, obligationViews);
+      if (block) throw new Error(block);
+      const note = reason.trim();
+      if (current.status === 'efetivado' && !note) throw new Error('Informe o motivo.');
+      const next: Renegotiation = { ...current, status: current.status === 'efetivado' ? 'estornado' : 'descartado', reversedBy: user.id, reversedAt: nowISO(), reverseReason: note || null };
+      if (cloudEnabled) {
+        await persistCloud('undo_renegotiation', { id: renegotiationId, operationId: current.operationId, reason: note }, () => repo.saveDoc(db, 'renegotiations', next));
+        return;
+      }
+      await repo.saveDoc(db, 'renegotiations', next);
+      await reload();
+    },
+    saveRecurrence: async (operationId, input, id) => {
+      requirePartner(operationId, 'cadastrar despesas recorrentes');
+      const clean: RecurrenceInput = { ...input, title: input.title.trim().replace(/\s+/g, ' '), counterparty: input.counterparty.trim() };
+      const failure = recurrenceErrors(clean, categories.filter((c) => c.operationId === null || c.operationId === operationId));
+      if (failure) throw new Error(failure);
+      if (farms.find((f) => f.id === clean.farmId)?.operationId !== operationId) throw new Error('Escolha uma fazenda desta operação.');
+      const current = id ? snapshot.recurrences.find((r) => r.id === id) : undefined;
+      if (id && !current) throw new Error('Despesa recorrente não encontrada.');
+      const saved: Recurrence = { ...clean, id: current?.id ?? randomUUID(), operationId, createdAt: current?.createdAt ?? nowISO() };
+      if (cloudEnabled) {
+        const fields = (r: RecurrenceInput) => ({ title: r.title, categoryId: r.categoryId, counterparty: r.counterparty, counterpartyId: r.counterpartyId,
+          cents: r.cents, dayOfMonth: r.dayOfMonth, startMonth: r.startMonth, endMonth: r.endMonth, active: r.active, farmId: r.farmId });
+        await persistCloud('save_recurrence', { id: saved.id, operationId, ...fields(saved), ...(current ? { previous: fields(current) } : {}) },
+          () => repo.saveDoc(db, 'recurrences', saved));
+        return saved;
+      }
+      await repo.saveDoc(db, 'recurrences', saved);
+      await reload();
+      return saved;
+    },
+    setBudget: async (operationId, categoryId, month, cents) => {
+      requirePartner(operationId, 'definir o orçamento');
+      if (!Number.isInteger(cents) || cents < 0) throw new Error('Valor inválido.');
+      if (!categories.some((c) => c.id === categoryId && (c.operationId === null || c.operationId === operationId))) throw new Error('Categoria fora do plano de contas.');
+      const existing = snapshot.budgets.find((b) => b.operationId === operationId && b.categoryId === categoryId && b.month === month);
+      const budget: Budget = { id: existing?.id ?? randomUUID(), operationId, categoryId, month, cents };
+      if (cloudEnabled) {
+        await persistCloud('set_budget', { ...budget }, () => repo.saveDoc(db, 'budgets', budget));
+        return;
+      }
+      await repo.saveDoc(db, 'budgets', budget);
+      await reload();
+    },
+    importSheet: async (operationId, farmId, rows) => {
+      requirePartner(operationId, 'importar a planilha');
+      if (farms.find((f) => f.id === farmId)?.operationId !== operationId) throw new Error('Escolha uma fazenda desta operação.');
+      const known = new Set(snapshot.titles.filter((t) => t.operationId === operationId).map((t) => t.importKey));
+      const now = nowISO();
+      const fresh: ImportedTitle[] = [];
+      let skipped = 0;
+      for (const row of rows) {
+        if (row.kind !== 'titulo') continue;
+        if (known.has(row.importKey)) { skipped++; continue; }
+        known.add(row.importKey);
+        fresh.push({ id: randomUUID(), operationId, farmId, direction: row.direction, title: row.title, counterparty: row.counterparty, categoryId: row.categoryId,
+          occurredAt: row.occurredAt, installments: [{ dueDate: row.dueDate, cents: row.cents }], importKey: row.importKey, authorId: user.id, createdAt: now });
+      }
+      const names = new Set(snapshot.accounts.filter((a) => a.operationId === operationId).map((a) => a.name.trim().toLowerCase()));
+      const newAccounts: FinancialAccount[] = [];
+      for (const row of rows) {
+        if (row.kind !== 'saldo' || names.has(row.name.trim().toLowerCase())) continue;
+        names.add(row.name.trim().toLowerCase());
+        newAccounts.push({ id: randomUUID(), operationId, name: row.name.trim(), kind: 'corrente', bank: '', agency: '', number: '', openingBalanceCents: row.cents,
+          openingDate: row.date, active: true, createdAt: now, closingDay: null, dueDay: null });
+      }
+      if (cloudEnabled) {
+        await cloudTransaction(db, async () => {
+          for (const account of newAccounts) {
+            await repo.saveAccount(db, account);
+            const { createdAt: _c, ...payload } = account;
+            await enqueue(db, 'create_account', payload);
+          }
+          for (let i = 0; i < fresh.length; i += 500) {
+            const batch = fresh.slice(i, i + 500);
+            for (const title of batch) await repo.saveDoc(db, 'titles', title);
+            await enqueue(db, 'import_titles', { id: randomUUID(), operationId, farmId, titles: batch.map((t) => ({ id: t.id, direction: t.direction, title: t.title,
+              counterparty: t.counterparty, categoryId: t.categoryId, occurredAt: t.occurredAt, installments: t.installments, importKey: t.importKey })) });
+          }
+        });
+        setPendingCommands((await queuedCommands(db)).length);
+        await reload();
+        await runSync();
+      } else {
+        await db.withTransactionAsync(async () => {
+          for (const account of newAccounts) await repo.saveAccount(db, account);
+          for (const title of fresh) await repo.saveDoc(db, 'titles', title);
+        });
+        await reload();
+      }
+      return { imported: fresh.length, skipped, accounts: newAccounts.length };
     },
     supplies,
     supply: (id) => snapshot.supplies.find((x) => x.id === id),
@@ -1096,6 +1436,8 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         bank: input.bank.trim(),
         agency: input.agency.trim(),
         number: input.number.trim(),
+        closingDay: input.kind === 'cartao' ? (input.closingDay ?? null) : null,
+        dueDay: input.kind === 'cartao' ? (input.dueDay ?? null) : null,
         createdAt: nowISO(),
       };
       if (cloudEnabled) {
@@ -1114,12 +1456,21 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       const failure = accountErrors(input, snapshot.accounts.filter((a) => a.operationId === current.operationId && a.id !== accountId));
       if (failure) throw new Error(failure);
       // O saldo inicial não pode começar depois de uma baixa já registrada na conta.
-      const first = snapshot.payments.filter((x) => x.accountId === accountId && SETTLING.includes(x.status)).map((x) => x.paidAt).sort()[0];
+      const first = [
+        ...snapshot.payments.filter((x) => x.accountId === accountId && SETTLING.includes(x.status)).map((x) => x.paidAt),
+        ...snapshot.movements.filter((m) => (m.fromAccountId === accountId || m.toAccountId === accountId) && SETTLING.includes(m.status)).map((m) => m.occurredAt),
+      ].sort()[0];
       if (first && input.openingDate > first) throw new Error('Já há baixas antes desta data. O saldo inicial precisa ser anterior a elas.');
-      const next: FinancialAccount = { ...current, ...input, name: input.name.trim(), bank: input.bank.trim(), agency: input.agency.trim(), number: input.number.trim() };
+      const used = snapshot.payments.some((x) => x.accountId === accountId && x.status !== 'descartado' && x.status !== 'estornado')
+        || snapshot.movements.some((m) => (m.fromAccountId === accountId || m.toAccountId === accountId) && m.status !== 'descartado' && m.status !== 'estornado');
+      if (used && current.kind !== input.kind && (current.kind === 'cartao' || input.kind === 'cartao')) {
+        throw new Error('Esta conta já tem movimentos. Um cartão não vira conta de caixa (nem o contrário).');
+      }
+      const next: FinancialAccount = { ...current, ...input, name: input.name.trim(), bank: input.bank.trim(), agency: input.agency.trim(), number: input.number.trim(),
+        closingDay: input.kind === 'cartao' ? (input.closingDay ?? null) : null, dueDay: input.kind === 'cartao' ? (input.dueDay ?? null) : null };
       if (cloudEnabled) {
         const fields = (a: FinancialAccount) => ({ name: a.name, kind: a.kind, bank: a.bank, agency: a.agency, number: a.number,
-          openingBalanceCents: a.openingBalanceCents, openingDate: a.openingDate, active: a.active });
+          openingBalanceCents: a.openingBalanceCents, openingDate: a.openingDate, active: a.active, closingDay: a.closingDay ?? null, dueDay: a.dueDay ?? null });
         await persistCloud('update_account', { id: accountId, operationId: current.operationId, ...fields(next), previous: fields(current) },
           () => repo.saveAccount(db, next));
         return;
@@ -1205,10 +1556,18 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     },
     registerPayment: async (input) => {
       requirePartner(input.operationId, 'registrar pagamentos e recebimentos');
-      const failure = paymentErrors(input, snapshot.accounts, today);
+      const failure = paymentErrors(input, snapshot.accounts, today, {
+        partners: partnersOf(input.operationId).map((p) => p.id),
+        movements: snapshot.movements,
+        payments: snapshot.payments,
+      });
       if (failure) throw new Error(failure);
       const payment: Payment = {
         ...input,
+        accountId: input.accountId || null,
+        partnerId: input.partnerId || null,
+        partnerMode: input.partnerId ? (input.partnerMode ?? null) : null,
+        advanceId: input.advanceId || null,
         proof: input.proof.trim(),
         notes: input.notes.trim(),
         id: randomUUID(),
@@ -1221,7 +1580,9 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         reverseReason: null,
       };
       // Aqui o aparelho já recusa o que não cabe, inclusive somando as baixas ainda na fila.
-      const conflict = paymentConflict(payment, entries, snapshot.payments, undefined, financeLots);
+      const conflict = paymentConflict(payment, entries, snapshot.payments, undefined, financeLots, {
+        financings: snapshot.financings, renegotiations: snapshot.renegotiations, titles: snapshot.titles, users,
+      });
       if (conflict) throw new Error(conflict);
       if (cloudEnabled) {
         const { status: _s, conflictReason: _c, authorId: _a, createdAt: _t, reversedBy: _rb, reversedAt: _ra, reverseReason: _rr, ...payload } = payment;
@@ -1237,6 +1598,8 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       if (!current) throw new Error('Baixa não encontrada.');
       requirePartner(current.operationId, 'estornar baixas');
       if (current.status !== 'efetivado' && current.status !== 'conflito') throw new Error('Esta baixa não pode mais ser estornada.');
+      const blocked = reversalBlock(current, snapshot.payments, snapshot.renegotiations);
+      if (blocked) throw new Error(blocked);
       const note = reason.trim();
       if (current.status === 'efetivado' && !note) throw new Error('Informe o motivo do estorno.');
       if (note.length > 500) throw new Error('Use até 500 caracteres no motivo.');
@@ -1410,6 +1773,21 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         if (payload.targets.some((t) => lots.find((l) => l.id === t.lotId)?.farmId !== farmId)) throw new Error('Os lotes precisam ser desta fazenda.');
       }
       if (kind === 'ajuste_estoque' && (payload.delta === 0 || !payload.reason.trim())) throw new Error('Informe a diferença e o motivo do ajuste.');
+      if (kind === 'receita') {
+        if (roleIn(operationId) !== 'socio') throw new Error('Somente um sócio pode registrar uma receita.');
+        const category = categories.find((c) => c.id === payload.categoryId && (c.operationId === null || c.operationId === operationId));
+        if (!category || !REVENUE_NATURES.includes(category.nature)) throw new Error('Escolha uma categoria de receita do plano de contas.');
+        if (!amountCents || payload.installments.length === 0 || payload.installments.reduce((acc, i) => acc + i.cents, 0) !== amountCents) {
+          throw new Error('As parcelas precisam fechar o valor total.');
+        }
+      }
+      if (kind === 'despesa' && payload.recurrence) {
+        const { id: recurrenceId, month } = payload.recurrence;
+        if (!snapshot.recurrences.some((r) => r.id === recurrenceId && r.operationId === operationId)) throw new Error('Despesa recorrente fora desta operação.');
+        if (entries.some((e) => e.id !== existingId && e.kind === 'despesa' && e.status !== 'rejeitado' && e.payload.recurrence?.id === recurrenceId && e.payload.recurrence.month === month)) {
+          throw new Error('A despesa deste mês já foi lançada.');
+        }
+      }
       if (kind === 'transferencia_estoque') {
         const destination = farms.find((f) => f.id === payload.toFarmId);
         if (!destination || destination.operationId !== operationId || destination.id === farmId) {

@@ -2,16 +2,17 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { FieldInput, FormField, MoneyInput } from '@/components/fields';
+import { FieldInput, FormField, MoneyInput, ToggleGroup } from '@/components/fields';
 import { AccountPicker, dueText } from '@/components/finance-ui';
 import { Button, Chip, ChipWrap, Note } from '@/components/ui/controls';
 import { DateField } from '@/components/ui/form';
-import { Card, Divider, EmptyState, KV, Screen, Section } from '@/components/ui/layout';
+import { Card, Divider, EmptyState, Group, KV, ListRow, Screen, Section } from '@/components/ui/layout';
 import { haptics } from '@/components/ui/motion';
 import { AppText } from '@/components/ui/text';
-import { METHOD_LABEL, paymentErrors, paymentTotal, type InstallmentView, type PaymentInput } from '@/domain/finance';
+import { advanceBalance, METHOD_LABEL, paymentErrors, paymentTotal, type InstallmentView, type PaymentInput } from '@/domain/finance';
+import { formatDate } from '@/domain/dates';
 import { formatCents } from '@/domain/format';
-import type { PaymentDirection, PaymentMethod } from '@/domain/types';
+import type { PartnerMode, PaymentDirection, PaymentMethod } from '@/domain/types';
 import { useApp } from '@/state/app-state';
 import { space } from '@/theme';
 
@@ -27,12 +28,17 @@ export default function BaixaScreen() {
   const ids = (params.parcelas ?? '').split(',').filter(Boolean);
   const views = ids
     .map((id) => app.allInstallments.find((v) => v.id === id))
-    .filter((v): v is InstallmentView => v !== undefined && v.openCents > 0);
+    .filter((v): v is InstallmentView => v !== undefined && v.openCents > 0 && v.source !== 'fatura');
   const operationId = views[0]?.operationId ?? '';
   const direction: PaymentDirection = views[0]?.direction ?? params.direcao ?? 'pagar';
-  const firstAccount = app.accounts.find((a) => a.operationId === operationId && a.active)?.id ?? null;
+  // Sugere uma conta de caixa; o cartão é escolhido de propósito.
+  const firstAccount = (app.accounts.find((a) => a.operationId === operationId && a.active && a.kind !== 'cartao') ?? app.accounts.find((a) => a.operationId === operationId && a.active))?.id ?? null;
 
   const [accountId, setAccountId] = useState<string | null>(firstAccount);
+  const [source, setSource] = useState<'conta' | 'socio' | 'adiantamento'>('conta');
+  const [partnerId, setPartnerId] = useState<string | null>(null);
+  const [partnerMode, setPartnerMode] = useState<PartnerMode>('reembolso');
+  const [advanceId, setAdvanceId] = useState<string | null>(null);
   const [paidAt, setPaidAt] = useState(app.today);
   const [method, setMethod] = useState<PaymentMethod>('pix');
   const [amounts, setAmounts] = useState<Record<string, number>>(() => Object.fromEntries(views.map((v) => [v.id, v.openCents])));
@@ -54,10 +60,18 @@ export default function BaixaScreen() {
   }
 
   const chosenAccount = accountId ?? firstAccount;
+  const partners = app.partnersOf(operationId);
+  const advances = app.movements
+    .filter((m) => m.operationId === operationId && m.kind === 'adiantamento' && (m.status === 'efetivado' || m.status === 'aguardando_envio'))
+    .map((m) => ({ movement: m, left: advanceBalance(m, app.payments) }))
+    .filter((x) => x.left > 0);
   const input: PaymentInput = {
     operationId,
     direction,
-    accountId: chosenAccount ?? '',
+    accountId: source === 'conta' ? (chosenAccount ?? '') : null,
+    partnerId: source === 'socio' ? partnerId : null,
+    partnerMode: source === 'socio' ? partnerMode : null,
+    advanceId: source === 'adiantamento' ? advanceId : null,
     paidAt,
     items: views.map((v) => ({ entryId: v.entryId, index: v.index, cents: amounts[v.id] ?? 0 })),
     interestCents,
@@ -68,7 +82,7 @@ export default function BaixaScreen() {
     notes,
   };
   const formError =
-    paymentErrors(input, app.accounts, app.today) ??
+    paymentErrors(input, app.accounts, app.today, { partners: partners.map((p) => p.id), movements: app.movements, payments: app.payments }) ??
     (views.find((v) => (amounts[v.id] ?? 0) > v.openCents) ? 'O valor de uma parcela passou do que está em aberto.' : null);
   const total = paymentTotal(input);
   const partial = views.some((v) => (amounts[v.id] ?? 0) < v.openCents);
@@ -108,7 +122,66 @@ export default function BaixaScreen() {
         ))}
       </Section>
 
-      <AccountPicker operationId={operationId} value={chosenAccount} onChange={setAccountId} />
+      {direction === 'pagar' || advances.length > 0 ? (
+        <ToggleGroup
+          accessibilityLabel="De onde veio o dinheiro"
+          options={
+            direction === 'pagar'
+              ? [
+                  { value: 'conta', label: 'Conta da operação' },
+                  { value: 'socio', label: 'Um sócio pagou' },
+                ]
+              : [
+                  { value: 'conta', label: 'Entrou na conta' },
+                  { value: 'adiantamento', label: 'Compensar adiantamento' },
+                ]
+          }
+          value={source}
+          onChange={setSource}
+        />
+      ) : null}
+      {source === 'conta' ? <AccountPicker operationId={operationId} value={chosenAccount} onChange={setAccountId} /> : null}
+      {source === 'socio' ? (
+        <Section title="Quem pagou com dinheiro próprio">
+          <Group>
+            {partners.map((p) => (
+              <ListRow key={p.id} icon="account-cash-outline" title={p.name} selected={partnerId === p.id} onPress={() => setPartnerId(p.id)} chevron={false} />
+            ))}
+          </Group>
+          <ToggleGroup<PartnerMode>
+            accessibilityLabel="Como fica"
+            options={[
+              { value: 'reembolso', label: 'Reembolsar o sócio' },
+              { value: 'aporte', label: 'Fica como aporte' },
+            ]}
+            value={partnerMode}
+            onChange={setPartnerMode}
+          />
+          <AppText variant="caption" tone="muted">
+            {partnerMode === 'reembolso'
+              ? 'A parcela fica paga e a operação passa a dever o valor ao sócio: o reembolso aparece em contas a pagar.'
+              : 'A parcela fica paga e o valor entra como aporte do sócio na operação. Nenhuma conta da operação muda.'}
+          </AppText>
+        </Section>
+      ) : null}
+      {source === 'adiantamento' ? (
+        <Section title="Adiantamento a compensar">
+          <Group>
+            {advances.map(({ movement, left }) => (
+              <ListRow
+                key={movement.id}
+                icon="cash-fast"
+                title={movement.counterparty}
+                subtitle={`${formatDate(movement.occurredAt)} · ${formatCents(left)} a compensar`}
+                selected={advanceId === movement.id}
+                onPress={() => setAdvanceId(movement.id)}
+                chevron={false}
+              />
+            ))}
+          </Group>
+          <AppText variant="caption" tone="muted">O dinheiro entrou quando o cliente adiantou; aqui só a conta a receber é quitada.</AppText>
+        </Section>
+      ) : null}
       <DateField label={direction === 'pagar' ? 'Data do pagamento' : 'Data do recebimento'} value={paidAt} onChange={setPaidAt} />
       <FormField label="Forma">
         <ChipWrap>

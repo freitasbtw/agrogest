@@ -61,6 +61,8 @@ export interface LotSummary {
   arrobasSold: number;
   /** Aluguel simbólico acumulado de todo o lote até hoje. Nunca é caixa (RN-10). */
   pastureRentAccruedCents: number;
+  /** Cabeça-dia acumulada desde a entrada até hoje (base do custo por cabeça/mês). */
+  headDays: number;
   /** Lançamentos ainda não aprovados que afetam o lote; não entram nos números. */
   pendingCount: number;
 }
@@ -228,6 +230,7 @@ export function summarizeLot(
     adjustedResultCents: sum((s) => s.adjustedResultCents),
     arrobasSold: sum((s) => s.arrobas),
     pastureRentAccruedCents: Math.round((pastureRentCents * headDays) / 30),
+    headDays,
     pendingCount,
   };
 }

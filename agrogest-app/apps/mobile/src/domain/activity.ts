@@ -49,6 +49,12 @@ export interface ActivitySubject {
   count?: number;
   /** Baixa estornada (true) ou conflito descartado (false). */
   reversed?: boolean;
+  /** Movimentação (transferência, aporte...) e o sócio envolvido. */
+  movementKind?: string;
+  partnerName?: string;
+  /** Renegociação: quantas parcelas novas (0 = cancelou). */
+  newCount?: number;
+  month?: string;
 }
 
 export type ActivityTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
@@ -74,6 +80,7 @@ const ENTRY_NOUN: Record<EntryKind, string> = {
   consumo: 'um consumo de insumo',
   ajuste_estoque: 'um ajuste de estoque',
   transferencia_estoque: 'uma transferência de estoque',
+  receita: 'uma receita',
 };
 
 const ENTRY_ICON: Record<EntryKind, string> = {
@@ -86,6 +93,16 @@ const ENTRY_ICON: Record<EntryKind, string> = {
   consumo: 'silo',
   ajuste_estoque: 'clipboard-check-outline',
   transferencia_estoque: 'truck-outline',
+  receita: 'cash-plus',
+};
+
+const MOVEMENT_NOUN: Record<string, string> = {
+  transferencia: 'uma transferência',
+  aporte: 'um aporte',
+  retirada: 'uma retirada',
+  distribuicao: 'uma distribuição de lucro',
+  liberacao: 'uma liberação de financiamento',
+  adiantamento: 'um adiantamento de cliente',
 };
 
 function entryDetail(s: ActivitySubject): string | null {
@@ -191,6 +208,32 @@ export function describeActivity(item: ActivityItem): ActivityText {
         icon: 'undo-variant',
         tone: 'warning',
       };
+    case 'register_movement':
+    case 'reverse_movement': {
+      const label = MOVEMENT_NOUN[s.movementKind ?? ''] ?? 'uma movimentação';
+      if (item.kind === 'reverse_movement') {
+        return { action: s.reversed === false ? 'descartou uma movimentação em conflito' : `estornou ${label}`, object: s.partnerName ?? null, detail: null, icon: 'undo-variant', tone: 'warning' };
+      }
+      return { action: `registrou ${label}`, object: s.partnerName ?? null, detail: null, icon: 'swap-horizontal', tone: 'neutral' };
+    }
+    case 'save_financing':
+      return { action: 'cadastrou o financiamento', object: s.name ?? null, detail: null, icon: 'bank-transfer-in', tone: 'accent' };
+    case 'renegotiate':
+      return {
+        action: s.newCount === 0 ? 'cancelou contas' : 'renegociou contas',
+        object: null,
+        detail: typeof s.count === 'number' ? `${plural(s.count, 'parcela', 'parcelas')}${s.newCount ? ` → ${plural(s.newCount, 'nova', 'novas')}` : ''}` : null,
+        icon: 'calendar-edit',
+        tone: 'info',
+      };
+    case 'undo_renegotiation':
+      return { action: 'desfez uma renegociação', object: null, detail: null, icon: 'undo-variant', tone: 'warning' };
+    case 'save_recurrence':
+      return { action: 'salvou a despesa recorrente', object: s.name ?? null, detail: null, icon: 'calendar-sync', tone: 'neutral' };
+    case 'set_budget':
+      return { action: 'definiu o orçamento', object: s.month ? `${s.month.slice(5, 7)}/${s.month.slice(0, 4)}` : null, detail: null, icon: 'target', tone: 'neutral' };
+    case 'import_titles':
+      return { action: 'importou a planilha', object: null, detail: typeof s.count === 'number' ? plural(s.count, 'conta', 'contas') : null, icon: 'file-table-outline', tone: 'info' };
     default:
       return { action: 'fez uma alteração', object: null, detail: null, icon: 'history', tone: 'neutral' };
   }

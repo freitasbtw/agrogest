@@ -3,11 +3,11 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { LEGACY_DEFAULT_PASTURE, legacyPastureId } from '@/domain/pasture';
 
 /** v2: conta local, convites e app começando vazio (os dados de exemplo são opcionais). */
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 const TABLES = [
   'users', 'operations', 'memberships', 'farms', 'pastures', 'lots', 'entries', 'invites', 'activity',
-  'financial_accounts', 'categories', 'counterparties', 'supplies', 'payments', 'settings',
+  'financial_accounts', 'categories', 'counterparties', 'supplies', 'payments', 'finance_docs', 'settings',
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {
@@ -59,6 +59,9 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
         const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(operations)');
         if (columns.length > 0 && !columns.some((c) => c.name === 'owner_id')) await db.execAsync('ALTER TABLE operations ADD COLUMN owner_id TEXT');
       }
+      // v14: gestão financeira (cartão, baixa por sócio ou adiantamento, movimentações, financiamentos,
+      // renegociações, recorrências, orçamento e contas importadas). A fila e os dados ficam.
+      if (version < 14) await addFinanceManagement(db);
       await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     });
     return;
@@ -145,7 +148,30 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(PASTURES);
   await db.execAsync(ACTIVITY);
   await db.execAsync(FINANCE_AND_STOCK);
+  await addFinanceManagement(db);
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+}
+
+/**
+ * Colunas do cartão e da origem da baixa, e uma tabela de documentos (JSON) para movimentações,
+ * financiamentos, renegociações, recorrências, orçamentos e contas importadas. Idempotente.
+ */
+async function addFinanceManagement(db: SQLiteDatabase): Promise<void> {
+  const has = async (table: string, column: string) =>
+    (await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`)).some((c) => c.name === column);
+  if (!(await has('financial_accounts', 'closing_day'))) {
+    await db.execAsync('ALTER TABLE financial_accounts ADD COLUMN closing_day INTEGER; ALTER TABLE financial_accounts ADD COLUMN due_day INTEGER;');
+  }
+  if (!(await has('payments', 'partner_id'))) {
+    await db.execAsync('ALTER TABLE payments ADD COLUMN partner_id TEXT; ALTER TABLE payments ADD COLUMN partner_mode TEXT; ALTER TABLE payments ADD COLUMN advance_id TEXT;');
+  }
+  await db.execAsync(`CREATE TABLE IF NOT EXISTS finance_docs (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  operation_id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  PRIMARY KEY (kind, id)
+);`);
 }
 
 const FINANCE_AND_STOCK = `

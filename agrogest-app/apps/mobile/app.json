@@ -50,7 +50,8 @@
         {
           "locationWhenInUsePermission": "O AgroGest usa sua localização para centralizar o mapa da fazenda."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

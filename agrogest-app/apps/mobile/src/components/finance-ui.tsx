@@ -21,6 +21,8 @@ export const STATE_TONE: Record<InstallmentState, Tone> = {
   vencida: 'danger',
   vence_hoje: 'warning',
   em_aberto: 'neutral',
+  renegociada: 'neutral',
+  cancelada: 'neutral',
 };
 
 export const PAYMENT_STATUS: Record<PaymentStatus, { label: string; tone: Tone }> = {

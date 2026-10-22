@@ -7,6 +7,7 @@ import { CRITERION_LABEL } from '@/domain/allocation';
 import { formatDateShort } from '@/domain/dates';
 import { formatCents, formatCentsCompact, formatNumber } from '@/domain/format';
 import { byOccurrence, lotAllocations, summarizeHerd, summarizePortfolio } from '@/domain/lot-metrics';
+import { productionIndicators } from '@/domain/reports';
 import { useApp } from '@/state/app-state';
 
 import { CompareLots, FarmMapCard, Metric, MetricGrid, MonthCard } from './blocks';
@@ -21,6 +22,8 @@ export function AnalyticHome() {
   const herd = summarizeHerd(app.lotSummaries);
   const financeLots = app.lotSummaries.filter((s) => app.canSeeFinance(s.lot.operationId));
   const finance = summarizePortfolio(financeLots);
+  // Custo de produção (despesas e consumo rateados) sobre o que o rebanho de fato produziu.
+  const production = productionIndicators(financeLots);
   const hasFinance = financeLots.length > 0;
   const approx = herd.estimated ? '≈' : '';
   const allocationsRecent = app.visibleEntries
@@ -56,6 +59,18 @@ export function AnalyticHome() {
                   value={finance.arrobasSold > 0 ? formatCentsCompact(finance.realResultCents) : '—'}
                   tone={finance.arrobasSold > 0 ? (finance.realResultCents >= 0 ? 'success' : 'danger') : undefined}
                   hint={finance.arrobasSold > 0 ? `${formatCentsCompact(finance.adjustedResultCents)} c/ pastagem` : 'sem vendas ainda'}
+                />
+                <Metric
+                  wide
+                  label="Custo/@ produzida"
+                  value={production.costPerArrobaCents === null ? '—' : formatCentsCompact(production.costPerArrobaCents)}
+                  hint={production.arrobasProduced > 0 ? `${approx}${formatNumber(production.arrobasProduced, 0)} @ de ganho` : 'sem ganho de peso ainda'}
+                />
+                <Metric
+                  wide
+                  label="Custo/cabeça/mês"
+                  value={production.costPerHeadMonthCents === null ? '—' : formatCentsCompact(production.costPerHeadMonthCents)}
+                  hint="custos de produção"
                 />
                 <Metric
                   wide

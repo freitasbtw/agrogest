@@ -9,9 +9,10 @@ import { Button, Chip, ChipRow, Note, StatusText } from '@/components/ui/control
 import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { FadeIn, haptics } from '@/components/ui/motion';
 import { AppText } from '@/components/ui/text';
-import { formatDate } from '@/domain/dates';
+import { formatDate, monthTitle } from '@/domain/dates';
 import { dueSummary, installmentId, METHOD_LABEL, paymentTotal, type InstallmentView } from '@/domain/finance';
 import { formatCents, plural } from '@/domain/format';
+import { MOVEMENT_LABEL } from '@/domain/treasury';
 import type { PaymentDirection } from '@/domain/types';
 import { requestDueAlertPermission } from '@/services/due-alerts';
 import { useApp } from '@/state/app-state';
@@ -76,14 +77,22 @@ export default function FinanceiroScreen() {
   const chosen = app.installments.filter((v) => selected.includes(v.id));
   const operationId = chosen[0]?.operationId ?? null;
   const toggle = (v: InstallmentView) => {
+    // A fatura do cartão se paga por transferência: abre a fatura em vez de entrar na seleção.
+    if (v.source === 'fatura') {
+      router.push({ pathname: '/financeiro/parcela/[id]', params: { id: v.id } });
+      return;
+    }
     haptics.tap();
     setSelected((ids) => (ids.includes(v.id) ? ids.filter((id) => id !== v.id) : [...ids, v.id]));
   };
+  const previstas = direction === 'pagar' ? app.occurrences.filter((o) => !o.entryId && o.daysToDue <= 30) : [];
   const pay = (ids: string[]) =>
     router.push({ pathname: '/financeiro/baixa', params: { parcelas: ids.join(','), direcao: direction } });
 
   const scopedOps = new Set(financeFarms.map((f) => f.operationId));
   const payments = app.payments.filter((x) => scopedOps.has(x.operationId));
+  const movements = app.movements.filter((m) => scopedOps.has(m.operationId));
+  const firstOperation = financeFarms[0].operationId;
 
   return (
     <Screen
@@ -91,6 +100,7 @@ export default function FinanceiroScreen() {
         tab !== 'pagas' && selecting && selected.length > 0 ? (
           <>
             <Button title="Cancelar" variant="secondary" onPress={() => { setSelecting(false); setSelected([]); }} />
+            <Button title="Renegociar" variant="secondary" onPress={() => router.push({ pathname: '/financeiro/renegociar', params: { parcelas: selected.join(',') } })} />
             <Button
               title={`${direction === 'pagar' ? 'Pagar' : 'Receber'} ${plural(selected.length, 'parcela', 'parcelas')} · ${formatCents(chosen.reduce((acc, v) => acc + v.openCents, 0))}`}
               icon="check"
@@ -101,6 +111,12 @@ export default function FinanceiroScreen() {
         ) : undefined
       }>
       <PendingPurchases lots={app.pendingPurchases} />
+      <ChipRow>
+        <Chip label="Movimentar" onPress={() => router.push({ pathname: '/financeiro/movimentar', params: { operacao: firstOperation } })} />
+        <Chip label="Nova receita" onPress={() => router.push('/novo/receita')} />
+        <Chip label="Fluxo de caixa" onPress={() => router.push('/financeiro/fluxo')} />
+        <Chip label="Relatórios" onPress={() => router.push('/financeiro/relatorios')} />
+      </ChipRow>
       <ToggleGroup<Tab>
         accessibilityLabel="Contas"
         options={[
@@ -179,20 +195,95 @@ export default function FinanceiroScreen() {
               ) : null}
             </Section>
           )}
+          {previstas.length > 0 ? (
+            <Section title="Despesas recorrentes previstas" action={{ label: 'Ver todas', onPress: () => router.push('/financeiro/recorrencias') }}>
+              <Group>
+                {previstas.map((o) => (
+                  <ListRow
+                    key={o.id}
+                    icon="calendar-clock"
+                    iconTone={o.daysToDue < 0 ? 'danger' : 'neutral'}
+                    title={
+                      <View style={styles.titleRow}>
+                        <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
+                          {o.title}
+                        </AppText>
+                        <AppText variant="bodyStrong" numeric>
+                          {formatCents(o.cents)}
+                        </AppText>
+                      </View>
+                    }
+                    subtitle={
+                      <View style={styles.titleRow}>
+                        <AppText variant="caption" tone="muted" style={styles.flex}>
+                          {`${monthTitle(`${o.month}-01`)} · vence ${formatDate(o.dueDate)}`}
+                        </AppText>
+                        <StatusText label="Prevista" tone="info" />
+                      </View>
+                    }
+                    onPress={() => router.push({ pathname: '/novo/despesa', params: { recorrencia: o.recurrenceId, mes: o.month } })}
+                  />
+                ))}
+              </Group>
+              <AppText variant="caption" tone="muted">
+                Toque para lançar a despesa do mês. Ela passa pela aprovação e então vira conta a pagar.
+              </AppText>
+            </Section>
+          ) : null}
           {waiting > 0 ? (
             <Note icon="account-clock-outline">
               {`${plural(waiting, 'lançamento aguarda', 'lançamentos aguardam')} aprovação. A conta aparece aqui quando for aprovada.`}
             </Note>
           ) : null}
         </>
-      ) : payments.length === 0 ? (
+      ) : payments.length === 0 && movements.length === 0 ? (
         <EmptyState icon="history" title="Nenhuma baixa ainda" message="Pagamentos e recebimentos registrados aparecem aqui, com a conta e o comprovante." />
       ) : (
+        <>
+        {movements.length > 0 ? (
+          <Section title="Movimentações">
+            <Group>
+              {movements.slice(0, 30).map((m) => {
+                const meta = PAYMENT_STATUS[m.status];
+                return (
+                  <ListRow
+                    key={m.id}
+                    icon="swap-horizontal"
+                    title={
+                      <View style={styles.titleRow}>
+                        <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
+                          {`${MOVEMENT_LABEL[m.kind]}${m.partnerId ? ` · ${app.userName(m.partnerId).split(' ')[0]}` : ''}`}
+                        </AppText>
+                        <AppText variant="bodyStrong" numeric>
+                          {formatCents(m.cents)}
+                        </AppText>
+                      </View>
+                    }
+                    subtitle={
+                      <View style={styles.titleRow}>
+                        <AppText variant="caption" tone="muted" style={styles.flex} numberOfLines={1}>
+                          {[formatDate(m.occurredAt), app.accounts.find((a) => a.id === m.fromAccountId)?.name, app.accounts.find((a) => a.id === m.toAccountId)?.name].filter(Boolean).join(' · ')}
+                        </AppText>
+                        <StatusText label={meta.label} tone={meta.tone} />
+                      </View>
+                    }
+                    onPress={() => router.push({ pathname: '/financeiro/movimento/[id]', params: { id: m.id } })}
+                  />
+                );
+              })}
+            </Group>
+          </Section>
+        ) : null}
+        {payments.length > 0 ? (
         <Section title="Baixas">
           <Group>
             {payments.map((x) => {
               const meta = PAYMENT_STATUS[x.status];
-              const account = app.accounts.find((a) => a.id === x.accountId);
+              const account = x.partnerId
+                ? { name: `${app.userName(x.partnerId).split(' ')[0]} (próprio bolso)` }
+                : x.advanceId
+                  ? { name: 'Adiantamento' }
+                  : app.accounts.find((a) => a.id === x.accountId);
               return (
                 <ListRow
                   key={x.id}
@@ -221,7 +312,20 @@ export default function FinanceiroScreen() {
             })}
           </Group>
         </Section>
+        ) : null}
+        </>
       )}
+
+      <Section title="Gestão">
+        <Group>
+          <ListRow icon="account-cash-outline" title="Sócios" subtitle="Aportes, retiradas, reembolsos e distribuição de lucro" onPress={() => router.push('/financeiro/socios')} />
+          <ListRow icon="bank-transfer-in" title="Financiamentos" subtitle={plural(app.financings.filter((f) => scopedOps.has(f.operationId)).length, 'contrato', 'contratos')} onPress={() => router.push('/financeiro/financiamentos')} />
+          <ListRow icon="calendar-sync" title="Despesas recorrentes" subtitle="Salário, energia, aluguel de pasto" onPress={() => router.push('/financeiro/recorrencias')} />
+          <ListRow icon="target" title="Orçamento" subtitle="Orçado × realizado por categoria" onPress={() => router.push('/financeiro/orcamento')} />
+          <ListRow icon="bank-check" title="Conciliação bancária" subtitle="Importe o extrato OFX ou CSV" onPress={() => router.push('/financeiro/conciliacao')} />
+          <ListRow icon="file-table-outline" title="Importar planilha" subtitle="Contas em aberto e saldos iniciais" onPress={() => router.push('/financeiro/importar')} />
+        </Group>
+      </Section>
 
       <Section title="Cadastros">
         <Group>

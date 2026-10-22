@@ -27,10 +27,14 @@ import { useApp } from '@/state/app-state';
 
 export default function DespesaScreen() {
   const app = useApp();
-  const params = useLocalSearchParams<{ id?: string; destino?: string }>();
+  const params = useLocalSearchParams<{ id?: string; destino?: string; recorrencia?: string; mes?: string }>();
   const existing = params.id ? app.entry(params.id) : undefined;
   const initial = existing?.kind === 'despesa' ? existing : undefined;
-  const initialFarm = initial?.farmId ?? app.defaultFarmId;
+  // Lançar o mês de uma despesa recorrente: o modelo preenche o formulário.
+  const template = !initial && params.recorrencia ? app.recurrences.find((r) => r.id === params.recorrencia) : undefined;
+  const recurrence = initial?.payload.recurrence ?? (template && params.mes ? { id: template.id, month: params.mes } : null);
+  const templateDue = template && params.mes ? `${params.mes}-${String(template.dayOfMonth).padStart(2, '0')}` : null;
+  const initialFarm = initial?.farmId ?? template?.farmId ?? app.defaultFarmId;
   const activeLots = (farmId: string) => app.farmLotSummaries(farmId).filter((s) => s.headsCurrent > 0);
 
   const [step, setStep] = useState(0);
@@ -38,18 +42,20 @@ export default function DespesaScreen() {
     initial?.payload.destination ?? (params.destino === 'estoque' ? 'estoque' : 'despesa'),
   );
   const [categoryId, setCategoryId] = useState<string | null>(() =>
-    initial ? (categoryOf(initial.payload, app.categories)?.id ?? null) : null,
+    initial ? (categoryOf(initial.payload, app.categories)?.id ?? null) : (template?.categoryId ?? null),
   );
-  const [amountCents, setAmountCents] = useState(initial?.amountCents ?? 0);
-  const [description, setDescription] = useState(initial?.payload.description ?? '');
-  const [date, setDate] = useState(initial?.occurredAt ?? app.today);
+  const [amountCents, setAmountCents] = useState(initial?.amountCents ?? template?.cents ?? 0);
+  const [description, setDescription] = useState(
+    initial?.payload.description ?? (template && params.mes ? `${template.title} · ${params.mes.slice(5, 7)}/${params.mes.slice(0, 4)}` : ''),
+  );
+  const [date, setDate] = useState(initial?.occurredAt ?? (templateDue && templateDue < app.today ? templateDue : app.today));
   const [farmId, setFarmId] = useState(initialFarm);
-  const [supplier, setSupplier] = useState(initial?.payload.supplier ?? '');
-  const [counterpartyId, setCounterpartyId] = useState<string | null>(initial?.payload.counterpartyId ?? null);
+  const [supplier, setSupplier] = useState(initial?.payload.supplier ?? template?.counterparty ?? '');
+  const [counterpartyId, setCounterpartyId] = useState<string | null>(initial?.payload.counterpartyId ?? template?.counterpartyId ?? null);
   const [document, setDocument] = useState(initial?.payload.document ?? '');
   const [parcelado, setParcelado] = useState((initial?.payload.installments.length ?? 1) > 1);
   const [count, setCount] = useState(Math.max(2, initial?.payload.installments.length ?? 2));
-  const [firstDue, setFirstDue] = useState(initial?.payload.installments[0]?.dueDate ?? app.today);
+  const [firstDue, setFirstDue] = useState(initial?.payload.installments[0]?.dueDate ?? templateDue ?? app.today);
   const [alloc, setAlloc] = useState<AllocationState>(() =>
     initial
       ? {
@@ -122,6 +128,7 @@ export default function DespesaScreen() {
           criterion: alloc.criterion,
           allocations: stock ? [] : allocation.allocations,
           ...(stock ? { destination: 'estoque' as const, stockItems: stockItems.items } : {}),
+          ...(recurrence && !stock ? { recurrence } : {}),
         },
         operationId: farm.operationId,
         farmId: farm.id,

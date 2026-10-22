@@ -29,6 +29,8 @@ export default function EditarContaScreen() {
     openingBalanceCents: current?.openingBalanceCents ?? 0,
     openingDate: current?.openingDate ?? app.today,
     active: current?.active ?? true,
+    closingDay: current?.closingDay ?? null,
+    dueDay: current?.dueDay ?? null,
   }));
   const [negative, setNegative] = useState((current?.openingBalanceCents ?? 0) < 0);
   const [tried, setTried] = useState(false);
@@ -93,7 +95,40 @@ export default function EditarContaScreen() {
           </View>
         </>
       ) : null}
-      <FormField label="Saldo inicial" hint="O saldo do extrato nesta data. As baixas somam e subtraem a partir dele.">
+      {input.kind === 'cartao' ? (
+        <>
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <FormField label="Dia do fechamento">
+                <FieldInput
+                  value={input.closingDay ? String(input.closingDay) : ''}
+                  onChangeText={(t) => set({ closingDay: t ? Number(t.replace(/\D/g, '')) || null : null })}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  placeholder="1 a 28"
+                />
+              </FormField>
+            </View>
+            <View style={styles.flex}>
+              <FormField label="Dia do vencimento">
+                <FieldInput
+                  value={input.dueDay ? String(input.dueDay) : ''}
+                  onChangeText={(t) => set({ dueDay: t ? Number(t.replace(/\D/g, '')) || null : null })}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  placeholder="1 a 28"
+                />
+              </FormField>
+            </View>
+          </View>
+          <Note icon="credit-card-outline">
+            O cartão é dívida, não caixa. Pagar uma conta com ele põe a compra na fatura; a fatura vira conta a pagar e se paga com uma transferência de outra conta para o cartão.
+          </Note>
+        </>
+      ) : null}
+      <FormField
+        label={input.kind === 'cartao' ? 'Fatura em aberto na data' : 'Saldo inicial'}
+        hint={input.kind === 'cartao' ? 'Use "Negativo" para o valor que já está na fatura.' : 'O saldo do extrato nesta data. As baixas somam e subtraem a partir dele.'}>
         <ToggleGroup
           accessibilityLabel="Sinal do saldo"
           options={[

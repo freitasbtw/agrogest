@@ -6,16 +6,21 @@ import type {
   CategoryNature,
   CounterpartyKind,
   Entry,
+  Financing,
   FinancialAccount,
+  ImportedTitle,
   Installment,
   LedgerCategory,
   Lot,
+  Movement,
   Payment,
   PaymentDirection,
   PaymentMethod,
   PaymentStatus,
   PurchasePartKind,
   PurchasePlan,
+  Renegotiation,
+  User,
 } from './types';
 
 /**
@@ -44,6 +49,10 @@ export const DEFAULT_CATEGORIES: LedgerCategory[] = [
 export const STOCK_CATEGORY_ID = 'cat-estoque';
 export const SALE_CATEGORY_ID = 'cat-venda-animais';
 export const LIVESTOCK_CATEGORY_ID = 'cat-animais';
+export const OTHER_REVENUE_CATEGORY_ID = 'cat-outras-receitas';
+
+/** Naturezas aceitas numa receita fora da venda de animais. */
+export const REVENUE_NATURES: CategoryNature[] = ['receita_operacional', 'outra_receita'];
 
 export const PART_LABEL: Record<PurchasePartKind, string> = {
   animais: 'Animais',
@@ -142,6 +151,7 @@ export const ACCOUNT_KIND_LABEL: Record<AccountKind, string> = {
   poupanca: 'Poupança',
   caixa: 'Caixa (dinheiro)',
   investimento: 'Investimento',
+  cartao: 'Cartão de crédito',
 };
 
 export const COUNTERPARTY_KIND_LABEL: Record<CounterpartyKind, string> = {
@@ -171,12 +181,20 @@ export function categoryOf(
   );
 }
 
-/** Uma parcela a pagar ou a receber. Existe só para lançamentos aprovados. */
+/**
+ * De onde vem a parcela: lançamento aprovado (despesa, nota, venda, receita), compra do lote,
+ * financiamento, reembolso a um sócio, renegociação, conta trazida da planilha ou fatura do cartão
+ * (esta se paga por transferência para o cartão, não pela baixa).
+ */
+export type ObligationSource = 'lancamento' | 'lote' | 'financiamento' | 'reembolso' | 'renegociacao' | 'importacao' | 'fatura';
+
+/** Uma parcela a pagar ou a receber. Existe só para obrigações aprovadas. */
 export interface Obligation {
-  /** `entryId:índice`: estável, porque lançamento aprovado não é editado. */
+  /** `origem:índice`: estável, porque a origem aprovada não é editada. */
   id: string;
   entryId: string;
   index: number;
+  source: ObligationSource;
   /** Posição dentro do grupo de parcelas (1 de 3), para exibir. */
   position: number;
   count: number;
@@ -188,10 +206,43 @@ export interface Obligation {
   counterpartyId: string | null;
   categoryId: string | null;
   categoryName: string;
+  /** Competência do fato que gerou a parcela (a renegociação mantém a original). */
   occurredAt: string;
   dueDate: string;
+  /** Valor devido. Numa parcela renegociada, só o que já estava quitado. */
   cents: number;
+  /** Financiamento: quanto da parcela é juros (despesa financeira); o resto é amortização. */
+  interestCents?: number;
+  /** Encerrada por uma renegociação: o valor antes dela e quem a renegociou. */
+  originalCents?: number;
+  renegotiatedBy?: string;
+  /** Sócio credor do reembolso. */
+  partnerId?: string;
+  /** Parcela de renegociação: a origem das parcelas que ela substituiu. */
+  origin?: ObligationSource;
 }
+
+/** O que, além dos lançamentos e lotes, gera parcelas. */
+export interface ObligationExtras {
+  financings?: Financing[];
+  renegotiations?: Renegotiation[];
+  /** As baixas pagas por um sócio com dinheiro próprio viram reembolso a pagar. */
+  payments?: Payment[];
+  titles?: ImportedTitle[];
+  users?: Pick<User, 'id' | 'name'>[];
+}
+
+/** Renegociações em vigor: efetivadas ou na fila deste aparelho. */
+export const ACTIVE_RENEGOTIATION: PaymentStatus[] = ['efetivado', 'aguardando_envio'];
+
+export const FINANCING_LINE_LABEL: Record<Financing['line'], string> = {
+  custeio: 'Custeio',
+  investimento: 'Investimento',
+  comercializacao: 'Comercialização',
+  pronamp: 'Pronamp',
+  pronaf: 'Pronaf',
+  outro: 'Outra linha',
+};
 
 export function installmentId(entryId: string, index: number): string {
   return `${entryId}:${index}`;
@@ -211,11 +262,131 @@ export function saleInstallments(entry: Extract<Entry, { kind: 'venda' }>): Inst
 
 /**
  * Contas a pagar e a receber derivadas dos lançamentos aprovados: despesas (inclusive compras
- * para o estoque), notas fiscais revisadas e vendas. Uma obrigação por fato (RN-05); despesas
- * antigas com parcelas entram aqui sem cópia nem migração de dados.
+ * para o estoque), notas fiscais revisadas, vendas e outras receitas; das compras de lote com o
+ * pagamento informado; dos financiamentos; dos reembolsos a sócios; das contas importadas da
+ * planilha. Uma obrigação por fato (RN-05); despesas antigas com parcelas entram aqui sem cópia nem
+ * migração de dados. Por fim, as renegociações encerram as parcelas originais e criam as novas.
  */
-export function obligations(entries: Entry[], categories: LedgerCategory[] = DEFAULT_CATEGORIES, lots: Lot[] = []): Obligation[] {
+export function obligations(
+  entries: Entry[],
+  categories: LedgerCategory[] = DEFAULT_CATEGORIES,
+  lots: Lot[] = [],
+  extras: ObligationExtras = {},
+): Obligation[] {
+  const result = baseObligations(entries, categories, lots, extras);
+  for (const payment of extras.payments ?? []) {
+    if (payment.partnerMode !== 'reembolso' || !payment.partnerId || !SETTLING.includes(payment.status)) continue;
+    const first = result.find((o) => o.entryId === payment.items[0]?.entryId && o.index === payment.items[0]?.index);
+    const name = extras.users?.find((u) => u.id === payment.partnerId)?.name ?? 'Sócio';
+    result.push({
+      id: installmentId(payment.id, 0),
+      entryId: payment.id,
+      index: 0,
+      source: 'reembolso',
+      position: 1,
+      count: 1,
+      direction: 'pagar',
+      operationId: payment.operationId,
+      farmId: first?.farmId ?? '',
+      title: `Reembolso a ${name}${first ? ` · ${first.title}` : ''}`,
+      counterparty: name,
+      counterpartyId: null,
+      categoryId: null,
+      categoryName: 'Reembolso a sócio',
+      occurredAt: payment.paidAt,
+      dueDate: payment.paidAt,
+      cents: paymentTotal(payment),
+      partnerId: payment.partnerId,
+    });
+  }
+  const renegotiations = [...(extras.renegotiations ?? [])]
+    .filter((r) => ACTIVE_RENEGOTIATION.includes(r.status))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  for (const reneg of renegotiations) {
+    const originals = reneg.items
+      .map((item) => ({ item, obligation: result.find((o) => o.entryId === item.entryId && o.index === item.index) }))
+      .filter((x): x is { item: Renegotiation['items'][number]; obligation: Obligation } => x.obligation !== undefined);
+    if (originals.length === 0) continue;
+    for (const { item, obligation } of originals) {
+      obligation.originalCents = obligation.originalCents ?? obligation.cents;
+      obligation.cents = Math.min(obligation.cents, item.settledCents);
+      obligation.renegotiatedBy = reneg.id;
+    }
+    const base = originals[0].obligation;
+    const sameCounterparty = originals.every((x) => x.obligation.counterparty === base.counterparty);
+    reneg.installments.forEach((installment, index) => {
+      result.push({
+        ...base,
+        id: installmentId(reneg.id, index),
+        entryId: reneg.id,
+        index,
+        source: 'renegociacao',
+        origin: base.origin ?? base.source,
+        position: index + 1,
+        count: reneg.installments.length,
+        title: originals.length > 1 ? `Renegociação de ${originals.length} parcelas · ${base.title}` : `${base.title} (renegociada)`,
+        counterparty: sameCounterparty ? base.counterparty : '',
+        dueDate: installment.dueDate,
+        cents: installment.cents,
+        interestCents: undefined,
+        originalCents: undefined,
+        renegotiatedBy: undefined,
+      });
+    });
+  }
+  return result;
+}
+
+function baseObligations(entries: Entry[], categories: LedgerCategory[], lots: Lot[], extras: ObligationExtras): Obligation[] {
   const result: Obligation[] = [];
+  for (const financing of extras.financings ?? []) {
+    financing.schedule.forEach((item, index) => {
+      result.push({
+        id: installmentId(financing.id, index),
+        entryId: financing.id,
+        index,
+        source: 'financiamento',
+        position: index + 1,
+        count: financing.schedule.length,
+        direction: 'pagar',
+        operationId: financing.operationId,
+        farmId: financing.farmId,
+        title: `Financiamento ${FINANCING_LINE_LABEL[financing.line].toLowerCase()} · ${financing.bank}`,
+        counterparty: financing.bank,
+        counterpartyId: null,
+        categoryId: null,
+        categoryName: 'Financiamento',
+        occurredAt: item.dueDate,
+        dueDate: item.dueDate,
+        cents: item.principalCents + item.interestCents,
+        interestCents: item.interestCents,
+      });
+    });
+  }
+  for (const title of extras.titles ?? []) {
+    const category = categories.find((c) => c.id === title.categoryId);
+    title.installments.forEach((item, index) => {
+      result.push({
+        id: installmentId(title.id, index),
+        entryId: title.id,
+        index,
+        source: 'importacao',
+        position: index + 1,
+        count: title.installments.length,
+        direction: title.direction,
+        operationId: title.operationId,
+        farmId: title.farmId,
+        title: title.title,
+        counterparty: title.counterparty,
+        counterpartyId: null,
+        categoryId: category?.id ?? null,
+        categoryName: category?.name ?? 'Saldo da planilha',
+        occurredAt: title.occurredAt,
+        dueDate: item.dueDate,
+        cents: item.cents,
+      });
+    });
+  }
   // Compra do lote com o pagamento informado. Lote antigo, sem plano, não vira conta sozinho.
   const livestock = categories.find((c) => c.id === LIVESTOCK_CATEGORY_ID);
   for (const lot of lots) {
@@ -227,6 +398,7 @@ export function obligations(entries: Entry[], categories: LedgerCategory[] = DEF
         id: installmentId(lot.id, index),
         entryId: lot.id,
         index,
+        source: 'lote',
         position: sameKind.indexOf(item) + 1,
         count: sameKind.length,
         direction: 'pagar',
@@ -271,6 +443,12 @@ export function obligations(entries: Entry[], categories: LedgerCategory[] = DEF
       counterparty = entry.payload.buyer;
       counterpartyId = entry.payload.counterpartyId ?? null;
       category = categories.find((c) => c.id === SALE_CATEGORY_ID);
+    } else if (entry.kind === 'receita') {
+      direction = 'receber';
+      installments = entry.payload.installments;
+      counterparty = entry.payload.counterparty;
+      counterpartyId = entry.payload.counterpartyId ?? null;
+      category = categoryOf(entry.payload, categories) ?? categories.find((c) => c.id === OTHER_REVENUE_CATEGORY_ID);
     } else {
       continue;
     }
@@ -279,6 +457,7 @@ export function obligations(entries: Entry[], categories: LedgerCategory[] = DEF
         id: installmentId(entry.id, index),
         entryId: entry.id,
         index,
+        source: 'lancamento',
         position: index + 1,
         count: installments.length,
         direction,
@@ -302,7 +481,7 @@ export function obligations(entries: Entry[], categories: LedgerCategory[] = DEF
 export const SETTLING: PaymentStatus[] = ['efetivado', 'aguardando_envio'];
 export const CONFIRMED_PAYMENTS: PaymentStatus[] = ['efetivado'];
 
-export type InstallmentState = 'paga' | 'parcial' | 'vencida' | 'vence_hoje' | 'em_aberto';
+export type InstallmentState = 'paga' | 'parcial' | 'vencida' | 'vence_hoje' | 'em_aberto' | 'renegociada' | 'cancelada';
 
 export interface InstallmentView extends Obligation {
   paidCents: number;
@@ -319,6 +498,8 @@ export const STATE_LABEL: Record<InstallmentState, string> = {
   vencida: 'Vencida',
   vence_hoje: 'Vence hoje',
   em_aberto: 'Em aberto',
+  renegociada: 'Renegociada',
+  cancelada: 'Cancelada',
 };
 
 export function settledByInstallment(payments: Payment[], statuses: PaymentStatus[] = SETTLING): Map<string, number> {
@@ -348,15 +529,22 @@ export function installmentViews(
   today: string,
   categories: LedgerCategory[] = DEFAULT_CATEGORIES,
   lots: Lot[] = [],
+  extras: ObligationExtras = {},
 ): InstallmentView[] {
   const settled = settledByInstallment(payments);
-  return obligations(entries, categories, lots).map((o) => {
+  const renegotiations = extras.renegotiations ?? [];
+  return obligations(entries, categories, lots, { ...extras, payments: extras.payments ?? payments }).map((o) => {
     const paidCents = Math.min(o.cents, settled.get(o.id) ?? 0);
+    const closedBy = o.renegotiatedBy ? renegotiations.find((r) => r.id === o.renegotiatedBy) : undefined;
     return {
       ...o,
       paidCents,
       openCents: o.cents - paidCents,
-      state: installmentState(o.cents, paidCents, o.dueDate, today),
+      state: closedBy
+        ? closedBy.installments.length === 0
+          ? 'cancelada'
+          : 'renegociada'
+        : installmentState(o.cents, paidCents, o.dueDate, today),
       daysToDue: daysBetween(today, o.dueDate),
       payments: payments.filter((p) => p.items.some((i) => installmentId(i.entryId, i.index) === o.id)),
     };
@@ -375,11 +563,18 @@ export type PaymentInput = Omit<
 
 const isCents = (n: number) => Number.isInteger(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER;
 
+/** O que a baixa precisa saber além das contas: sócios da operação e adiantamentos de clientes. */
+export interface PaymentContext {
+  /** Sócios (IDs) da operação que podem ter pago com dinheiro próprio. */
+  partners?: string[];
+  movements?: Movement[];
+  payments?: Payment[];
+}
+
 /** Erros do formulário de baixa, antes de qualquer saldo. */
-export function paymentErrors(input: PaymentInput, accounts: FinancialAccount[], today: string): string | null {
-  const account = accounts.find((a) => a.id === input.accountId && a.operationId === input.operationId);
-  if (!account) return 'Escolha a conta de onde saiu ou entrou o dinheiro.';
-  if (!account.active) return `${account.name} está inativa. Escolha outra conta.`;
+export function paymentErrors(input: PaymentInput, accounts: FinancialAccount[], today: string, ctx: PaymentContext = {}): string | null {
+  const sources = [input.accountId, input.partnerId, input.advanceId].filter(Boolean).length;
+  if (sources !== 1) return 'Escolha a conta de onde saiu ou entrou o dinheiro.';
   if (input.items.length === 0) return 'Escolha ao menos uma parcela.';
   if (input.items.some((i) => !isCents(i.cents) || i.cents === 0)) return 'Informe o valor de cada parcela.';
   const keys = input.items.map((i) => installmentId(i.entryId, i.index));
@@ -387,8 +582,25 @@ export function paymentErrors(input: PaymentInput, accounts: FinancialAccount[],
   if (![input.interestCents, input.fineCents, input.discountCents].every(isCents)) return 'Juros, multa e desconto precisam ser valores válidos.';
   if (paymentTotal(input) < 0) return 'O desconto não pode passar do valor pago.';
   if (input.paidAt > today) return 'A data do pagamento não pode ser futura.';
-  if (input.paidAt < account.openingDate) return `A conta começa em ${formatDate(account.openingDate)}. Use uma data a partir dela.`;
   if (input.proof.length > 200 || input.notes.length > 500) return 'Comprovante até 200 e observação até 500 caracteres.';
+  if (input.partnerId) {
+    if (input.direction !== 'pagar') return 'Só pagamentos podem ser feitos por um sócio com dinheiro próprio.';
+    if (input.partnerMode !== 'reembolso' && input.partnerMode !== 'aporte') return 'Escolha se o sócio recebe o reembolso ou se fica como aporte.';
+    if (ctx.partners && !ctx.partners.includes(input.partnerId)) return 'Escolha um sócio desta operação.';
+    return null;
+  }
+  if (input.advanceId) {
+    if (input.direction !== 'receber') return 'Adiantamento só compensa recebimentos.';
+    const advance = (ctx.movements ?? []).find((m) => m.id === input.advanceId && m.kind === 'adiantamento' && m.operationId === input.operationId);
+    if (!advance || !SETTLING.includes(advance.status)) return 'Adiantamento não encontrado.';
+    const left = advanceBalance(advance, ctx.payments ?? []);
+    if (paymentTotal(input) > left) return `O adiantamento tem ${formatCents(left)} para compensar.`;
+    return null;
+  }
+  const account = accounts.find((a) => a.id === input.accountId && a.operationId === input.operationId);
+  if (!account) return 'Escolha a conta de onde saiu ou entrou o dinheiro.';
+  if (!account.active) return `${account.name} está inativa. Escolha outra conta.`;
+  if (input.paidAt < account.openingDate) return `A conta começa em ${formatDate(account.openingDate)}. Use uma data a partir dela.`;
   return null;
 }
 
@@ -403,26 +615,55 @@ export function paymentConflict(
   payments: Payment[],
   statuses: PaymentStatus[] = SETTLING,
   lots: Lot[] = [],
+  extras: ObligationExtras = {},
 ): string | null {
   const settled = settledByInstallment(payments.filter((p) => p.id !== payment.id), statuses);
-  const all = obligations(entries, DEFAULT_CATEGORIES, lots);
+  const all = obligations(entries, DEFAULT_CATEGORIES, lots, {
+    ...extras,
+    payments: (extras.payments ?? payments).filter((p) => p.id !== payment.id && statuses.includes(p.status)),
+    renegotiations: (extras.renegotiations ?? []).filter((r) => statuses.includes(r.status)),
+  });
   for (const item of payment.items) {
-    const entry = entries.find((e) => e.id === item.entryId);
-    const lot = entry ? undefined : lots.find((l) => l.id === item.entryId);
-    const owner = entry ?? lot;
-    if (!owner || owner.operationId !== payment.operationId) return 'A conta não pertence a esta operação.';
-    if (entry && entry.status !== 'aprovado') return `"${entry.title}" ainda não foi aprovada. A baixa só vale para conta aprovada.`;
+    const owner = entries.find((e) => e.id === item.entryId) ?? lots.find((l) => l.id === item.entryId);
+    if (owner && owner.operationId !== payment.operationId) return 'A conta não pertence a esta operação.';
+    if (owner && 'status' in owner && owner.status !== 'aprovado') return `"${owner.title}" ainda não foi aprovada. A baixa só vale para conta aprovada.`;
     const obligation = all.find((o) => o.entryId === item.entryId && o.index === item.index);
-    if (!obligation || obligation.direction !== payment.direction) return 'Parcela não encontrada.';
+    if (!obligation) return owner ? 'Parcela não encontrada.' : 'A conta não pertence a esta operação.';
+    if (obligation.operationId !== payment.operationId) return 'A conta não pertence a esta operação.';
+    if (obligation.direction !== payment.direction) return 'Parcela não encontrada.';
     const title = obligation.title;
     const open = obligation.cents - (settled.get(obligation.id) ?? 0);
     if (item.cents > open) {
+      if (obligation.renegotiatedBy) return `A parcela ${obligation.position} de "${title}" foi renegociada. Pague as parcelas novas.`;
       return open <= 0
         ? `A parcela ${obligation.position} de "${title}" já foi quitada, talvez em outro aparelho.`
         : `A parcela ${obligation.position} de "${title}" tem ${formatCents(open)} em aberto; a baixa pede ${formatCents(item.cents)}.`;
     }
   }
   return null;
+}
+
+/**
+ * Por que esta baixa não pode ser estornada? Uma parcela renegociada congelou o que estava pago, e
+ * um reembolso a sócio já pago depende da baixa que o criou.
+ */
+export function reversalBlock(payment: Payment, payments: Payment[], renegotiations: Renegotiation[]): string | null {
+  if (payment.status !== 'efetivado') return null;
+  const frozen = renegotiations.some((r) => ACTIVE_RENEGOTIATION.includes(r.status)
+    && r.items.some((i) => payment.items.some((p) => p.entryId === i.entryId && p.index === i.index)));
+  if (frozen) return 'Esta baixa quita uma parcela que foi renegociada. Desfaça a renegociação antes de estornar.';
+  if (payment.partnerMode === 'reembolso' && payments.some((p) => p.id !== payment.id && SETTLING.includes(p.status) && p.items.some((i) => i.entryId === payment.id))) {
+    return 'O reembolso desta baixa já foi pago ao sócio. Estorne o reembolso antes.';
+  }
+  return null;
+}
+
+/** Quanto do adiantamento do cliente ainda pode ser compensado nos recebimentos. */
+export function advanceBalance(advance: Movement, payments: Payment[]): number {
+  const used = payments
+    .filter((p) => p.advanceId === advance.id && SETTLING.includes(p.status))
+    .reduce((acc, p) => acc + paymentTotal(p), 0);
+  return advance.cents - used;
 }
 
 /** Baixas que já quitam alguma parcela da compra do lote (efetivadas ou na fila). */
@@ -435,28 +676,54 @@ export function paymentSign(direction: PaymentDirection): 1 | -1 {
   return direction === 'receber' ? 1 : -1;
 }
 
+/** Sinal da movimentação na conta: sai da conta de origem e entra na de destino. */
+export function movementSign(movement: Pick<Movement, 'fromAccountId' | 'toAccountId'>, accountId: string): 1 | -1 | 0 {
+  if (movement.toAccountId === accountId) return 1;
+  if (movement.fromAccountId === accountId) return -1;
+  return 0;
+}
+
 export interface StatementLine {
-  payment: Payment;
+  id: string;
+  /** Uma das duas: a baixa ou a movimentação que mexeu no saldo. */
+  payment?: Payment;
+  movement?: Movement;
   date: string;
   cents: number;
   balanceCents: number;
 }
 
-/** Extrato da conta: saldo inicial e cada baixa que conta, em ordem de data. */
-export function statement(account: FinancialAccount, payments: Payment[], statuses: PaymentStatus[] = SETTLING): StatementLine[] {
+/** Extrato da conta: saldo inicial, cada baixa e cada movimentação que contam, em ordem de data. */
+export function statement(
+  account: FinancialAccount,
+  payments: Payment[],
+  statuses: PaymentStatus[] = SETTLING,
+  movements: Movement[] = [],
+): StatementLine[] {
   let balance = account.openingBalanceCents;
-  return payments
-    .filter((p) => p.accountId === account.id && statuses.includes(p.status))
-    .sort((a, b) => a.paidAt.localeCompare(b.paidAt) || a.createdAt.localeCompare(b.createdAt))
-    .map((payment) => {
-      const cents = paymentSign(payment.direction) * paymentTotal(payment);
-      balance += cents;
-      return { payment, date: payment.paidAt, cents, balanceCents: balance };
+  const lines: (Omit<StatementLine, 'balanceCents'> & { createdAt: string })[] = [
+    ...payments
+      .filter((p) => p.accountId === account.id && statuses.includes(p.status))
+      .map((payment) => ({ id: payment.id, payment, date: payment.paidAt, createdAt: payment.createdAt, cents: paymentSign(payment.direction) * paymentTotal(payment) })),
+    ...movements
+      .filter((m) => statuses.includes(m.status) && movementSign(m, account.id) !== 0)
+      .map((movement) => ({ id: movement.id, movement, date: movement.occurredAt, createdAt: movement.createdAt, cents: movementSign(movement, account.id) * movement.cents })),
+  ];
+  return lines
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
+    .map(({ createdAt: _createdAt, ...line }) => {
+      balance += line.cents;
+      return { ...line, balanceCents: balance };
     });
 }
 
-export function accountBalance(account: FinancialAccount, payments: Payment[], statuses: PaymentStatus[] = SETTLING): number {
-  const lines = statement(account, payments, statuses);
+export function accountBalance(
+  account: FinancialAccount,
+  payments: Payment[],
+  statuses: PaymentStatus[] = SETTLING,
+  movements: Movement[] = [],
+): number {
+  const lines = statement(account, payments, statuses, movements);
   return lines.length > 0 ? lines[lines.length - 1].balanceCents : account.openingBalanceCents;
 }
 
@@ -469,7 +736,11 @@ export interface AccountInput {
   openingBalanceCents: number;
   openingDate: string;
   active: boolean;
+  closingDay?: number | null;
+  dueDay?: number | null;
 }
+
+const validDay = (day: number | null | undefined) => typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 28;
 
 export function accountErrors(input: AccountInput, others: Pick<FinancialAccount, 'name'>[]): string | null {
   const name = input.name.trim();
@@ -478,7 +749,97 @@ export function accountErrors(input: AccountInput, others: Pick<FinancialAccount
   if (!Number.isInteger(input.openingBalanceCents) || Math.abs(input.openingBalanceCents) > Number.MAX_SAFE_INTEGER) return 'Saldo inicial inválido.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.openingDate)) return 'Informe a data do saldo inicial.';
   if ([input.bank, input.agency, input.number].some((v) => v.length > 60)) return 'Use até 60 caracteres nos dados bancários.';
+  if (input.kind === 'cartao' && (!validDay(input.closingDay) || !validDay(input.dueDay))) return 'Informe os dias de fechamento e de vencimento da fatura (1 a 28).';
   return null;
+}
+
+/** Dinheiro disponível: o cartão de crédito é dívida, não caixa. */
+export function isCashAccount(account: Pick<FinancialAccount, 'kind'>): boolean {
+  return account.kind !== 'cartao';
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const monthOf = (iso: string) => iso.slice(0, 7);
+function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const total = y * 12 + (m - 1) + delta;
+  return `${Math.floor(total / 12)}-${pad2((total % 12) + 1)}`;
+}
+
+/** Fatura em que cai uma compra no cartão: a do mês do fechamento seguinte (inclusive o do dia). */
+export function invoiceMonthOf(date: string, closingDay: number): string {
+  return Number(date.slice(8, 10)) <= closingDay ? monthOf(date) : shiftMonth(monthOf(date), 1);
+}
+
+/** Vencimento da fatura: no mês do fechamento, se o dia vier depois dele; senão no mês seguinte. */
+export function invoiceDueDate(month: string, closingDay: number, dueDay: number): string {
+  return `${dueDay > closingDay ? month : shiftMonth(month, 1)}-${pad2(dueDay)}`;
+}
+
+export interface CardInvoice {
+  /** `fatura:conta:AAAA-MM`. */
+  id: string;
+  accountId: string;
+  operationId: string;
+  month: string;
+  closingDate: string;
+  dueDate: string;
+  /** Compras menos estornos lançados no cartão no ciclo. */
+  chargesCents: number;
+  paidCents: number;
+  openCents: number;
+  daysToDue: number;
+  closed: boolean;
+}
+
+/**
+ * Faturas do cartão: as compras (baixas feitas com o cartão) entram na fatura do ciclo; a fatura é a
+ * conta a pagar, quitada por uma transferência de outra conta para o cartão. A competência da
+ * despesa continua na data da compra.
+ */
+export function cardInvoices(
+  account: FinancialAccount,
+  payments: Payment[],
+  movements: Movement[],
+  today: string,
+  statuses: PaymentStatus[] = SETTLING,
+): CardInvoice[] {
+  if (account.kind !== 'cartao' || !validDay(account.closingDay) || !validDay(account.dueDay)) return [];
+  const closing = account.closingDay!;
+  const due = account.dueDay!;
+  const byMonth = new Map<string, { charges: number; paid: number }>();
+  const at = (month: string) => byMonth.get(month) ?? byMonth.set(month, { charges: 0, paid: 0 }).get(month)!;
+  if (account.openingBalanceCents < 0) at(invoiceMonthOf(account.openingDate, closing)).charges += -account.openingBalanceCents;
+  for (const p of payments) {
+    if (p.accountId !== account.id || !statuses.includes(p.status)) continue;
+    at(invoiceMonthOf(p.paidAt, closing)).charges += -paymentSign(p.direction) * paymentTotal(p);
+  }
+  for (const m of movements) {
+    if (!statuses.includes(m.status)) continue;
+    const sign = movementSign(m, account.id);
+    if (sign === 0) continue;
+    if (sign > 0) at(m.invoiceMonth ?? invoiceMonthOf(m.occurredAt, closing)).paid += m.cents;
+    else at(invoiceMonthOf(m.occurredAt, closing)).charges += m.cents;
+  }
+  return [...byMonth.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, v]) => {
+      const dueDate = invoiceDueDate(month, closing, due);
+      const closingDate = `${month}-${pad2(closing)}`;
+      return {
+        id: `fatura:${account.id}:${month}`,
+        accountId: account.id,
+        operationId: account.operationId,
+        month,
+        closingDate,
+        dueDate,
+        chargesCents: v.charges,
+        paidCents: v.paid,
+        openCents: Math.max(0, v.charges - v.paid),
+        daysToDue: daysBetween(today, dueDate),
+        closed: closingDate < today,
+      };
+    });
 }
 
 /** Quantos dias antes do vencimento o aparelho avisa (0 = no dia). */
@@ -494,12 +855,91 @@ export interface DueAlert {
   body: string;
 }
 
+/** Antecedências que a pessoa pode escolher para os avisos (0 = no dia). */
+export const ALERT_DAY_OPTIONS = [0, 1, 3, 5, 7, 15];
+
+/** "3,0" (preferência salva) → [3, 0]; inválido volta ao padrão. */
+export function parseAlertDays(value: string | undefined): number[] {
+  if (value === undefined) return ALERT_DAYS;
+  if (value === '') return [];
+  const days = [...new Set(value.split(',').map(Number).filter((d) => ALERT_DAY_OPTIONS.includes(d)))].sort((a, b) => b - a);
+  return days.length > 0 ? days : ALERT_DAYS;
+}
+
+/** Mês previsto de uma despesa recorrente (`domain/treasury.ts`) e a despesa lançada para ele. */
+export interface RecurrenceOccurrence {
+  /** `recorrente:id:AAAA-MM`. */
+  id: string;
+  recurrenceId: string;
+  operationId: string;
+  farmId: string;
+  month: string;
+  title: string;
+  counterparty: string;
+  categoryId: string;
+  dueDate: string;
+  cents: number;
+  /** Despesa já lançada (não recusada) para este mês: a prevista deixa de valer. */
+  entryId: string | null;
+  daysToDue: number;
+}
+
+export interface AlertOptions {
+  /** Dias de antecedência; padrão `ALERT_DAYS`. */
+  days?: number[];
+  /** Um lembrete diário das vencidas, nos próximos dias. */
+  overdueReminder?: boolean;
+  invoices?: CardInvoice[];
+  occurrences?: RecurrenceOccurrence[];
+}
+
 /** Avisos de vencimento das parcelas em aberto, a partir de hoje e mais próximos primeiro. */
-export function dueAlerts(views: InstallmentView[], today: string, limit = 60): DueAlert[] {
+export function dueAlerts(views: InstallmentView[], today: string, limit = 60, options: AlertOptions = {}): DueAlert[] {
+  const alertDays = options.days ?? ALERT_DAYS;
   const alerts: DueAlert[] = [];
+  for (const invoice of options.invoices ?? []) {
+    if (invoice.openCents <= 0) continue;
+    for (const days of alertDays) {
+      const date = addDays(invoice.dueDate, -days);
+      if (date < today) continue;
+      alerts.push({
+        id: `${invoice.id}:${days}`,
+        date,
+        title: days === 0 ? `Fatura vence hoje: ${formatCents(invoice.openCents)}` : `Fatura vence em ${days} dias: ${formatCents(invoice.openCents)}`,
+        body: `Cartão · fatura de ${invoice.month.slice(5, 7)}/${invoice.month.slice(0, 4)} · vence ${formatDate(invoice.dueDate)}`,
+      });
+    }
+  }
+  for (const o of options.occurrences ?? []) {
+    if (o.entryId) continue;
+    for (const days of alertDays) {
+      const date = addDays(o.dueDate, -days);
+      if (date < today) continue;
+      alerts.push({
+        id: `recorrente:${o.recurrenceId}:${o.month}:${days}`,
+        date,
+        title: `Despesa prevista: ${formatCents(o.cents)}`,
+        body: `${o.title} · vence ${formatDate(o.dueDate)} · lance para virar conta a pagar`,
+      });
+    }
+  }
+  if (options.overdueReminder) {
+    const overdue = views.filter((v) => v.openCents > 0 && v.daysToDue < 0 && v.direction === 'pagar');
+    if (overdue.length > 0) {
+      const cents = overdue.reduce((acc, v) => acc + v.openCents, 0);
+      for (let d = 1; d <= 7; d++) {
+        alerts.push({
+          id: `vencidas:${addDays(today, d)}`,
+          date: addDays(today, d),
+          title: `${overdue.length === 1 ? '1 conta vencida' : `${overdue.length} contas vencidas`}: ${formatCents(cents)}`,
+          body: 'Pague ou renegocie para manter o financeiro em dia.',
+        });
+      }
+    }
+  }
   for (const v of views) {
     if (v.openCents <= 0) continue;
-    for (const days of ALERT_DAYS) {
+    for (const days of alertDays) {
       const date = addDays(v.dueDate, -days);
       if (date < today) continue;
       const verb = v.direction === 'pagar' ? 'Pagar' : 'Receber';

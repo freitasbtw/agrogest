@@ -11,7 +11,8 @@ export type EntryKind =
   | 'manejo'
   | 'consumo'
   | 'ajuste_estoque'
-  | 'transferencia_estoque';
+  | 'transferencia_estoque'
+  | 'receita';
 export type EntryStatus =
   | 'rascunho'
   | 'aguardando_envio'
@@ -155,8 +156,8 @@ export interface Installment {
   cents: number;
 }
 
-/** Conta financeira da operação (banco, caixa em espécie, investimento). */
-export type AccountKind = 'corrente' | 'poupanca' | 'caixa' | 'investimento';
+/** Conta financeira da operação (banco, caixa em espécie, investimento, cartão de crédito). */
+export type AccountKind = 'corrente' | 'poupanca' | 'caixa' | 'investimento' | 'cartao';
 
 export interface FinancialAccount {
   id: string;
@@ -166,11 +167,14 @@ export interface FinancialAccount {
   bank: string;
   agency: string;
   number: string;
-  /** Saldo na data de abertura, em centavos; pode ser negativo (cheque especial). */
+  /** Saldo na data de abertura, em centavos; pode ser negativo (cheque especial, fatura em aberto). */
   openingBalanceCents: number;
   openingDate: string;
   active: boolean;
   createdAt: string;
+  /** Cartão de crédito: dia do fechamento e do vencimento da fatura (1 a 28). */
+  closingDay?: number | null;
+  dueDay?: number | null;
 }
 
 /** Natureza gerencial: separa custo, investimento, estoque e o que não é resultado. */
@@ -260,12 +264,25 @@ export interface PaymentItem {
   cents: number;
 }
 
+/**
+ * Despesa paga por um sócio com dinheiro próprio: vira reembolso a pagar a ele ou aporte dele na
+ * operação, à escolha de quem registra.
+ */
+export type PartnerMode = 'reembolso' | 'aporte';
+
 /** Pagamento ou recebimento efetivo. Muda o caixa, nunca o custo (RN-04). */
 export interface Payment {
   id: string;
   operationId: string;
   direction: PaymentDirection;
-  accountId: string;
+  /**
+   * Conta de onde saiu ou para onde entrou o dinheiro. Nula quando um sócio pagou do próprio bolso
+   * (`partnerId`) ou quando o recebimento compensa um adiantamento do cliente (`advanceId`).
+   */
+  accountId: string | null;
+  partnerId?: string | null;
+  partnerMode?: PartnerMode | null;
+  advanceId?: string | null;
   paidAt: string;
   items: PaymentItem[];
   interestCents: number;
@@ -282,6 +299,149 @@ export interface Payment {
   reversedBy: string | null;
   reversedAt: string | null;
   reverseReason: string | null;
+}
+
+/**
+ * Dinheiro que muda de lugar sem ser resultado: transferência entre contas (inclusive o pagamento
+ * da fatura do cartão), aporte, retirada e distribuição de lucro de sócio, liberação de
+ * financiamento e adiantamento recebido de cliente.
+ */
+export type MovementKind = 'transferencia' | 'aporte' | 'retirada' | 'distribuicao' | 'liberacao' | 'adiantamento';
+
+export interface Movement {
+  id: string;
+  operationId: string;
+  kind: MovementKind;
+  /** Conta de saída (transferência, retirada, distribuição). */
+  fromAccountId: string | null;
+  /** Conta de entrada (transferência, aporte, liberação, adiantamento). */
+  toAccountId: string | null;
+  /** Sócio do aporte, da retirada ou da distribuição. */
+  partnerId: string | null;
+  financingId: string | null;
+  /** Cliente que adiantou (adiantamento). */
+  counterparty: string;
+  counterpartyId: string | null;
+  /** Transferência para um cartão: fatura (AAAA-MM do fechamento) que ela paga. */
+  invoiceMonth: string | null;
+  cents: number;
+  occurredAt: string;
+  method: PaymentMethod;
+  proof: string;
+  notes: string;
+  /** Mesmas situações da baixa: conflito não conta; estornada deixou de contar. */
+  status: PaymentStatus;
+  conflictReason: string | null;
+  authorId: string;
+  createdAt: string;
+  reversedBy: string | null;
+  reversedAt: string | null;
+  reverseReason: string | null;
+}
+
+export type FinancingLine = 'custeio' | 'investimento' | 'comercializacao' | 'pronamp' | 'pronaf' | 'outro';
+
+/** Parcela do financiamento: a amortização sai do caixa sem ser custo; os juros são despesa financeira. */
+export interface FinancingInstallment {
+  dueDate: string;
+  principalCents: number;
+  interestCents: number;
+}
+
+/** Contrato de financiamento ou empréstimo rural. A liberação é uma movimentação. */
+export interface Financing {
+  id: string;
+  operationId: string;
+  /** Fazenda que o contrato financia (centro de custo dos juros e das parcelas). */
+  farmId: string;
+  bank: string;
+  line: FinancingLine;
+  contract: string;
+  /** Valor contratado a liberar. */
+  releasedCents: number;
+  /** Taxa em % ao ano, como no contrato (informativa). */
+  ratePct: number | null;
+  graceMonths: number;
+  guarantees: string;
+  notes: string;
+  schedule: FinancingInstallment[];
+  authorId: string;
+  createdAt: string;
+}
+
+/** Uma parcela a pagar ou a receber, de qualquer origem (lançamento, lote, financiamento...). */
+export interface ObligationRef {
+  entryId: string;
+  index: number;
+}
+
+/**
+ * Renegociação: as parcelas originais ficam encerradas no que já foi quitado e o restante vira as
+ * parcelas novas (mudar vencimento ou valor, dividir, agrupar). Sem parcelas novas, cancela.
+ * Nada é apagado: desfazer volta as originais. `settledCents` congela o que já estava quitado.
+ */
+export interface Renegotiation {
+  id: string;
+  operationId: string;
+  direction: PaymentDirection;
+  items: (ObligationRef & { settledCents: number })[];
+  installments: Installment[];
+  reason: string;
+  /** `estornado` = desfeita. */
+  status: PaymentStatus;
+  conflictReason: string | null;
+  authorId: string;
+  createdAt: string;
+  reversedBy: string | null;
+  reversedAt: string | null;
+  reverseReason: string | null;
+}
+
+/** Despesa recorrente (salário, energia, aluguel de pasto): gera as parcelas previstas de cada mês. */
+export interface Recurrence {
+  id: string;
+  operationId: string;
+  farmId: string;
+  title: string;
+  categoryId: string;
+  counterparty: string;
+  counterpartyId: string | null;
+  cents: number;
+  /** Dia do vencimento (1 a 28). */
+  dayOfMonth: number;
+  /** Primeiro e último mês (AAAA-MM); sem fim, continua. */
+  startMonth: string;
+  endMonth: string | null;
+  active: boolean;
+  createdAt: string;
+}
+
+/** Orçamento do mês para uma categoria do plano de contas. */
+export interface Budget {
+  id: string;
+  operationId: string;
+  categoryId: string;
+  month: string;
+  cents: number;
+}
+
+/**
+ * Conta a pagar ou a receber trazida da planilha: um saldo de abertura, sem custo nem receita no
+ * app (o fato aconteceu antes). `importKey` impede importar a mesma linha duas vezes.
+ */
+export interface ImportedTitle {
+  id: string;
+  operationId: string;
+  farmId: string;
+  direction: PaymentDirection;
+  title: string;
+  counterparty: string;
+  categoryId: string | null;
+  occurredAt: string;
+  installments: Installment[];
+  importKey: string;
+  authorId: string;
+  createdAt: string;
 }
 
 export interface PesagemPayload {
@@ -307,6 +467,19 @@ export interface DespesaPayload {
   stockItems?: StockItem[];
   categoryId?: string | null;
   counterpartyId?: string | null;
+  /** Lançada a partir de uma despesa recorrente: o mês (AAAA-MM) que ela cobre. */
+  recurrence?: { id: string; month: string } | null;
+}
+
+/** Receita fora da venda de animais (couro, arrendamento recebido, serviços). Só sócio registra. */
+export interface ReceitaPayload {
+  categoryId: string;
+  category: string;
+  description: string;
+  counterparty: string;
+  counterpartyId?: string | null;
+  document: string;
+  installments: Installment[];
 }
 
 export interface MortalidadePayload {
@@ -471,7 +644,8 @@ export type EntryContent =
   | { kind: 'manejo'; payload: ManejoPayload }
   | { kind: 'consumo'; payload: ConsumoPayload }
   | { kind: 'ajuste_estoque'; payload: AjusteEstoquePayload }
-  | { kind: 'transferencia_estoque'; payload: TransferenciaEstoquePayload };
+  | { kind: 'transferencia_estoque'; payload: TransferenciaEstoquePayload }
+  | { kind: 'receita'; payload: ReceitaPayload };
 
 /** Lançamento: fato de negócio sujeito a aprovação por segunda pessoa, quando houver quem aprove. */
 export type Entry = EntryBase & EntryContent;

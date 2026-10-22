@@ -34,6 +34,7 @@ export const KIND_META: Record<EntryKind, { label: string; icon: IconName }> = {
   consumo: { label: 'Consumo de insumo', icon: 'silo' },
   ajuste_estoque: { label: 'Ajuste de estoque', icon: 'clipboard-check-outline' },
   transferencia_estoque: { label: 'Transferência de estoque', icon: 'warehouse' },
+  receita: { label: 'Receita', icon: 'cash-plus' },
 };
 
 export const HISTORY_LABEL: Record<HistoryAction, string> = {

@@ -135,6 +135,7 @@ function RootStack() {
         <Stack.Screen name="novo/consumo" options={{ title: 'Consumo de insumo' }} />
         <Stack.Screen name="novo/ajuste-estoque" options={{ title: 'Ajuste de estoque' }} />
         <Stack.Screen name="novo/transferencia-estoque" options={{ title: 'Transferir estoque' }} />
+        <Stack.Screen name="novo/receita" options={{ title: 'Receita' }} />
         <Stack.Screen name="financeiro/index" options={{ title: 'Financeiro' }} />
         <Stack.Screen name="financeiro/parcela/[id]" options={{ title: 'Parcela' }} />
         <Stack.Screen name="financeiro/baixa" options={{ presentation: 'modal', title: 'Registrar baixa' }} />
@@ -144,6 +145,20 @@ function RootStack() {
         <Stack.Screen name="financeiro/categorias" options={{ title: 'Plano de contas' }} />
         <Stack.Screen name="financeiro/contatos" options={{ title: 'Fornecedores e clientes' }} />
         <Stack.Screen name="financeiro/contato" options={{ presentation: 'modal', title: 'Contato' }} />
+        <Stack.Screen name="financeiro/movimentar" options={{ presentation: 'modal', title: 'Movimentar' }} />
+        <Stack.Screen name="financeiro/movimento/[id]" options={{ title: 'Movimentação' }} />
+        <Stack.Screen name="financeiro/renegociar" options={{ presentation: 'modal', title: 'Renegociar' }} />
+        <Stack.Screen name="financeiro/socios" options={{ title: 'Sócios' }} />
+        <Stack.Screen name="financeiro/financiamentos" options={{ title: 'Financiamentos' }} />
+        <Stack.Screen name="financeiro/financiamento/novo" options={{ presentation: 'modal', title: 'Novo financiamento' }} />
+        <Stack.Screen name="financeiro/financiamento/[id]" options={{ title: 'Financiamento' }} />
+        <Stack.Screen name="financeiro/recorrencias" options={{ title: 'Despesas recorrentes' }} />
+        <Stack.Screen name="financeiro/recorrencia" options={{ presentation: 'modal', title: 'Despesa recorrente' }} />
+        <Stack.Screen name="financeiro/fluxo" options={{ title: 'Fluxo de caixa' }} />
+        <Stack.Screen name="financeiro/relatorios" options={{ title: 'Relatórios' }} />
+        <Stack.Screen name="financeiro/orcamento" options={{ title: 'Orçamento' }} />
+        <Stack.Screen name="financeiro/conciliacao" options={{ title: 'Conciliação bancária' }} />
+        <Stack.Screen name="financeiro/importar" options={{ title: 'Importar planilha' }} />
         <Stack.Screen name="estoque/index" options={{ title: 'Estoque de insumos' }} />
         <Stack.Screen name="estoque/[id]" options={{ title: '' }} />
         <Stack.Screen name="estoque/insumo" options={{ presentation: 'modal', title: 'Insumo' }} />

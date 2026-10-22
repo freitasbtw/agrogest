@@ -2,22 +2,41 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { ActivityItem } from '@/domain/activity';
 import type {
+  Budget,
   Counterparty,
   Entry,
   Farm,
+  Financing,
   FinancialAccount,
+  ImportedTitle,
   Invite,
   LedgerCategory,
   Lot,
   Membership,
+  Movement,
   Operation,
   Pasture,
   Payment,
+  Recurrence,
+  Renegotiation,
   Supply,
   User,
 } from '@/domain/types';
 
-export interface Snapshot {
+/** Documentos financeiros guardados como JSON em `finance_docs`, pelo tipo. */
+export interface FinanceDocs {
+  movements: Movement[];
+  financings: Financing[];
+  renegotiations: Renegotiation[];
+  recurrences: Recurrence[];
+  budgets: Budget[];
+  titles: ImportedTitle[];
+}
+
+export const FINANCE_DOC_KINDS = ['movements', 'financings', 'renegotiations', 'recurrences', 'budgets', 'titles'] as const;
+export type FinanceDocKind = (typeof FINANCE_DOC_KINDS)[number];
+
+export interface Snapshot extends FinanceDocs {
   users: User[];
   operations: Operation[];
   memberships: Membership[];
@@ -38,11 +57,12 @@ export interface Snapshot {
   settings: Record<string, string>;
 }
 
+
 /** O que o servidor devolve; os campos novos faltam em respostas de versões anteriores. */
 export type CloudWorkspace = Omit<
   Snapshot,
-  'settings' | 'pastures' | 'activity' | 'accounts' | 'categories' | 'counterparties' | 'payments' | 'supplies'
-> & {
+  'settings' | 'pastures' | 'activity' | 'accounts' | 'categories' | 'counterparties' | 'payments' | 'supplies' | FinanceDocKind
+> & Partial<FinanceDocs> & {
   pastures?: Pasture[];
   activity?: ActivityItem[];
   financialAccounts?: FinancialAccount[];
@@ -52,7 +72,7 @@ export type CloudWorkspace = Omit<
   supplies?: Supply[];
 };
 
-const FINANCE_TABLES = ['financial_accounts', 'categories', 'counterparties', 'payments', 'supplies'];
+const FINANCE_TABLES = ['financial_accounts', 'categories', 'counterparties', 'payments', 'supplies', 'finance_docs'];
 
 /** Uma recusa de acesso atualiza a operação mesmo com fila; os comandos e as outras operações ficam intactos. */
 export async function refreshOperationAccess(db: SQLiteDatabase, authorized: CloudWorkspace, operationId: string): Promise<void> {
@@ -75,6 +95,7 @@ export async function refreshOperationAccess(db: SQLiteDatabase, authorized: Clo
     counterparties: merge(local.counterparties, authorized.counterparties ?? []),
     payments: merge(local.payments, authorized.payments ?? []),
     supplies: merge(local.supplies, authorized.supplies ?? []),
+    ...Object.fromEntries(FINANCE_DOC_KINDS.map((kind) => [kind, merge<{ operationId: string }>(local[kind], authorized[kind] ?? [])])),
   });
 }
 
@@ -103,13 +124,23 @@ export async function replaceCloudSnapshot(db: SQLiteDatabase, snapshot: CloudWo
   for (const counterparty of snapshot.counterparties ?? []) await saveCounterparty(db, counterparty);
   for (const payment of snapshot.payments ?? []) await savePayment(db, payment);
   for (const supply of snapshot.supplies ?? []) await saveSupply(db, supply);
+  for (const kind of FINANCE_DOC_KINDS) {
+    for (const doc of snapshot[kind] ?? []) await saveDoc(db, kind, doc);
+  }
+}
+
+/** Movimentação, financiamento, renegociação, recorrência, orçamento ou conta importada. */
+export async function saveDoc(db: SQLiteDatabase, kind: FinanceDocKind, doc: { id: string; operationId: string }): Promise<void> {
+  await db.runAsync('INSERT OR REPLACE INTO finance_docs (kind, id, operation_id, data) VALUES (?, ?, ?, ?)', [kind, doc.id, doc.operationId, JSON.stringify(doc)]);
 }
 
 export async function saveAccount(db: SQLiteDatabase, a: FinancialAccount): Promise<void> {
   await db.runAsync(
-    `INSERT OR REPLACE INTO financial_accounts (id, operation_id, name, kind, bank, agency, number, opening_balance_cents, opening_date, active, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [a.id, a.operationId, a.name, a.kind, a.bank, a.agency, a.number, a.openingBalanceCents, a.openingDate, a.active ? 1 : 0, a.createdAt],
+    `INSERT OR REPLACE INTO financial_accounts (id, operation_id, name, kind, bank, agency, number, opening_balance_cents, opening_date, active, created_at,
+       closing_day, due_day)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [a.id, a.operationId, a.name, a.kind, a.bank, a.agency, a.number, a.openingBalanceCents, a.openingDate, a.active ? 1 : 0, a.createdAt,
+      a.closingDay ?? null, a.dueDay ?? null],
   );
 }
 
@@ -143,10 +174,12 @@ export async function saveSupply(db: SQLiteDatabase, x: Supply): Promise<void> {
 export async function savePayment(db: SQLiteDatabase, p: Payment): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO payments (id, operation_id, direction, account_id, paid_at, items, interest_cents, fine_cents, discount_cents,
-       method, proof, notes, status, conflict_reason, author_id, created_at, reversed_by, reversed_at, reverse_reason)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [p.id, p.operationId, p.direction, p.accountId, p.paidAt, JSON.stringify(p.items), p.interestCents, p.fineCents, p.discountCents,
-      p.method, p.proof, p.notes, p.status, p.conflictReason, p.authorId, p.createdAt, p.reversedBy, p.reversedAt, p.reverseReason],
+       method, proof, notes, status, conflict_reason, author_id, created_at, reversed_by, reversed_at, reverse_reason, partner_id, partner_mode, advance_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    // A coluna da conta é obrigatória desde a v11: sem conta (sócio ou adiantamento), fica vazia.
+    [p.id, p.operationId, p.direction, p.accountId ?? '', p.paidAt, JSON.stringify(p.items), p.interestCents, p.fineCents, p.discountCents,
+      p.method, p.proof, p.notes, p.status, p.conflictReason, p.authorId, p.createdAt, p.reversedBy, p.reversedAt, p.reverseReason,
+      p.partnerId ?? null, p.partnerMode ?? null, p.advanceId ?? null],
   );
 }
 
@@ -246,7 +279,7 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
   );
   const accounts = await db.getAllAsync<Omit<FinancialAccount, 'active'> & { active: number }>(
     `SELECT id, operation_id AS operationId, name, kind, bank, agency, number, opening_balance_cents AS openingBalanceCents,
-       opening_date AS openingDate, active, created_at AS createdAt
+       opening_date AS openingDate, active, created_at AS createdAt, closing_day AS closingDay, due_day AS dueDay
      FROM financial_accounts ORDER BY name`,
   );
   const categories = await db.getAllAsync<Omit<LedgerCategory, 'active'> & { active: number }>(
@@ -263,9 +296,13 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
   const payments = await db.getAllAsync<Omit<Payment, 'items'> & { items: string }>(
     `SELECT id, operation_id AS operationId, direction, account_id AS accountId, paid_at AS paidAt, items, interest_cents AS interestCents,
        fine_cents AS fineCents, discount_cents AS discountCents, method, proof, notes, status, conflict_reason AS conflictReason,
-       author_id AS authorId, created_at AS createdAt, reversed_by AS reversedBy, reversed_at AS reversedAt, reverse_reason AS reverseReason
+       author_id AS authorId, created_at AS createdAt, reversed_by AS reversedBy, reversed_at AS reversedAt, reverse_reason AS reverseReason,
+       partner_id AS partnerId, partner_mode AS partnerMode, advance_id AS advanceId
      FROM payments ORDER BY paid_at DESC, created_at DESC`,
   );
+  const docRows = await db.getAllAsync<{ kind: FinanceDocKind; data: string }>('SELECT kind, data FROM finance_docs ORDER BY rowid');
+  const docs = Object.fromEntries(FINANCE_DOC_KINDS.map((kind) => [kind, [] as unknown[]])) as unknown as FinanceDocs;
+  for (const row of docRows) (docs[row.kind] as unknown[] | undefined)?.push(JSON.parse(row.data));
   const settingRows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
   return {
     users,
@@ -288,7 +325,8 @@ export async function loadSnapshot(db: SQLiteDatabase): Promise<Snapshot> {
     categories: categories.map((c) => ({ ...c, active: c.active === 1 })),
     counterparties: counterparties.map((c) => ({ ...c, active: c.active === 1 })),
     supplies: supplies.map((x) => ({ ...x, active: x.active === 1, conversions: JSON.parse(x.conversions || '[]') })),
-    payments: payments.map((p) => ({ ...p, items: JSON.parse(p.items) })),
+    payments: payments.map((p) => ({ ...p, accountId: p.accountId || null, items: JSON.parse(p.items) })),
+    ...docs,
     settings: Object.fromEntries(settingRows.map((r) => [r.key, r.value])),
   };
 }
