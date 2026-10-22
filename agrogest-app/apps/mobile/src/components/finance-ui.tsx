@@ -3,15 +3,15 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { FieldInput, FormField } from '@/components/fields';
-import { formatDate, formatDateShort } from '@/domain/dates';
+import { formatDate, formatDateShort, monthLabel } from '@/domain/dates';
 import { ACCOUNT_KIND_LABEL, STATE_LABEL, type InstallmentState, type InstallmentView } from '@/domain/finance';
 import { formatCents, plural } from '@/domain/format';
 import type { CounterpartyKind, PaymentStatus } from '@/domain/types';
 import { useApp } from '@/state/app-state';
-import { space, type Tone } from '@/theme';
+import { radius, soft, space, toneColor, usePalette, type Tone } from '@/theme';
 
 import { Button, Note, StatusText } from './ui/controls';
-import { Card, Group, ListRow, Section } from './ui/layout';
+import { Group, ListRow, Section } from './ui/layout';
 import { haptics } from './ui/motion';
 import { AppText } from './ui/text';
 
@@ -33,12 +33,33 @@ export const PAYMENT_STATUS: Record<PaymentStatus, { label: string; tone: Tone }
   descartado: { label: 'Descartada', tone: 'neutral' },
 };
 
-export function dueText(v: Pick<InstallmentView, 'daysToDue' | 'dueDate' | 'openCents'>): string {
+/** `withDate: false` quando a data já aparece ao lado (bloco da data na lista). */
+export function dueText(v: Pick<InstallmentView, 'daysToDue' | 'dueDate' | 'openCents'>, withDate = true): string {
+  const date = withDate ? ` · ${formatDateShort(v.dueDate)}` : '';
   if (v.openCents <= 0) return `Venceu ${formatDate(v.dueDate)}`;
-  if (v.daysToDue < 0) return `Venceu há ${plural(-v.daysToDue, 'dia', 'dias')} · ${formatDateShort(v.dueDate)}`;
+  if (v.daysToDue < 0) return `Venceu há ${plural(-v.daysToDue, 'dia', 'dias')}${date}`;
   if (v.daysToDue === 0) return 'Vence hoje';
   if (v.daysToDue === 1) return 'Vence amanhã';
-  return `Vence em ${plural(v.daysToDue, 'dia', 'dias')} · ${formatDateShort(v.dueDate)}`;
+  return `Vence em ${plural(v.daysToDue, 'dia', 'dias')}${date}`;
+}
+
+/** Estados que o texto do vencimento não diz sozinho e por isso ganham etiqueta. */
+const STATE_WITH_TAG: InstallmentState[] = ['paga', 'parcial', 'renegociada', 'cancelada'];
+
+/** Dia e mês do vencimento em bloco, na cor do estado: a lista se lê pela coluna das datas. */
+export function DueDateTile({ date, tone }: { date: string; tone: Tone }) {
+  const p = usePalette();
+  const color = tone === 'neutral' ? p.text : toneColor(p, tone);
+  return (
+    <View accessible={false} style={[styles.dateTile, { backgroundColor: tone === 'neutral' ? p.fill : soft(color) }]}>
+      <AppText variant="bodyStrong" numeric style={[styles.dateDay, { color }]}>
+        {date.slice(8, 10)}
+      </AppText>
+      <AppText variant="label" style={[styles.dateMonth, { color: tone === 'neutral' ? p.textMuted : color }]}>
+        {monthLabel(date)}
+      </AppText>
+    </View>
+  );
 }
 
 /** Parcela em lista: o que é, de quem, quando vence, quanto falta. */
@@ -52,10 +73,10 @@ export function InstallmentRow({
   onPress?: () => void;
 }) {
   const parcel = view.count > 1 ? ` · ${view.position}/${view.count}` : '';
+  const tone: Tone = view.state === 'vencida' ? 'danger' : view.state === 'vence_hoje' ? 'warning' : view.state === 'paga' ? 'success' : 'neutral';
   return (
     <ListRow
-      icon={view.direction === 'pagar' ? 'cash-minus' : 'cash-plus'}
-      iconTone={view.state === 'vencida' ? 'danger' : view.state === 'vence_hoje' ? 'warning' : view.state === 'paga' ? 'success' : 'neutral'}
+      leading={<DueDateTile date={view.dueDate} tone={tone} />}
       selected={selected}
       accessibilityLabel={`${view.title}${parcel}, ${formatCents(view.openCents)} em aberto, ${dueText(view)}`}
       title={
@@ -71,10 +92,23 @@ export function InstallmentRow({
       }
       subtitle={
         <View style={styles.sub}>
-          <AppText variant="caption" tone="muted" numberOfLines={1} style={styles.flex}>
-            {[view.counterparty || null, dueText(view)].filter(Boolean).join(' · ')}
-          </AppText>
-          <StatusText label={STATE_LABEL[view.state]} tone={STATE_TONE[view.state]} />
+          {view.counterparty ? (
+            <AppText variant="caption" tone="muted" numberOfLines={1} style={styles.shrink}>
+              {view.counterparty}
+            </AppText>
+          ) : null}
+          {view.counterparty && view.openCents > 0 ? (
+            <AppText variant="caption" tone="faint">
+              ·
+            </AppText>
+          ) : null}
+          {view.openCents > 0 ? (
+            <AppText variant="caption" numberOfLines={1} tone={tone === 'danger' || tone === 'warning' ? tone : 'muted'} style={[styles.keep, (tone === 'danger' || tone === 'warning') && styles.strong]}>
+              {dueText(view, false)}
+            </AppText>
+          ) : null}
+          <View style={styles.flex} />
+          {STATE_WITH_TAG.includes(view.state) ? <StatusText label={STATE_LABEL[view.state]} tone={STATE_TONE[view.state]} /> : null}
         </View>
       }
       onPress={onPress ?? (() => router.push({ pathname: '/financeiro/parcela/[id]', params: { id: view.id } }))}
@@ -181,37 +215,15 @@ export function CounterpartyField({
   );
 }
 
-/** Resumo em três números: vencidas, próximos 7 dias e total em aberto. */
-export function DueCard({ overdue, next7, open, label }: { overdue: number; next7: number; open: number; label: string }) {
-  return (
-    <Card>
-      <View style={styles.summary}>
-        <SummaryCell label="Vencidas" value={formatCents(overdue)} tone={overdue > 0 ? 'danger' : 'muted'} />
-        <SummaryCell label="Próximos 7 dias" value={formatCents(next7)} tone={next7 > 0 ? 'warning' : 'muted'} />
-        <SummaryCell label={label} value={formatCents(open)} tone="default" />
-      </View>
-    </Card>
-  );
-}
-
-function SummaryCell({ label, value, tone }: { label: string; value: string; tone: 'danger' | 'warning' | 'muted' | 'default' }) {
-  return (
-    <View style={styles.cell}>
-      <AppText variant="caption" tone="muted">
-        {label}
-      </AppText>
-      <AppText variant="bodyStrong" numeric tone={tone === 'danger' ? 'danger' : tone === 'warning' ? 'warning' : undefined}>
-        {value}
-      </AppText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   titleRow: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
-  sub: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  sub: { flexDirection: 'row', gap: space.xs, alignItems: 'center' },
+  shrink: { flexShrink: 1 },
+  keep: { flexShrink: 0 },
   counterparty: { gap: space.sm },
-  summary: { flexDirection: 'row', gap: space.md },
-  cell: { flex: 1, gap: 2 },
+  strong: { fontWeight: '600' },
+  dateTile: { width: 44, height: 46, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  dateDay: { fontSize: 17, lineHeight: 20 },
+  dateMonth: { fontSize: 11, lineHeight: 13, textTransform: 'uppercase', letterSpacing: 0.4 },
 });
