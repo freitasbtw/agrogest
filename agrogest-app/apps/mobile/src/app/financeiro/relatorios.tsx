@@ -1,277 +1,49 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 
-import { ToggleGroup } from '@/components/fields';
-import { Button, Chip, ChipRow, Note } from '@/components/ui/controls';
-import { Card, Divider, EmptyState, KV, Screen, Section } from '@/components/ui/layout';
-import { haptics } from '@/components/ui/motion';
-import { AppText } from '@/components/ui/text';
-import { formatDate } from '@/domain/dates';
-import { accountantPackage, dreSheet, reportHtml, toCsv, toSpreadsheet, type Sheet } from '@/domain/export';
-import { formatCents, plural } from '@/domain/format';
-import {
-  aging,
-  AGING_LABEL,
-  buildDre,
-  GROUP_LABEL,
-  presetPeriod,
-  previousPeriod,
-  resultToCashBridge,
-  spending,
-  type AgingBucket,
-  type SpendingDimension,
-} from '@/domain/reports';
-import { sharePdf, shareTextFile } from '@/services/file-export';
+import { BudgetReport } from '@/components/finance-reports/budget';
+import { CashFlowReport } from '@/components/finance-reports/cash-flow';
+import { ResultsReport } from '@/components/finance-reports/results';
+import { EmptyState, Screen } from '@/components/ui/layout';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { useApp } from '@/state/app-state';
-import { space } from '@/theme';
 
-type Tab = 'dre' | 'idade' | 'gastos';
-type Range = 'mes' | 'trimestre' | 'ano' | '12m';
+type Tab = 'fluxo' | 'orcamento' | 'resultados';
 
-const RANGES: [Range, string][] = [
-  ['mes', 'Este mês'],
-  ['trimestre', 'Trimestre'],
-  ['ano', 'Este ano'],
-  ['12m', '12 meses'],
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'fluxo', label: 'Fluxo' },
+  { value: 'orcamento', label: 'Orçamento' },
+  { value: 'resultados', label: 'Resultados' },
 ];
-const AGING_ORDER: AgingBucket[] = ['a_vencer', '1_30', '31_60', '60_mais'];
+
+function parseTab(value: string | undefined): Tab {
+  return TABS.some((t) => t.value === value) ? (value as Tab) : 'resultados';
+}
 
 /**
- * Relatórios gerenciais das fazendas do contexto: DRE por competência com a ponte para o caixa,
- * contas por idade e gastos por categoria, fornecedor e centro de custo, comparados com o período
- * anterior. Exporta PDF, planilha e o pacote para o contador.
+ * Relatórios financeiros numa tela só: fluxo de caixa (projetado e realizado), orçamento × real e
+ * resultados (DRE, contas por idade e gastos, com exportação). `aba` abre direto em um deles.
  */
 export default function RelatoriosScreen() {
   const app = useApp();
-  const [tab, setTab] = useState<Tab>('dre');
-  const [range, setRange] = useState<Range>('ano');
-  const [dimension, setDimension] = useState<SpendingDimension>('categoria');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const book = app.financeBook();
-  if (book.operationIds.size === 0) {
+  const params = useLocalSearchParams<{ aba?: string }>();
+  const tab = parseTab(params.aba);
+  if (!app.scopedFarms.some((f) => app.canSeeFinance(f.operationId))) {
     return (
       <Screen>
         <EmptyState icon="lock-outline" title="Financeiro dos sócios" message="Os relatórios financeiros aparecem só para os sócios da operação." />
       </Screen>
     );
   }
-  const period = presetPeriod(range, app.today);
-  const scope = app.contextFarm?.name ?? 'Todas as fazendas';
-  const subtitle = `${scope} · ${formatDate(period.from)} a ${formatDate(period.to)}`;
-  const names = {
-    user: (id: string) => app.userName(id),
-    account: (id: string | null) => app.accounts.find((a) => a.id === id)?.name ?? '',
-    farm: (id: string) => app.farm(id)?.name ?? '',
-  };
-  const fileBase = `agrogest-${(app.contextFarm?.name ?? 'fazendas').toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-${period.from}-a-${period.to}`;
-
-  const run = async (key: string, work: () => Promise<void>) => {
-    setBusy(key);
-    setFailure(null);
-    try {
-      await work();
-      haptics.success();
-    } catch (e) {
-      setFailure(e instanceof Error ? e.message : 'Não foi possível exportar.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const agingSheet = (): Sheet => {
-    const a = aging(book);
-    return {
-      name: 'Contas por idade',
-      rows: [
-        ['Idade', 'A pagar (qtd.)', 'A pagar', 'A receber (qtd.)', 'A receber'],
-        ...AGING_ORDER.map((k) => [AGING_LABEL[k], a.pagar[k].count, { cents: a.pagar[k].cents }, a.receber[k].count, { cents: a.receber[k].cents }]),
-      ],
-    };
-  };
-
-  const dre = buildDre(book, period);
-  const bridge = resultToCashBridge(book, period);
 
   return (
     <Screen>
-      <ToggleGroup<Tab>
-        accessibilityLabel="Relatório"
-        options={[
-          { value: 'dre', label: 'Resultado' },
-          { value: 'idade', label: 'Por idade' },
-          { value: 'gastos', label: 'Gastos' },
-        ]}
+      <SegmentedTabs<Tab>
+        accessibilityLabel="Relatório financeiro"
+        options={TABS}
         value={tab}
-        onChange={setTab}
+        onChange={(next) => router.setParams({ aba: next })}
       />
-      {tab !== 'idade' ? (
-        <ChipRow>
-          {RANGES.map(([value, label]) => (
-            <Chip key={value} label={label} selected={range === value} onPress={() => setRange(value)} />
-          ))}
-        </ChipRow>
-      ) : null}
-      <AppText variant="caption" tone="muted">
-        {tab === 'idade' ? `${scope} · hoje` : subtitle}
-      </AppText>
-
-      {tab === 'dre' ? (
-        <>
-          <Section title="DRE gerencial (competência)">
-            <Card>
-              {dre.lines.filter((line) => line.total || line.cents !== 0 || line.key === 'bruta').map((line) => (
-                <View key={line.key}>
-                  {line.total ? <Divider /> : null}
-                  <KV label={line.label} value={formatCents(line.cents)} strong={line.total} />
-                  {line.details && line.details.length > 1
-                    ? line.details.map((d) => (
-                        <View key={d.label} style={styles.detail}>
-                          <KV label={d.label} value={formatCents(line.key === 'financeiro' ? d.cents : d.cents * (line.cents < 0 ? -1 : 1))} />
-                        </View>
-                      ))
-                    : null}
-                </View>
-              ))}
-            </Card>
-            {dre.outsideResult.length > 0 ? (
-              <Card>
-                <AppText variant="label" tone="muted">
-                  Fora do resultado
-                </AppText>
-                {dre.outsideResult.map((x) => (
-                  <KV key={x.label} label={x.label} value={formatCents(x.cents)} />
-                ))}
-              </Card>
-            ) : null}
-            <AppText variant="caption" tone="faint">
-              Custo dos animais vendidos pela média de compra por cabeça. Compras para o estoque viram custo no consumo. Pagar uma parcela não é custo; aporte, empréstimo e transferência não são receita.
-            </AppText>
-          </Section>
-          <Section title="Do resultado ao caixa">
-            <Card>
-              <KV label="Resultado real" value={formatCents(bridge.resultCents)} />
-              {bridge.rows.map((r) => (
-                <KV
-                  key={r.group}
-                  label={GROUP_LABEL[r.group]}
-                  value={`${r.differenceCents >= 0 ? '+' : '−'} ${formatCents(Math.abs(r.differenceCents))}`}
-                  hint={`resultado ${formatCents(r.resultCents)} · caixa ${formatCents(r.cashCents)}`}
-                />
-              ))}
-              <Divider />
-              <KV label="Variação do caixa" value={formatCents(bridge.cashCents)} strong />
-            </Card>
-            <AppText variant="caption" tone="faint">
-              Cada linha mostra quanto aquele grupo pôs ou tirou de caixa além do que entrou no resultado: contas ainda não pagas, pagamentos de meses anteriores, compras de animais e de estoque, sócios e financiamentos.
-            </AppText>
-          </Section>
-        </>
-      ) : null}
-
-      {tab === 'idade'
-        ? (() => {
-            const a = aging(book);
-            return (
-              <>
-                {(['pagar', 'receber'] as const).map((direction) => (
-                  <Section key={direction} title={direction === 'pagar' ? 'A pagar' : 'A receber'}>
-                    <Card>
-                      {AGING_ORDER.map((k) => (
-                        <KV key={k} label={AGING_LABEL[k]} value={formatCents(a[direction][k].cents)} hint={a[direction][k].count > 0 ? plural(a[direction][k].count, 'parcela', 'parcelas') : undefined} />
-                      ))}
-                      <Divider />
-                      <KV label="Total em aberto" value={formatCents(AGING_ORDER.reduce((acc, k) => acc + a[direction][k].cents, 0))} strong />
-                    </Card>
-                  </Section>
-                ))}
-              </>
-            );
-          })()
-        : null}
-
-      {tab === 'gastos'
-        ? (() => {
-            const rows = spending(book, period, dimension);
-            const prev = previousPeriod(period);
-            return (
-              <>
-                <ChipRow>
-                  {(
-                    [
-                      ['categoria', 'Por categoria'],
-                      ['fornecedor', 'Por fornecedor'],
-                      ['centro', 'Por centro de custo'],
-                    ] as [SpendingDimension, string][]
-                  ).map(([value, label]) => (
-                    <Chip key={value} label={label} selected={dimension === value} onPress={() => setDimension(value)} />
-                  ))}
-                </ChipRow>
-                {rows.length === 0 ? (
-                  <AppText variant="caption" tone="muted">Nenhuma despesa aprovada no período.</AppText>
-                ) : (
-                  <Card>
-                    {rows.map((r) => {
-                      const change = r.previousCents > 0 ? Math.round(((r.cents - r.previousCents) / r.previousCents) * 100) : null;
-                      return (
-                        <KV
-                          key={r.key}
-                          label={r.label}
-                          value={formatCents(r.cents)}
-                          hint={`antes ${formatCents(r.previousCents)}${change !== null ? ` · ${change >= 0 ? '+' : ''}${change}%` : ''}`}
-                        />
-                      );
-                    })}
-                    <Divider />
-                    <KV label="Total" value={formatCents(rows.reduce((acc, r) => acc + r.cents, 0))} strong hint={`antes ${formatCents(rows.reduce((acc, r) => acc + r.previousCents, 0))}`} />
-                  </Card>
-                )}
-                <AppText variant="caption" tone="faint">{`Comparado com ${formatDate(prev.from)} a ${formatDate(prev.to)}. Despesas pela competência, inclusive compras para o estoque e investimentos.`}</AppText>
-              </>
-            );
-          })()
-        : null}
-
-      <Section title="Exportar">
-        <View style={styles.buttons}>
-          <Button
-            title={busy === 'pdf' ? 'Gerando…' : 'Relatório em PDF'}
-            variant="secondary"
-            icon="file-pdf-box"
-            disabled={busy !== null}
-            onPress={() => void run('pdf', () => sharePdf(`${fileBase}.pdf`, reportHtml('Relatório financeiro', subtitle, [dreSheet(book, period), agingSheet()])))}
-          />
-          <Button
-            title={busy === 'xls' ? 'Gerando…' : 'Pacote do contador (planilha)'}
-            variant="secondary"
-            icon="file-excel-box"
-            disabled={busy !== null}
-            onPress={() =>
-              void run('xls', () => shareTextFile(`${fileBase}-contador.xls`, toSpreadsheet([...accountantPackage(book, period, names), agingSheet()]), 'application/vnd.ms-excel'))
-            }
-          />
-          <Button
-            title={busy === 'csv' ? 'Gerando…' : 'DRE em CSV'}
-            variant="secondary"
-            icon="file-delimited-outline"
-            disabled={busy !== null}
-            onPress={() => void run('csv', () => shareTextFile(`${fileBase}-dre.csv`, toCsv(dreSheet(book, period).rows), 'text/csv'))}
-          />
-        </View>
-        <AppText variant="caption" tone="faint">
-          O pacote traz lançamentos, parcelas, baixas com o comprovante informado, movimentações, fluxo de caixa e DRE, uma aba cada. Os arquivos de comprovante ainda não são enviados pelo app.
-        </AppText>
-        {failure ? (
-          <Note boxed tone="danger" icon="alert-circle-outline">
-            {failure}
-          </Note>
-        ) : null}
-      </Section>
+      {tab === 'fluxo' ? <CashFlowReport /> : tab === 'orcamento' ? <BudgetReport /> : <ResultsReport />}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  detail: { paddingLeft: space.md, opacity: 0.85 },
-  buttons: { gap: space.sm },
-});

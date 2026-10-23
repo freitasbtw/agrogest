@@ -1,8 +1,9 @@
 import React from 'react';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 import { textStyle } from './styles';
+import { webTextProps, type NativeTextProps } from '../web-props';
 
-type ITextProps = React.ComponentProps<'span'> & VariantProps<typeof textStyle>;
+type ITextProps = Omit<React.ComponentProps<'span'>, 'style'> & VariantProps<typeof textStyle> & NativeTextProps;
 
 const Text = React.forwardRef<React.ComponentRef<'span'>, ITextProps>(
   function Text(
@@ -20,10 +21,11 @@ const Text = React.forwardRef<React.ComponentRef<'span'>, ITextProps>(
     }: { className?: string } & ITextProps,
     ref
   ) {
+    const { truncate, dom } = webTextProps(props);
     return (
       <span
         className={textStyle({
-          isTruncated: isTruncated as boolean,
+          isTruncated: (isTruncated || truncate) as boolean,
           bold: bold as boolean,
           underline: underline as boolean,
           strikeThrough: strikeThrough as boolean,
@@ -33,7 +35,7 @@ const Text = React.forwardRef<React.ComponentRef<'span'>, ITextProps>(
           highlight: highlight as boolean,
           class: className,
         })}
-        {...props}
+        {...dom}
         ref={ref}
       />
     );

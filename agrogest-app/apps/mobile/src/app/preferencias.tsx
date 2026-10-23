@@ -1,3 +1,6 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+
 import { Chip, ChipWrap, Segmented, SwitchRow } from '@/components/ui/controls';
 import { Card, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { AppText, type IconName } from '@/components/ui/text';
@@ -34,9 +37,11 @@ const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'dark', label: 'Escuro' },
 ];
 
+/** Como o app se apresenta para esta pessoa, mais as ferramentas do protótipo e os dados de exemplo. */
 export default function PreferenciasScreen() {
   const app = useApp();
   const theme = useThemePreference();
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   return (
     <Screen>
@@ -105,6 +110,44 @@ export default function PreferenciasScreen() {
             onValueChange={(value) => app.setReduceMotion(value)}
           />
         </Card>
+      </Section>
+
+      <Section title={app.cloudMode ? 'Aparência e dados locais' : 'Protótipo'}>
+        <Group>
+          <ListRow
+            icon="flask-outline"
+            title={app.cloudMode ? 'Aparência e dados locais' : 'Ferramentas do protótipo'}
+            subtitle={app.cloudMode ? 'Marca, ilustrações e limpeza do aparelho' : 'Internet, ver como outra pessoa, marca'}
+            onPress={() => router.push('/prototipo')}
+          />
+          {!app.cloudMode ? (
+            app.hasSampleData ? (
+              <ListRow
+                icon={confirmRemove ? 'alert-outline' : 'database-remove-outline'}
+                iconTone={confirmRemove ? 'danger' : 'neutral'}
+                title={confirmRemove ? 'Toque de novo para remover' : 'Remover dados de exemplo'}
+                subtitle="Suas fazendas e registros continuam."
+                chevron={false}
+                onPress={async () => {
+                  if (!confirmRemove) {
+                    setConfirmRemove(true);
+                    return;
+                  }
+                  setConfirmRemove(false);
+                  await app.removeSampleData();
+                }}
+              />
+            ) : (
+              <ListRow
+                icon="database-import-outline"
+                title="Carregar dados de exemplo"
+                subtitle="Duas fazendas fictícias com lotes, despesas e aprovações, ao lado dos seus dados."
+                chevron={false}
+                onPress={() => app.loadSampleData()}
+              />
+            )
+          ) : null}
+        </Group>
       </Section>
     </Screen>
   );

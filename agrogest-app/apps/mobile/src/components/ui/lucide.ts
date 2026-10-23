@@ -22,6 +22,7 @@ export { default as CreditCard } from 'lucide-react-native/icons/credit-card';
 export { default as Eye } from 'lucide-react-native/icons/eye';
 export { default as EyeOff } from 'lucide-react-native/icons/eye-off';
 export { default as FileSpreadsheet } from 'lucide-react-native/icons/file-spreadsheet';
+export { default as FolderCog } from 'lucide-react-native/icons/folder-cog';
 export { default as FolderTree } from 'lucide-react-native/icons/folder-tree';
 export { default as HandCoins } from 'lucide-react-native/icons/hand-coins';
 export { default as Landmark } from 'lucide-react-native/icons/landmark';

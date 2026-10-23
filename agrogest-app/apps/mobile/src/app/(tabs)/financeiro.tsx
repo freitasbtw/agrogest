@@ -10,9 +10,7 @@ import {
   KpiFlows,
   PillButton,
   Reveal,
-  SegmentedTabs,
   SelectionBar,
-  Sheet,
   SheetGroup,
   ShortcutRow,
   StatusTiles,
@@ -21,32 +19,32 @@ import {
   type Tool,
 } from '@/components/finance-home';
 import { DueDateTile, InstallmentRow, PAYMENT_STATUS } from '@/components/finance-ui';
+import { AppHeader } from '@/components/header';
+import { useMenuTabs } from '@/components/navigation';
 import { PendingPurchases } from '@/components/pending-purchases';
 import { Button, Chip, Note, StatusText } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
   CalendarClock,
-  CalendarSync,
   ChartLine,
   ChartPie,
   CircleAlert,
-  Contact,
   CreditCard,
   FileSpreadsheet,
-  FolderTree,
+  FolderCog,
   HandCoins,
   Landmark,
   ListChecks,
   ReceiptText,
   ScanLine,
   SlidersHorizontal,
-  Target,
   TrendingDown,
   TrendingUp,
-  Users,
   Wallet,
   X,
   type LucideIcon,
@@ -146,6 +144,8 @@ export default function FinanceiroScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [feedLimit, setFeedLimit] = useState(30);
   const [hidden, setHidden] = useState(false);
+  const { financeTab } = useMenuTabs();
+  const header = <AppHeader title="Financeiro" context back={!financeTab} />;
   const financeFarms = app.scopedFarms.filter((f) => app.canSeeFinance(f.operationId));
 
   useEffect(() => {
@@ -154,7 +154,7 @@ export default function FinanceiroScreen() {
 
   if (financeFarms.length === 0) {
     return (
-      <Screen>
+      <Screen tab header={header}>
         <EmptyState icon="lock-outline" title="Financeiro dos sócios" message="Contas a pagar, a receber e saldos aparecem só para os sócios da operação." />
       </Screen>
     );
@@ -213,7 +213,7 @@ export default function FinanceiroScreen() {
           }))}
         />
       ),
-      action: { label: 'Fluxo', onPress: () => router.push('/financeiro/fluxo') },
+      action: { label: 'Fluxo', onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'fluxo' } }) },
     },
     {
       key: 'mes',
@@ -231,7 +231,7 @@ export default function FinanceiroScreen() {
           ]}
         />
       ),
-      action: { label: 'Relatórios', onPress: () => router.push('/financeiro/relatorios') },
+      action: { label: 'Relatórios', onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'resultados' } }) },
     },
     ...(cards.length > 0
       ? [
@@ -336,27 +336,27 @@ export default function FinanceiroScreen() {
 
   const tools: Tool[] = [
     { icon: Wallet, label: 'Contas e saldos', hint: plural(accounts.length, 'conta', 'contas'), onPress: () => router.push('/financeiro/contas') },
-    { icon: ChartPie, label: 'Relatórios', hint: 'DRE e gastos', onPress: () => router.push('/financeiro/relatorios') },
+    { icon: ChartPie, label: 'Relatórios', hint: 'Fluxo, orçamento, DRE', onPress: () => router.push('/financeiro/relatorios') },
     {
       icon: Landmark,
       label: 'Financiamentos',
       hint: plural(app.financings.filter((f) => scopedOps.has(f.operationId)).length, 'contrato', 'contratos'),
       onPress: () => router.push('/financeiro/financiamentos'),
     },
-    { icon: CalendarSync, label: 'Recorrentes', hint: 'Salário, energia', onPress: () => router.push('/financeiro/recorrencias') },
-    { icon: Target, label: 'Orçamento', hint: 'Orçado × real', onPress: () => router.push('/financeiro/orcamento') },
     {
-      icon: Contact,
-      label: 'Fornecedores',
-      hint: plural(app.counterparties.filter((c) => scopedOps.has(c.operationId)).length, 'contato', 'contatos'),
-      onPress: () => router.push('/financeiro/contatos'),
+      icon: FolderCog,
+      label: 'Cadastros',
+      hint: 'Fornecedores, sócios',
+      onPress: () => router.push('/financeiro/cadastros'),
     },
-    { icon: FolderTree, label: 'Plano de contas', hint: 'Categorias', onPress: () => router.push('/financeiro/categorias') },
+    { icon: ScanLine, label: 'Conciliar extrato', hint: 'Banco × lançamentos', onPress: () => router.push('/financeiro/conciliacao') },
     { icon: FileSpreadsheet, label: 'Importar', hint: 'Planilha e saldos', onPress: () => router.push('/financeiro/importar') },
   ];
 
   return (
     <Screen
+      tab
+      header={header}
       footer={
         tab !== 'baixas' && selecting && selected.length > 0 ? (
           <SelectionBar summary={`${plural(selected.length, 'parcela escolhida', 'parcelas escolhidas')} · ${formatCents(chosen.reduce((acc, v) => acc + v.openCents, 0))}`}>
@@ -373,10 +373,8 @@ export default function FinanceiroScreen() {
             { icon: ReceiptText, label: 'Lançar despesa', onPress: () => router.push('/novo/despesa') },
             { icon: HandCoins, label: 'Lançar receita', onPress: () => router.push('/novo/receita') },
             { icon: ArrowLeftRight, label: 'Movimentar', onPress: () => router.push({ pathname: '/financeiro/movimentar', params: { operacao: firstOperation } }) },
-            { icon: ChartLine, label: 'Fluxo de caixa', onPress: () => router.push('/financeiro/fluxo') },
-            { icon: ChartPie, label: 'Relatórios', onPress: () => router.push('/financeiro/relatorios') },
-            { icon: ScanLine, label: 'Conciliar extrato', onPress: () => router.push('/financeiro/conciliacao') },
-            { icon: Users, label: 'Sócios', onPress: () => router.push('/financeiro/socios') },
+            { icon: ChartLine, label: 'Fluxo de caixa', onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'fluxo' } }) },
+            { icon: ChartPie, label: 'Relatórios', onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'resultados' } }) },
           ]}
         />
       </Section>
@@ -565,7 +563,7 @@ export default function FinanceiroScreen() {
         <ToolGrid tools={tools} />
       </Section>
 
-      <Sheet
+      <BottomSheet
         visible={filtersOpen}
         title="Filtrar contas"
         onClose={() => setFiltersOpen(false)}
@@ -596,7 +594,7 @@ export default function FinanceiroScreen() {
             ))}
           </SheetGroup>
         ) : null}
-      </Sheet>
+      </BottomSheet>
     </Screen>
   );
 }

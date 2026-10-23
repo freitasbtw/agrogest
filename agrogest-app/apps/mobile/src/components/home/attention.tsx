@@ -33,7 +33,7 @@ export function AttentionRows() {
               right={
                 <Text className="font-semibold tabular-nums">{row.count}</Text>
               }
-              onPress={() => router.navigate('/pendencias')}
+              onPress={() => router.navigate({ pathname: '/atividade', params: { filtro: 'voce' } })}
             />
           ))}
         </Group>
@@ -50,7 +50,7 @@ export function RecentEntries({ limit = 3 }: { limit?: number }) {
   const recent = app.visibleEntries.filter((e) => farmIds.has(e.farmId)).slice(0, limit);
   if (recent.length === 0) return null;
   return (
-    <Section title="Recentes" action={{ label: 'Ver tudo', onPress: () => router.push('/historico') }}>
+    <Section title="Recentes" action={{ label: 'Ver tudo', onPress: () => router.navigate({ pathname: '/atividade', params: { filtro: 'registros' } }) }}>
       <Group>
         {recent.map((entry) => (
           <EntryRow key={entry.id} entry={entry} />

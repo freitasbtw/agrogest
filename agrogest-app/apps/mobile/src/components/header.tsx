@@ -15,7 +15,9 @@ import { firstName, useApp } from '@/state/app-state';
 import { radius, space, toneColor, usePalette, type Tone } from '@/theme';
 
 import { Logo } from './brand';
-import { ActivityButton, NotificationBell } from './notifications';
+import { goBack } from './navigation';
+import { NotificationBell } from './notifications';
+import { IconButton } from './ui/controls';
 import { haptics, useMotion } from './ui/motion';
 import { AppText, Icon } from './ui/text';
 
@@ -26,18 +28,36 @@ function greeting(): string {
   return 'Boa noite';
 }
 
-/** Topo das abas: título, estado da conexão (só quando foge do normal) e uma ação opcional. */
-export function AppHeader({ title, context = false, action }: { title: string; context?: boolean; action?: ReactNode }) {
+/**
+ * Topo das abas: título, estado da conexão (só quando foge do normal) e uma ação opcional.
+ * `back`: a tela é do menu, mas não está no menu deste perfil (aberta pelo sino ou pelo Mais).
+ */
+export function AppHeader({
+  title,
+  context = false,
+  action,
+  back = false,
+  bell = true,
+}: {
+  title: string;
+  context?: boolean;
+  action?: ReactNode;
+  back?: boolean;
+  bell?: boolean;
+}) {
   const app = useApp();
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 480 || fontScale > 1.2;
   return (
     <View style={styles.wrap}>
       <View style={[styles.top, compact && styles.topCompact]}>
-        <AppText variant="largeTitle" accessibilityRole="header" style={styles.shrink}>
-          {title}
-        </AppText>
-        <HeaderActions compact={compact} hasFarm={app.visibleFarms.length > 0} action={action} />
+        <View style={[styles.titleRow, styles.shrink]}>
+          {back ? <IconButton icon="arrow-left" accessibilityLabel="Voltar" onPress={goBack} /> : null}
+          <AppText variant="largeTitle" accessibilityRole="header" style={styles.shrink}>
+            {title}
+          </AppText>
+        </View>
+        <HeaderActions compact={compact} action={action} bell={bell} />
       </View>
       {context && app.visibleFarms.length > 0 ? <ContextSwitch size="small" /> : null}
     </View>
@@ -54,7 +74,7 @@ export function HomeHeader() {
     <View style={styles.wrap}>
       <View style={[styles.top, compact && styles.topCompact]}>
         <Logo height={26} />
-        <HeaderActions compact={compact} hasFarm={hasFarm} />
+        <HeaderActions compact={compact} />
       </View>
       <View style={styles.homeText}>
         {/* Sem fazenda, a saudação é o título da tela. */}
@@ -67,14 +87,13 @@ export function HomeHeader() {
   );
 }
 
-function HeaderActions({ compact, hasFarm, action }: { compact: boolean; hasFarm: boolean; action?: ReactNode }) {
+function HeaderActions({ compact, action, bell = true }: { compact: boolean; action?: ReactNode; bell?: boolean }) {
   return (
     <View style={[styles.right, compact && styles.rightCompact]}>
       <ConnectionPill />
       <View style={styles.actions}>
         {action}
-        {hasFarm ? <ActivityButton /> : null}
-        <NotificationBell />
+        {bell ? <NotificationBell /> : null}
       </View>
     </View>
   );
@@ -155,7 +174,8 @@ export function ConnectionPill() {
       onPress={() => {
         haptics.tap();
         if (!app.online) app.setOnline(true);
-        else router.navigate(app.cloudMode ? '/sincronizacao' : '/pendencias');
+        else if (app.cloudMode) router.navigate('/sincronizacao');
+        else router.navigate({ pathname: '/atividade', params: { filtro: 'voce' } });
       }}
       style={({ pressed }) => [styles.pill, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}>
       {app.syncing ? (
@@ -173,6 +193,7 @@ export function ConnectionPill() {
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   topCompact: { flexDirection: 'column', alignItems: 'stretch', gap: space.sm },
   right: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 0 },
   rightCompact: { flexWrap: 'wrap', justifyContent: 'space-between' },

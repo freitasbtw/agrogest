@@ -69,8 +69,8 @@ export default function EditarPastoScreen() {
     try {
       await app.deletePasture(current.id);
       haptics.success();
-      // O detalhe do pasto (embaixo desta tela) deixa de existir: volta para a lista.
-      router.dismissTo({ pathname: '/pastos', params: { fazenda: farm.id } });
+      // O detalhe do pasto (embaixo desta tela) deixa de existir: volta para a aba Pastos do Rebanho.
+      router.dismissTo({ pathname: '/rebanho', params: { aba: 'pastos', fazenda: farm.id } });
     } catch (e) {
       setFailure(e instanceof Error ? e.message : 'Não foi possível excluir o pasto.');
       setConfirmDelete(false);

@@ -1,8 +1,10 @@
 import React, { forwardRef, memo } from 'react';
 import { headingStyle } from './styles';
+import { webTextProps, type NativeTextProps } from '../web-props';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 type IHeadingProps = VariantProps<typeof headingStyle> &
-  React.ComponentPropsWithoutRef<'h1'> & {
+  Omit<React.ComponentPropsWithoutRef<'h1'>, 'style'> &
+  NativeTextProps & {
     as?: React.ElementType;
   };
 
@@ -18,10 +20,12 @@ const MappedHeading = memo(
       sub,
       italic,
       highlight,
-      ...props
+      ...nativeProps
     },
     ref
   ) {
+    const { truncate, dom: props } = webTextProps(nativeProps);
+    isTruncated = isTruncated || truncate;
     switch (size) {
       case '5xl':
       case '4xl':

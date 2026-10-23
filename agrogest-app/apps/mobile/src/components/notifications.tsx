@@ -17,32 +17,30 @@ export function useNotifications() {
   return { invites, entries, purchases, count: invites.length + entries.length + purchases.length };
 }
 
+/**
+ * Sino do topo: o contador do que pede ação e um ponto para ações novas de outras pessoas. Abre a
+ * Atividade em "Para você" (ou em "Convites", se só houver convite) quando há algo pendente; senão, em "Tudo".
+ */
 export function NotificationBell() {
-  const { count } = useNotifications();
+  const { count, invites } = useNotifications();
+  const app = useApp();
+  // Só convite pendente: abre direto em Convites.
+  const filtro = count === 0 ? undefined : count === invites.length ? 'convites' : 'voce';
   const p = usePalette();
+  const unseen = app.unseenActivity;
+  const label = count
+    ? `Atividade, ${count} itens para revisar`
+    : unseen
+      ? `Atividade, ${unseen} novas ações da equipe`
+      : 'Atividade, tudo em dia';
   return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={count ? `Notificações, ${count} itens para revisar` : 'Notificações, tudo em dia'}
-      onPress={() => router.push('/notificacoes')}
+    <PressableScale accessibilityRole="button" accessibilityLabel={label}
+      onPress={() => router.push({ pathname: '/atividade', params: filtro ? { filtro } : {} })}
       style={[styles.bell, { backgroundColor: p.fill }]}>
       <Icon name={count ? 'bell-ring-outline' : 'bell-outline'} size={24} color={p.text} />
       {count > 0 ? <View style={[styles.badge, { backgroundColor: p.accent, borderColor: p.background }]}>
         <AppText variant="label" style={{ color: p.onAccent, fontSize: 10, lineHeight: 14 }}>{count > 99 ? '99+' : count}</AppText>
-      </View> : null}
-    </PressableScale>
-  );
-}
-
-/** Atividade da fazenda (quem fez o quê), ao lado do sino; o ponto marca ações novas de outras pessoas. */
-export function ActivityButton() {
-  const app = useApp();
-  const p = usePalette();
-  const unseen = app.unseenActivity;
-  return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={unseen ? `Atividade da fazenda, ${unseen} novas` : 'Atividade da fazenda'}
-      onPress={() => router.push('/atividade')}
-      style={[styles.bell, { backgroundColor: p.fill }]}>
-      <Icon name="history" size={24} color={p.text} />
-      {unseen > 0 ? <View style={[styles.dot, { backgroundColor: p.highlight, borderColor: p.background }]} /> : null}
+      </View> : unseen > 0 ? <View style={[styles.dot, { backgroundColor: p.highlight, borderColor: p.background }]} /> : null}
     </PressableScale>
   );
 }

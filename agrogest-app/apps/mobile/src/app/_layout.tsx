@@ -117,10 +117,9 @@ function RootStack() {
       <Stack.Protected guard={signedIn && !recovering}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: motion ? 'fade' : 'none' }} />
         <Stack.Screen name="contexto" options={{ presentation: 'card', animation: motion ? 'fade' : 'none', animationDuration: 160, title: 'Onde você está' }} />
-        <Stack.Screen name="fazendas" options={{ title: 'Fazendas' }} />
+        <Stack.Screen name="fazenda/index" options={{ title: 'Fazenda' }} />
         <Stack.Screen name="fazenda/nova" options={{ presentation: 'modal', title: 'Fazenda' }} />
         <Stack.Screen name="fazenda/mapa/[id]" options={{ title: 'Mapa da fazenda' }} />
-        <Stack.Screen name="pastos/index" options={{ title: 'Pastos' }} />
         <Stack.Screen name="pastos/[id]" options={{ title: '' }} />
         <Stack.Screen name="pastos/editar" options={{ presentation: 'modal', title: 'Pasto' }} />
         <Stack.Screen name="pastos/relatorio" options={{ title: 'Relatório de pastos' }} />
@@ -131,9 +130,6 @@ function RootStack() {
         <Stack.Screen name="preferencias" options={{ title: 'Preferências' }} />
         <Stack.Screen name="prototipo" options={{ title: 'Ferramentas do protótipo' }} />
         <Stack.Screen name="animacoes" options={{ title: 'Ilustrações do aplicativo' }} />
-        <Stack.Screen name="notificacoes" options={{ title: 'Notificações' }} />
-        <Stack.Screen name="atividade" options={{ title: 'Atividade' }} />
-        <Stack.Screen name="historico" options={{ title: 'Histórico' }} />
         <Stack.Screen name="sincronizacao" options={{ title: 'Sincronização' }} />
         <Stack.Screen name="lote/novo" options={{ title: 'Novo lote' }} />
         <Stack.Screen name="lote/[id]" options={{ title: '' }} />
@@ -151,12 +147,12 @@ function RootStack() {
         <Stack.Screen name="novo/ajuste-estoque" options={{ title: 'Ajuste de estoque' }} />
         <Stack.Screen name="novo/transferencia-estoque" options={{ title: 'Transferir estoque' }} />
         <Stack.Screen name="novo/receita" options={{ title: 'Receita' }} />
-        <Stack.Screen name="financeiro/index" options={{ title: 'Financeiro' }} />
         <Stack.Screen name="financeiro/parcela/[id]" options={{ title: 'Parcela' }} />
         <Stack.Screen name="financeiro/baixa" options={{ presentation: 'modal', title: 'Registrar baixa' }} />
         <Stack.Screen name="financeiro/contas" options={{ title: 'Contas e saldos' }} />
         <Stack.Screen name="financeiro/conta/[id]" options={{ title: 'Extrato' }} />
         <Stack.Screen name="financeiro/conta/editar" options={{ presentation: 'modal', title: 'Conta' }} />
+        <Stack.Screen name="financeiro/cadastros" options={{ title: 'Cadastros' }} />
         <Stack.Screen name="financeiro/categorias" options={{ title: 'Plano de contas' }} />
         <Stack.Screen name="financeiro/contatos" options={{ title: 'Fornecedores e clientes' }} />
         <Stack.Screen name="financeiro/contato" options={{ presentation: 'modal', title: 'Contato' }} />
@@ -169,9 +165,7 @@ function RootStack() {
         <Stack.Screen name="financeiro/financiamento/[id]" options={{ title: 'Financiamento' }} />
         <Stack.Screen name="financeiro/recorrencias" options={{ title: 'Despesas recorrentes' }} />
         <Stack.Screen name="financeiro/recorrencia" options={{ presentation: 'modal', title: 'Despesa recorrente' }} />
-        <Stack.Screen name="financeiro/fluxo" options={{ title: 'Fluxo de caixa' }} />
         <Stack.Screen name="financeiro/relatorios" options={{ title: 'Relatórios' }} />
-        <Stack.Screen name="financeiro/orcamento" options={{ title: 'Orçamento' }} />
         <Stack.Screen name="financeiro/conciliacao" options={{ title: 'Conciliação bancária' }} />
         <Stack.Screen name="financeiro/importar" options={{ title: 'Importar planilha' }} />
         <Stack.Screen name="estoque/index" options={{ title: 'Estoque de insumos' }} />

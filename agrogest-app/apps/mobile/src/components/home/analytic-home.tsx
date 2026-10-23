@@ -98,7 +98,7 @@ export function AnalyticHome() {
 
       {allocationsRecent.length > 0 ? (
         <FadeIn index={5}>
-          <Section title="Rateios recentes" action={{ label: 'Histórico', onPress: () => router.push('/historico') }}>
+          <Section title="Rateios recentes" action={{ label: 'Histórico', onPress: () => router.navigate({ pathname: '/atividade', params: { filtro: 'registros' } }) }}>
             <Group>
               {allocationsRecent.map((entry) => (
                 <ListRow

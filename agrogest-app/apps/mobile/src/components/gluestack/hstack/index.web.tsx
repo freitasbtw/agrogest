@@ -1,9 +1,11 @@
 import React from 'react';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 import { hstackStyle } from './styles';
+import { webTextProps, type NativeTextProps } from '../web-props';
 
 type IHStackProps = React.ComponentPropsWithoutRef<'div'> &
-  VariantProps<typeof hstackStyle>;
+  VariantProps<typeof hstackStyle> &
+  Pick<NativeTextProps, 'accessibilityRole' | 'accessibilityLabel'>;
 
 const HStack = React.forwardRef<React.ComponentRef<'div'>, IHStackProps>(
   function HStack({ className, space, reversed, ...props }, ref) {
@@ -14,7 +16,7 @@ const HStack = React.forwardRef<React.ComponentRef<'div'>, IHStackProps>(
           reversed: reversed as boolean,
           class: className,
         })}
-        {...props}
+        {...webTextProps(props).dom}
         ref={ref}
       />
     );

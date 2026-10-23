@@ -41,17 +41,23 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 - **Começo vazio:** depois de entrar, não há dados fictícios. O Início pede a primeira fazenda e depois mostra
   *Primeiros passos* (fazenda → primeiro lote; convite opcional). A pesagem inicial já faz parte do lote.
 - **Fazendas, lotes e pessoas:** criar e editar fazenda, cadastrar lote (entrada de animais) e convidar sócio ou
-  funcionário em *Mais › Pessoas*. O convite fica pendente; no protótipo dá para *simular o aceite*.
+  funcionário em *Mais › Fazenda › Pessoas*. O convite fica pendente; no protótipo dá para *simular o aceite*.
 - **Sozinho, tudo entra direto:** sem outra pessoa habilitada a aprovar na operação, o envio vira *Registrar* e o
   lançamento já conta nos números (aparece como "Registrado"). Com um sócio ou funcionário aceito, volta a regra
   de segunda aprovação (veja a observação abaixo).
-- **Dados de exemplo:** *Mais › Carregar dados de exemplo* (ou o atalho no Início vazio) acrescenta duas fazendas
+- **Dados de exemplo:** *Mais › Preferências › Carregar dados de exemplo* (ou o atalho no Início vazio) acrescenta duas fazendas
   fictícias, com você como sócio, ao lado do que já foi cadastrado. *Remover dados de exemplo* tira só elas.
-- **Registrar:** pesagem (medida × estimada), consumo de insumo, compra para o estoque, despesa em 5 passos com parcelas e rateio (por cabeça, peso ou
+- **Registrar (+):** o botão central do menu abre uma folha de baixo com pesagem (medida × estimada), consumo de insumo, compra para o estoque, despesa em 5 passos com parcelas e rateio (por cabeça, peso ou
   manual), mortalidade, venda por arroba de carcaça e **importação de nota fiscal com IA simulada**.
-- **Pendências:** só o que pede ação (aprovar, conflitos, recusados, rascunhos, fila sem internet, contas vencidas ou a vencer em 3 dias, baixas em conflito e estoque baixo). O resto fica
-  em *Histórico*.
-- **Ferramentas do protótipo** (em *Mais*): internet ligada/desligada, *Ver como outra pessoa* para testar
+- **Navegação em hubs:** menu inferior *Início · Rebanho · (+) · Financeiro · Mais* para sócios e
+  *Início · Rebanho · (+) · Atividade · Mais* para quem não tem acesso financeiro. *Rebanho* tem as abas Lotes,
+  Pastos e Mapa; *Atividade* tem **Tudo** (Equipe: quem fez o quê; Registros: tudo o que foi lançado, por mês),
+  **Para você** (o que pede ação: aprovar, conflitos, recusados, rascunhos, fila sem internet, contas vencidas ou a
+  vencer em 3 dias, baixas em conflito, estoque baixo e compras sem pagamento) e **Convites** (recebidos e enviados
+  aguardando aceite). O sino do topo, em todas as telas do menu, abre a Atividade em *Para você*. *Mais* tem só
+  Fazenda, Preferências, Sincronização e Sair. Endereços antigos (`/pendencias`, `/historico`, `/notificacoes`, `/pastos`, `/fazendas`,
+  `/financeiro/fluxo`, `/financeiro/orcamento`) redirecionam. Detalhes em `docs/EXPERIENCIA_USUARIO.md`, seção 3.
+- **Ferramentas do protótipo** (em *Mais › Preferências*): internet ligada/desligada, *Ver como outra pessoa* para testar
   aprovações, marca V1/V2 com prévia da abertura e *Apagar tudo deste aparelho*.
 - **Modos Essencial, Gerencial e Analítico** e tema claro/escuro em *Mais › Preferências*.
 
@@ -61,7 +67,7 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 
 ## Estoque de insumos e financeiro (issues #45 e #46)
 
-**Estoque.** Em *Mais › Estoque de insumos*, o sócio cadastra o insumo (sal, sal mineral, proteinado, ração,
+**Estoque.** Em *Mais › Fazenda › Estoque de insumos*, o sócio cadastra o insumo (sal, sal mineral, proteinado, ração,
 medicamento) com a unidade em que o saldo é controlado (ex.: saco) e as conversões da compra (ex.: 1 t = 40 sacos).
 A compra é uma *Despesa* com destino **Compra para o estoque**: os itens entram no estoque da fazenda e as parcelas
 viram contas a pagar, mas **nenhum custo vai para os lotes**. No dia a dia, *Registrar › Consumo de insumo* (qualquer
@@ -69,15 +75,16 @@ pessoa da operação, inclusive funcionário) baixa o estoque e leva o custo aos
 do consumo ou pela cabeça-dia de um período (ex.: 5 sacos na semana). Ajuste de inventário (contagem, perda) exige
 outro sócio; transferência entre fazendas da mesma operação sai pelo custo médio e chega quando aprovada. A tela de
 estoque mostra saldo, duração prevista pelo consumo dos últimos 30 dias e alerta de estoque mínimo (também em
-Pendências). Funcionário vê quantidades, nunca valores.
+*Atividade › Para você*). Funcionário vê quantidades, nunca valores.
 
-**Financeiro (só sócios).** Em *Mais › Financeiro*: contas a pagar e a receber das fazendas do contexto, com
+**Financeiro (só sócios).** Na aba *Financeiro*: contas a pagar e a receber das fazendas do contexto, com
 situação (em aberto, vence hoje, vencida, paga em parte, paga), filtros por período, fornecedor e categoria, e
 seleção de várias parcelas para uma baixa só. A baixa registra conta, data, forma, juros, multa, desconto e o
 número do comprovante; o estorno pede motivo e não apaga nada. Contas financeiras com saldo inicial e extrato,
-plano de contas (padrão + categorias da operação, com natureza) e fornecedores e clientes, sugeridos ao digitar o
+plano de contas (padrão + categorias da operação, com natureza) e fornecedores e clientes (em *Cadastros*, com sócios e
+recorrentes), sugeridos ao digitar o
 nome na despesa e na venda. A venda ganhou o recebimento à vista ou a prazo. Parcelas vencidas e as que vencem em
-até 3 dias aparecem em Pendências e no início Gerencial; o aparelho agenda avisos locais 3 dias antes e no dia
+até 3 dias aparecem em *Atividade › Para você* e no início Gerencial; o aparelho agenda avisos locais 3 dias antes e no dia
 (`expo-notifications`; na web não há aviso, e push remoto fica para depois).
 
 **Compra do lote no financeiro.** Ao cadastrar um lote com valor de compra, o próximo passo é *Pagamento da
@@ -127,7 +134,8 @@ Como funciona por dentro:
 - **Financiamentos:** contrato com cronograma sugerido (SAC com carência), liberação e parcelas a pagar.
 - **Despesas recorrentes:** previstas todo mês no fluxo e nos avisos; lançar o mês preenche a despesa.
 - **Outra receita** (couro, arrendamento, serviços), em Registrar: vira conta a receber, aprovada por outro sócio.
-- **Fluxo de caixa** realizado e projetado por dia, semana ou mês, com alerta de saldo negativo; **relatórios** com DRE
+- **Relatórios** (uma tela com as abas Fluxo, Orçamento e Resultados): **fluxo de caixa** realizado e projetado por dia,
+  semana ou mês, com alerta de saldo negativo; **resultados** com DRE
   gerencial (competência) e a ponte do resultado para o caixa, contas por idade e gastos por categoria, fornecedor e
   centro de custo comparados ao período anterior; **orçamento** por categoria e mês; **exportação** em PDF, CSV e o
   pacote do contador (planilha do Excel com uma aba por relatório).
@@ -171,7 +179,7 @@ fazenda.
   ou colocar o app em segundo plano. Só esperas reais, como a leitura da nota, usam repetição.
   Os oito Lotties e seus quadros estáticos somam aproximadamente 132 KiB, sem fotos, GIFs ou fontes.
   Gere novamente com `python scripts/illustrations_gen.py`; `scripts/lottie_gen.py` continua gerando os estados.
-  Veja todas em *Mais › Ferramentas do protótipo › Ver animações*: só a cena escolhida se move.
+  Veja todas em *Mais › Preferências › Ferramentas do protótipo › Ver animações*: só a cena escolhida se move.
   Na web, o player existente usa WebAssembly; se ele não carregar, a cena usa o SVG local como alternativa.
 
 ## O que é simulado no protótipo local
@@ -191,13 +199,13 @@ fazenda.
 - **Edição do lote:** sócios corrigem os dados de raiz do lote (código, categoria, entrada, cabeças, pasto, origem, custos e documentos) pelo lápis no topo do lote ou em *Dados da compra*. A fazenda não muda; cabeças não ficam abaixo das já vendidas/mortas e a entrada não passa do primeiro lançamento.
 - **Categorias do lote:** grade com machos em cima e fêmeas embaixo; o desenho (boi ou vaca do Fluent Emoji Flat, Microsoft, licença MIT) cresce de bezerro a adulto. O mesmo ícone aparece na lista de lotes e no topo do lote.
 - **Tela do lote:** cabeçalho com cabeças, peso médio e ganho diário; abas só aparecem quando têm conteúdo (Peso após a primeira pesagem, Vendas após a primeira venda). Sem pesagem, o resumo não mostra GMD; sem venda, mostra o investimento em vez do resultado.
-- **Início por visão:** a aba *Registrar* concentra os lançamentos (sem atalhos duplicados na home). *Essencial*: precisa de você, rebanho hoje (cabeças, peso e ganho médios), mapa, lotes com aviso de pesagem atrasada (30+ dias) e recentes, sem dinheiro. *Gerencial*: resultado real (ou o investido, antes da primeira venda), rebanho, o mês (vendas e custos, com o mês anterior), custos por mês e mapa. *Analítico*: indicadores (GMD, peso, custo/cabeça, resultado, preço médio da @), comparação de lotes em barras e rateios recentes, sem tabela com rolagem lateral.
-- **Mapa da fazenda:** em *Mais › Fazendas* (toque na fazenda) ou no card da home. Satélite World Imagery da Esri no Leaflet (MIT), dentro de um WebView no celular e de um iframe na web. O sócio toca nos cantos da fazenda, fecha no primeiro ponto e vê hectares e perímetro; pontos arrastáveis, desfazer e limpar; área que se cruza é recusada. Qualquer pessoa da operação posiciona os lotes, que viram pinos de boi/vaca com o resumo do lote. A barra de busca no topo acha município, distrito ou lugar (dados do OpenStreetMap pelo Photon, com o Nominatim de reserva; só ao confirmar, no máximo uma busca por segundo; no Android o app se identifica, senão o Nominatim responde 403) e também aceita coordenadas como `-19,86 -47,44`; o mapa enquadra o lugar e deixa um marcador laranja. *Minha localização* usa o GPS só quando tocado; sem área, o mapa começa na cidade da fazenda (busca no OpenStreetMap/Nominatim). O satélite precisa de internet; área e pinos ficam salvos offline. Para produção, criar uma chave grátis do ArcGIS Location Platform em `EXPO_PUBLIC_ARCGIS_API_KEY`.
+- **Início por visão:** o *Registrar (+)* concentra os lançamentos (sem atalhos duplicados na home). *Essencial*: precisa de você, rebanho hoje (cabeças, peso e ganho médios), mapa, lotes com aviso de pesagem atrasada (30+ dias) e recentes, sem dinheiro. *Gerencial*: resultado real (ou o investido, antes da primeira venda), rebanho, o mês (vendas e custos, com o mês anterior), custos por mês e mapa. *Analítico*: indicadores (GMD, peso, custo/cabeça, resultado, preço médio da @), comparação de lotes em barras e rateios recentes, sem tabela com rolagem lateral.
+- **Mapa da fazenda:** em *Rebanho › Mapa*, *Mais › Fazenda* (toque na fazenda) ou no card da home. Satélite World Imagery da Esri no Leaflet (MIT), dentro de um WebView no celular e de um iframe na web. O sócio toca nos cantos da fazenda, fecha no primeiro ponto e vê hectares e perímetro; pontos arrastáveis, desfazer e limpar; área que se cruza é recusada. Qualquer pessoa da operação posiciona os lotes, que viram pinos de boi/vaca com o resumo do lote. A barra de busca no topo acha município, distrito ou lugar (dados do OpenStreetMap pelo Photon, com o Nominatim de reserva; só ao confirmar, no máximo uma busca por segundo; no Android o app se identifica, senão o Nominatim responde 403) e também aceita coordenadas como `-19,86 -47,44`; o mapa enquadra o lugar e deixa um marcador laranja. *Minha localização* usa o GPS só quando tocado; sem área, o mapa começa na cidade da fazenda (busca no OpenStreetMap/Nominatim). O satélite precisa de internet; área e pinos ficam salvos offline. Para produção, criar uma chave grátis do ArcGIS Location Platform em `EXPO_PUBLIC_ARCGIS_API_KEY`.
 - **Uma ação principal por tela** e textos de botão que dizem o resultado ("Criar fazenda", "Registrar").
 - **Estados vazios que ensinam e levam ao próximo passo** (Nielsen Norman Group), com a opção de explorar com dados
   de exemplo, em vez de tutorial em carrossel, que não melhora o desempenho e torna a tarefa mais difícil de perceber.
 - **Listas em vez de cartões** para o que se compara ou percorre (lotes, lançamentos); cartões só para conteúdo livre.
-- **Pendências como caixa de entrada:** cada grupo só aparece quando tem itens.
+- **Para você como caixa de entrada:** cada grupo só aparece quando tem itens; o que já foi resolvido fica em *Tudo › Registros*.
 - **Conexão só quando importa:** online é o normal e não aparece; sem internet é neutro (não é erro) e diz que dá
   para continuar trabalhando.
 - **Uso no campo:** contraste alto nos textos secundários, alvos de toque de 40 a 52 pt e textos de apoio de 14 pt.

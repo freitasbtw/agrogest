@@ -1,9 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import Animated, { FadeIn, FadeInDown, SlideInDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import Animated, { FadeIn, FadeInDown, useSharedValue } from 'react-native-reanimated';
 import { Carousel, Pagination, type CarouselRef } from 'react-native-reanimated-carousel';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { G, Rect } from 'react-native-svg';
 
 import { ChevronRight, Eye, EyeOff, X, type LucideIcon } from '@/components/ui/lucide';
@@ -240,64 +239,6 @@ export function ShortcutRow({ items }: { items: Shortcut[] }) {
   );
 }
 
-// ─── Abas ──────────────────────────────────────────────────────────────────────────────────
-
-/** Abas com um indicador que desliza até a escolhida. */
-export function SegmentedTabs<T extends string>({
-  options,
-  value,
-  onChange,
-  accessibilityLabel,
-}: {
-  options: { value: T; label: string; count?: number }[];
-  value: T;
-  onChange: (v: T) => void;
-  accessibilityLabel?: string;
-}) {
-  const p = usePalette();
-  const motion = useMotion();
-  const [w, setW] = useState(0);
-  const index = Math.max(0, options.findIndex((o) => o.value === value));
-  const segment = w > 0 ? (w - 8) / options.length : 0;
-  // Posição num valor compartilhado: a mola roda na thread de UI, sem renderizar de novo.
-  const x = useSharedValue(index * segment);
-  useEffect(() => {
-    x.set(motion && segment > 0 ? withSpring(index * segment, { damping: 20, stiffness: 220 }) : index * segment);
-  }, [index, segment, motion, x]);
-  const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
-  return (
-    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[styles.tabs, { backgroundColor: p.fill }]}>
-      {segment > 0 ? <Animated.View style={[styles.tabIndicator, { width: segment, backgroundColor: p.surface, borderColor: p.border }, indicator]} /> : null}
-      {options.map((o) => {
-        const selected = o.value === value;
-        return (
-          <Pressable
-            key={o.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => {
-              if (selected) return;
-              haptics.tap();
-              onChange(o.value);
-            }}
-            style={styles.tab}>
-            <AppText variant="label" numberOfLines={1} style={{ color: selected ? p.text : p.textMuted, fontSize: 14 }}>
-              {o.label}
-            </AppText>
-            {o.count ? (
-              <View style={[styles.tabCount, { backgroundColor: selected ? p.accent : p.fillStrong }]}>
-                <AppText variant="label" numeric style={{ color: selected ? p.onAccent : p.textMuted, fontSize: 11, lineHeight: 14 }}>
-                  {o.count}
-                </AppText>
-              </View>
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 // ─── Situação das contas ───────────────────────────────────────────────────────────────────
 
 export type StatusTile = { key: string; icon: LucideIcon; label: string; cents: number; count: number; tone: Tone; selected: boolean; onPress: () => void };
@@ -391,37 +332,6 @@ export function FilterTag({ label, onRemove }: { label: string; onRemove: () => 
 }
 
 // ─── Painel inferior ───────────────────────────────────────────────────────────────────────
-
-/** Painel que sobe de baixo, para filtros e escolhas que não precisam de tela própria. */
-export function Sheet({ visible, title, onClose, children, footer }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
-  const p = usePalette();
-  const motion = useMotion();
-  const insets = useSafeAreaInsets();
-  return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.sheetRoot}>
-        <Animated.View entering={motion ? FadeIn.duration(180) : undefined} style={StyleSheet.absoluteFill}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={[StyleSheet.absoluteFill, styles.backdrop]} onPress={onClose} />
-        </Animated.View>
-        <Animated.View
-          entering={motion ? SlideInDown.springify().damping(22).stiffness(200) : undefined}
-          style={[styles.sheet, { backgroundColor: p.background, paddingBottom: insets.bottom + space.md }]}>
-          <View style={[styles.grabber, { backgroundColor: p.fillStrong }]} />
-          <View style={styles.sheetHeader}>
-            <AppText variant="title" accessibilityRole="header">
-              {title}
-            </AppText>
-            <Pressable accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={10} onPress={onClose} style={[styles.close, { backgroundColor: p.fill }]}>
-              <X size={20} color={p.text} />
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={styles.sheetBody}>{children}</ScrollView>
-          {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
-        </Animated.View>
-      </View>
-    </Modal>
-  );
-}
 
 /** Grupo de opções dentro do painel de filtros. */
 export function SheetGroup({ title, children }: { title: string; children: ReactNode }) {
@@ -528,19 +438,6 @@ const styles = StyleSheet.create({
   shortcut: { width: 76 },
   shortcutInner: { alignItems: 'center', gap: space.xs + 2 },
   shortcutCircle: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
-  // Abas
-  tabs: { flexDirection: 'row', padding: 4, borderRadius: radius.lg, position: 'relative' },
-  tabIndicator: {
-    position: 'absolute',
-    top: 4,
-    bottom: 4,
-    left: 4,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
-  },
-  tab: { flex: 1, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  tabCount: { minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   // Situação
   tiles: { flexDirection: 'row', gap: space.sm },
   tile: { borderRadius: radius.lg, borderWidth: 1, padding: space.md - 2, gap: 3, minHeight: 112 },
@@ -549,14 +446,6 @@ const styles = StyleSheet.create({
   count: { minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1 },
   // Painel
-  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { borderTopLeftRadius: radius.xl + 4, borderTopRightRadius: radius.xl + 4, maxHeight: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' },
-  grabber: { width: 40, height: 5, borderRadius: 3, alignSelf: 'center', marginTop: space.sm },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg + 4, paddingTop: space.md, paddingBottom: space.sm },
-  close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  sheetBody: { paddingHorizontal: space.lg + 4, paddingVertical: space.md, gap: space.xl },
-  sheetFooter: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md },
   sheetGroup: { gap: space.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   // Grade

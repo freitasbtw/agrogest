@@ -1,23 +1,81 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { FarmMapsPanel } from '@/components/farm-maps-panel';
 import { AppHeader } from '@/components/header';
+import { PasturesPanel } from '@/components/pastures-panel';
 import { LotRow, STALE_WEIGHING_DAYS } from '@/components/rows';
-import { Button, IconButton, Segmented } from '@/components/ui/controls';
+import { Button, Chip, ChipRow, IconButton } from '@/components/ui/controls';
 import { EmptyState, Screen, SectionListScreen, type ListSection } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { AppText } from '@/components/ui/text';
 import { formatNumber, plural } from '@/domain/format';
 import { staleLots, summarizeHerd, type LotSummary } from '@/domain/lot-metrics';
 import { useApp } from '@/state/app-state';
 import { radius, space, usePalette } from '@/theme';
 
-type Tab = 'origem' | 'manejo';
+type Area = 'lotes' | 'pastos' | 'mapa';
+type Grouping = 'origem' | 'manejo';
 
+function parseArea(value: string | undefined): Area | null {
+  return value === 'lotes' || value === 'pastos' || value === 'mapa' ? value : null;
+}
+
+/**
+ * Hub do rebanho: **Lotes** (por lote ou por pasto), **Pastos** (ocupação, descanso e GMD) e
+ * **Mapa** (área da fazenda, pastos e lotes no satélite). `aba` e `fazenda` abrem direto em um deles.
+ */
 export default function RebanhoScreen() {
   const app = useApp();
-  const [tab, setTab] = useState<Tab>('origem');
+  const params = useLocalSearchParams<{ aba?: string; fazenda?: string }>();
+  // A aba vive no endereço: links antigos de pastos e a volta da edição abrem direto nela.
+  const area = parseArea(params.aba) ?? 'lotes';
+  const lots = app.lotSummaries;
+  const hasFarm = app.visibleFarms.length > 0;
+  const newLot = () => router.push({ pathname: '/lote/novo', params: app.contextFarm ? { fazenda: app.contextFarm.id } : {} });
+
+  const header = (
+    <>
+      <AppHeader
+        title="Rebanho"
+        context
+        action={area === 'lotes' && lots.length > 0 ? <IconButton icon="plus" accessibilityLabel="Novo lote" onPress={newLot} /> : null}
+      />
+      {hasFarm ? (
+        <SegmentedTabs<Area>
+          accessibilityLabel="Área do rebanho"
+          options={[
+            { value: 'lotes', label: 'Lotes' },
+            { value: 'pastos', label: 'Pastos' },
+            { value: 'mapa', label: 'Mapa' },
+          ]}
+          value={area}
+          onChange={(next) => router.setParams({ aba: next })}
+        />
+      ) : null}
+    </>
+  );
+
+  if (!hasFarm) {
+    return (
+      <Screen tab header={header}>
+        <EmptyState icon="barn" illustration="farm" title="Nenhuma fazenda ainda" message="Os lotes ficam dentro de uma fazenda.">
+          <Button title="Criar fazenda" icon="plus" onPress={() => router.push('/fazenda/nova')} />
+        </EmptyState>
+      </Screen>
+    );
+  }
+  if (area === 'pastos') return <PasturesPanel header={header} initialFarmId={params.fazenda} />;
+  if (area === 'mapa') return <FarmMapsPanel header={header} />;
+  return <Lots header={header} onNewLot={newLot} />;
+}
+
+/** Aba Lotes: os ativos e os encerrados, ou agrupados pelo pasto em que estão hoje. */
+function Lots({ header, onNewLot }: { header: ReactNode; onNewLot: () => void }) {
+  const app = useApp();
+  const [tab, setTab] = useState<Grouping>('origem');
   const lots = app.lotSummaries;
   const { active, closed } = useMemo(() => {
     const active: LotSummary[] = [];
@@ -28,8 +86,6 @@ export default function RebanhoScreen() {
     }
     return { active, closed };
   }, [lots]);
-  const hasFarm = app.visibleFarms.length > 0;
-  const newLot = () => router.push({ pathname: '/lote/novo', params: app.contextFarm ? { fazenda: app.contextFarm.id } : {} });
 
   // Por pasto: a ocupação confirmada de hoje. Um lote dividido aparece em cada pasto em que está.
   const groups = useMemo(() => {
@@ -61,16 +117,6 @@ export default function RebanhoScreen() {
       ...(closed.length > 0 ? [{ key: 'encerrados', title: 'Encerrados', data: closed }] : []),
     ];
 
-  if (!hasFarm) {
-    return (
-      <Screen tab header={<AppHeader title="Rebanho" />}>
-        <EmptyState icon="barn" illustration="farm" title="Nenhuma fazenda ainda" message="Os lotes ficam dentro de uma fazenda.">
-          <Button title="Criar fazenda" icon="plus" onPress={() => router.push('/fazenda/nova')} />
-        </EmptyState>
-      </Screen>
-    );
-  }
-
   return (
     <SectionListScreen
       resetKey={`${app.contextFarm?.id ?? 'todas'}:${tab}`}
@@ -79,25 +125,16 @@ export default function RebanhoScreen() {
       keyExtractor={(summary) => summary.lot.id}
       renderItem={(summary) => <LotRow summary={summary} />}
       header={<>
-        <AppHeader
-          title="Rebanho"
-          context
-          action={lots.length > 0 ? <IconButton icon="plus" accessibilityLabel="Novo lote" onPress={newLot} /> : null}
-        />
+        {header}
         {lots.length > 0 ? <>
           <FadeIn index={0}>
             <HerdSummary lots={active} />
           </FadeIn>
           {groups.length > 1 ? (
-            <Segmented
-              accessibilityLabel="Agrupar lotes"
-              options={[
-                { value: 'origem', label: 'Por lote' },
-                { value: 'manejo', label: 'Por pasto' },
-              ]}
-              value={tab}
-              onChange={setTab}
-            />
+            <ChipRow>
+              <Chip label="Por lote" selected={tab === 'origem'} onPress={() => setTab('origem')} />
+              <Chip label="Por pasto" selected={tab === 'manejo'} onPress={() => setTab('manejo')} />
+            </ChipRow>
           ) : null}
         </> : null}
       </>}
@@ -108,7 +145,7 @@ export default function RebanhoScreen() {
           tone="accent"
           title="Nenhum lote aqui"
           message="Um lote reúne os animais que entraram juntos, para acompanhar peso, custos e venda.">
-          <Button title="Cadastrar primeiro lote" icon="plus" size="lg" onPress={newLot} />
+          <Button title="Cadastrar primeiro lote" icon="plus" size="lg" onPress={onNewLot} />
         </EmptyState>
       }
     />
