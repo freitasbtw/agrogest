@@ -1,7 +1,8 @@
 # AgroGest — Experiência do Usuário, Navegação e Telas
 
-> **Tipo:** proposta de UX/UI e arquitetura de informação. **Status:** proposta para validação; não implica implementação.  
-> **Versão:** 0.2.0  
+> **Tipo:** proposta de UX/UI e arquitetura de informação. **Status:** proposta em validação; a navegação da seção 3 está implementada no app (o resto não implica implementação).  
+> **Versão:** 0.6.0  
+> **Atualizado em:** 23/10/2026 (America/Sao_Paulo, UTC−03:00)  
 > **Criado em:** 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00)  
 > **Relacionados:** [Requisitos do produto](./REQUISITOS_PRODUTO.md) — RF-19 e regras de negócio já confirmadas · [Identidade visual e diretrizes de marca](./branding/IDENTIDADE_VISUAL.md) · [Leitura de notas fiscais por IA](./IA_DOCUMENTOS_FISCAIS.md).
 
@@ -48,19 +49,47 @@ A complexidade de apresentação **não pode eliminar controles, distorcer núme
 - Usuários com acesso financeiro limitado verão atalhos diferentes, independentemente do modo.
 - Incluir opção explícita **"Reduzir animações"**, respeitando preferências de acessibilidade do sistema operacional quando possível.
 
-## 3. Arquitetura de navegação proposta
+## 3. Arquitetura de navegação
 
-### Menu inferior do aplicativo (quatro áreas + ação central)
+> **Revisada em 23/10/2026 (versão 0.6.0).** A navegação tinha crescido por adição de telas: a aba Pendências ficava quase sempre vazia e repetia o "Precisa de você" do Início e o sino; o Financeiro, módulo mais usado por sócios, ficava escondido em "Mais"; e Histórico, Atividade, Recentes, Notificações e Pendências mostravam a mesma linha do tempo com recortes diferentes. A organização abaixo agrupa as telas em **hubs** (como o Financeiro já fazia), sem remover nenhuma função.
+
+### Menu inferior (quatro áreas + ação central), por permissão
+
+| Perfil | Menu |
+| --- | --- |
+| **Gerencial / produtor (com acesso financeiro)** | Início · Rebanho · **(+)** · Financeiro · Mais |
+| **Essencial / campo (sem acesso financeiro)** | Início · Rebanho · **(+)** · Atividade · Mais |
 
 | Entrada | Conteúdo |
 | --- | --- |
-| **Início** | Home contextual, tarefas e indicadores |
-| **Rebanho** | Lotes, animais, pesagens, movimentações e fazendas |
-| **Registrar (+)** | Ações rápidas e assistentes para novos lançamentos |
-| **Pendências** | Aprovações, itens em revisão, conflitos e sincronização |
-| **Mais** | Financeiro, resultados, insumos, documentos, sócios, usuários, configurações |
+| **Início** | Home contextual por modo, bloco **"Precisa de você"** com contadores e atalhos frequentes |
+| **Rebanho** | Hub com abas no topo: **Lotes · Pastos · Mapa** |
+| **Registrar (+)** | Abre uma **folha de baixo** (bottom sheet) com as ações de registro, sem sair da tela atual |
+| **Financeiro** | Hub dos sócios: indicadores, contas a pagar/receber, extrato, **Relatórios** e **Cadastros** |
+| **Atividade** | Linha do tempo única com filtros **Tudo · Para você · Convites** |
+| **Mais** | Só **Fazenda**, Preferências, Sincronização e Sair |
 
-O menu exibe **somente itens para os quais o usuário tem acesso**. Funções frequentes podem ganhar atalhos na home; módulos profundos ficam em "Mais". Para usuários gerenciais, relatórios financeiros podem ocupar um atalho de home em destaque.
+- O menu exibe **somente o que o usuário pode acessar**. A aba Financeiro aparece para quem é sócio de alguma operação visível; quem não tem acesso financeiro (funcionário, campo) tem a aba Atividade no lugar. O modo de experiência não muda o menu, só o Início.
+- Quem tem a aba Financeiro alcança a Atividade pelo **sino** do topo, presente em todas as telas do menu; quem tem a aba Atividade a vê com o contador do que pede ação.
+- **Pendências deixa de ser aba.** O Início mantém o "Precisa de você"; o sino mostra o contador e abre a Atividade já no filtro **Para você** (em **Convites**, se o único pendente for convite; sem nada pendente, em **Tudo**). O ponto no sino marca ações novas de outras pessoas.
+- **Convites** reúne os convites recebidos (aceitar ou recusar ali) e os enviados nas fazendas do contexto que aguardam aceite.
+- **Tudo** alterna entre **Equipe** (quem fez o quê, por dia e pessoa) e **Registros** (o antigo Histórico: tudo o que foi lançado, por mês e tipo).
+- Telas do menu abertas por link quando não estão no menu do perfil mostram **voltar** no topo.
+
+### Hubs
+
+| Hub | Reúne | Observação |
+| --- | --- | --- |
+| **Rebanho** | Lotes (por lote ou por pasto), Pastos (ocupação, descanso, relatório e GMD) e Mapa das fazendas | Pasto é onde o rebanho está; a mudança de pasto já mistura os dois |
+| **Financeiro** | Hub atual; **Relatórios** junta Fluxo de caixa · Orçamento · Resultados (DRE, idade e gastos) em abas; **Cadastros** junta Fornecedores e clientes, Plano de contas, Sócios e Despesas recorrentes | Contas, financiamentos, conciliação e importação seguem na grade de gestão |
+| **Atividade** | Atividade e Histórico (**Tudo**: Equipe ou Registros), Pendências e Notificações (**Para você**) e convites (**Convites**) | Uma linha do tempo, três filtros |
+| **Fazenda** (em Mais) | Fazendas e mapas, Pessoas e equipe e Estoque de insumos | Recursos da operação num só lugar |
+
+Preferências passa a abrigar as **ferramentas do protótipo** (ou "Aparência e dados locais", no modo conectado) e os **dados de exemplo**.
+
+### Endereços antigos
+
+Links, notificações e deep links antigos continuam funcionando e levam ao novo lugar: `/pendencias` e `/notificacoes` → Atividade · Para você; `/historico` → Atividade · Tudo · Registros; `/pastos` → Rebanho · Pastos; `/fazendas` → Fazenda; `/financeiro/fluxo` e `/financeiro/orcamento` → Relatórios na aba correspondente.
 
 ### Seletor de contexto persistente
 
@@ -68,7 +97,7 @@ No topo das telas críticas:
 - **Operação:** ex.: "Parceria Recria 2026".
 - **Fazenda:** ex.: "Fazenda Santa Rita" ou "Todas" em relatórios.
 - **Estado da conexão:** Online, Offline, Sincronizando ou Conflito.
-- **Pendências:** quantidade de lançamentos aguardando envio ou aprovação.
+- **Pendências:** contador no sino (e na aba Atividade, quando ela está no menu).
 
 **Atenção:** uma fazenda pode abrigar duas operações com diferentes sócios; a navegação e cada formulário devem mostrar explicitamente **qual operação** é a responsável pelo lançamento.
 
@@ -78,42 +107,39 @@ No topo das telas críticas:
 AgroGest
 ├── Início
 │   ├── Minha operação / Minha fazenda (seletor)
-│   ├── Minhas tarefas / Aprovações
-│   ├── Indicadores resumidos ou analíticos
-│   └── Atalhos para registros frequentes
+│   ├── Precisa de você (aprovações, conflitos, rascunhos, fila)
+│   ├── Indicadores resumidos ou analíticos (por modo)
+│   └── Recentes → Atividade · Tudo · Registros
 ├── Rebanho
-│   ├── Lotes de origem
-│   │   └── Detalhe: histórico, custo, pesos, vendas, saldo
-│   ├── Lotes de manejo
-│   │   └── Detalhe: pasto, origens presentes, movimentações
-│   ├── Animais identificados (opcional)
-│   ├── Pesagens / estimativas
-│   └── Movimentações / transferências / mortalidade
-├── Registrar (+)
+│   ├── Lotes (por lote ou por pasto)
+│   │   └── Detalhe: histórico, custo, pesos, vendas, saldo, transferência, pagamento
+│   ├── Pastos
+│   │   ├── Detalhe: ocupação, histórico, peso
+│   │   └── Relatório de pastos e GMD
+│   └── Mapa
+│       └── Mapa da fazenda: contorno, pastos e lotes
+├── Registrar (+) — folha de baixo
 │   ├── Importar nota fiscal (IA: foto/PDF)
-│   ├── Compra de animais
-│   ├── Despesa / receita / pagamento / recebimento
-│   ├── Consumo de insumo
-│   ├── Pesagem / estimativa
-│   ├── Mudança de pasto (total ou parcial)
-│   ├── Mortalidade / transferência
-│   └── Venda / abate
-├── Pendências
-│   ├── Para minha aprovação
-│   ├── Meus lançamentos
-│   ├── Aguardando sincronização
-│   └── Conflitos / rejeições / correções
+│   ├── Pesagem / estimativa · Despesa · Compra para o estoque
+│   ├── Mudança de pasto · Consumo de insumo · Mortalidade
+│   └── Novo lote · Venda · Outra receita
+├── Financeiro (aba para sócios)
+│   ├── Indicadores, contas a pagar/receber, extrato e baixas
+│   ├── Relatórios: Fluxo de caixa · Orçamento · Resultados (DRE, idade, gastos)
+│   ├── Cadastros: Fornecedores e clientes · Plano de contas · Sócios · Recorrentes
+│   └── Contas e saldos · Financiamentos · Conciliação · Importar
+├── Atividade (aba para quem não tem acesso financeiro; para todos, pelo sino)
+│   ├── Tudo
+│   │   ├── Equipe: quem fez o quê, por dia e por pessoa
+│   │   └── Registros: tudo o que foi lançado, por mês e por tipo
+│   ├── Para você: aprovar, conflitos, recusados, rascunhos, fila, contas vencidas e a vencer,
+│   │   baixas em conflito, estoque baixo e compras sem pagamento
+│   └── Convites: recebidos (aceitar/recusar) e enviados aguardando aceite
 └── Mais
-    ├── Financeiro e fluxo de caixa
-    ├── Custos e rateios
-    ├── Resultados e indicadores
-    ├── Fazendas e pastos
-    │   └── Pastos e manejo: área, capim, ocupação, histórico e GMD por pasto e capim
-    ├── Operações e sócios
-    ├── Insumos e estoques
-    ├── Documentos
-    ├── Usuários, vínculos e cargos
-    └── Configurações / modo de experiência
+    ├── Fazenda: Fazendas e mapas · Pessoas e equipe · Estoque de insumos
+    ├── Preferências: modo, tema, avisos, acessibilidade, ferramentas do protótipo, dados de exemplo
+    ├── Sincronização (modo conectado)
+    └── Sair
 ```
 
 ## 4. Wireframes textuais (primeiro desenho da experiência)
@@ -139,7 +165,7 @@ AgroGest
 │ · 2 aguardando sincronização   │
 │ · 1 aguardando aprovação       │
 │                                │
-│ Início  Rebanho   +  Pend. Mais│
+│ Início  Rebanho  +  Ativ.  Mais│
 └────────────────────────────────┘
 ```
 
@@ -166,7 +192,7 @@ AgroGest
 │ Aprovações pendentes: 4 [Abrir]│
 │ Lotes com maior custo [Ver]    │
 │                                │
-│ Início  Rebanho   +  Pend. Mais│
+│ Início  Rebanho  +  Fin.   Mais│
 └────────────────────────────────┘
 ```
 
@@ -262,7 +288,7 @@ Passo 5/5: Revisão
 │ 1 aprovação aguardando envio   │
 │ 0 conflitos conhecidos         │
 │                                │
-│ [Ver pendências]               │
+│ [Ver o que precisa de você]    │
 │ [Tentar sincronizar]           │
 └────────────────────────────────┘
 ```
@@ -403,7 +429,8 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 ## 11. Decisões a validar
 
 - Rótulos finais dos três modos: **Essencial, Gerencial e Analítico** são proposta.
-- Se "Financeiro" e "Resultados" devem aparecer em abas próprias para perfis gerenciais, em vez de somente "Mais".
+- ~~Se "Financeiro" e "Resultados" devem aparecer em abas próprias para perfis gerenciais~~. **Resolvido em 23/10/2026:** Financeiro é aba para sócios, e os relatórios ficam dentro dele (seção 3).
+- Validar com usuários reais se o filtro **Para você** da Atividade substitui bem a antiga aba Pendências.
 - Padrões de gráficos e paleta acessível.
 - Quais tarefas de campo exigem cinco etapas e quais permitem formulário único.
 - Biblioteca final de ilustrações/animações e orçamento de performance.
@@ -414,6 +441,7 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 | Data e hora (Brasília) | Versão | Alteração | Situação |
 | --- | --- | --- | --- |
+| 23/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.6.0 | Navegação reorganizada em hubs: menu inferior por permissão (Financeiro para sócios, Atividade para quem não tem acesso financeiro), "+" como folha de baixo, Rebanho com Lotes · Pastos · Mapa, Atividade (Tudo · Para você · Convites) unindo Atividade, Pendências, Notificações e Histórico, Financeiro com Relatórios em abas e Cadastros, Fazenda em Mais e ferramentas do protótipo em Preferências. Endereços antigos redirecionam | **Implementado** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.5.0 | Ícone de histórico ao lado do sino (com ponto para ações novas de outras pessoas) e tela Atividade: avatar com a inicial, frase curta ("João registrou uma mudança de pasto"), detalhe e hora, agrupada por dia, com filtro por pessoa e seguindo a fazenda do contexto | **Implementado** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.4.0 | Pastos com hierarquia visual: número principal em destaque, estado do pasto (ocupado/em descanso) como única cor da linha e filtros do relatório recolhidos. Desenho opcional do pasto no mapa, dentro da fazenda (pontos presos à borda e às cercas vizinhas), exclusão de pasto nunca usado e "Pessoas" seguindo a fazenda do contexto | **Implementado** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.3.0 | Mais › Pastos e manejo (lista, detalhe e relatório com filtros), seletor de pasto com cadastro no próprio formulário do lote e da transferência, assistente "Mudança de pasto" e escolha do grupo quando o lote está em mais de um pasto. GMD sempre com base de cálculo e "Dados insuficientes" | **Implementado** |

@@ -2,7 +2,7 @@
 
 > **ADR-001 — Decisão arquitetural inicial**  
 > **Status:** **direção tecnológica aprovada**; integração, sincronização e desempenho dependem de prova de conceito.  
-> **Versão:** 1.2.0  
+> **Versão:** 1.6.0  
 > **Registro:** 14/10/2026, 07:28 (America/Sao_Paulo, UTC−03:00).  
 > **Escopo:** novo AgroGest; **não** é documentação da implementação de `old-agrogest/`.  
 > **Documentos relacionados:** [Requisitos do Produto](./REQUISITOS_PRODUTO.md) · [Experiência e Navegação](./EXPERIENCIA_USUARIO.md) · [Identidade Visual](./branding/IDENTIDADE_VISUAL.md) · [IA para Notas Fiscais](./IA_DOCUMENTOS_FISCAIS.md).
@@ -278,6 +278,7 @@ Diretrizes detalhadas: [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md).
 
 - Modos **Essencial**, **Gerencial** e **Analítico** como hipótese de interface; **não alteram permissões, cálculos nem aprovação obrigatória**.
 - Navegação rápida com listas virtualizadas, carregamento paginado e consultas SQLite indexadas.
+- Navegação do app (Expo Router) organizada em hubs: `app/(tabs)` contém Início, Rebanho, Registrar, Financeiro, Atividade e Mais; o menu esconde Financeiro ou Atividade conforme a permissão financeira (`href: null`), e o "+" abre uma folha de baixo em vez de navegar. Folhas de baixo usam `@gorhom/bottom-sheet` (`src/components/ui/bottom-sheet.tsx`) e as abas do topo dos hubs, `@react-native-segmented-control/segmented-control` (`src/components/ui/segmented-tabs.tsx`), em vez de componentes próprios. Rotas antigas (`/pendencias`, `/notificacoes`, `/historico`, `/pastos`, `/fazendas`, `/financeiro/fluxo`, `/financeiro/orcamento`) são arquivos de `<Redirect>` para o novo lugar, preservando links e notificações já agendadas. Detalhes em [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md#3-arquitetura-de-navegação).
 - Utilizar animações leves quando agregarem compreensão; considerar React Native Reanimated e Lottie/Rive após teste em aparelho real.
 - Evitar consultas SQLite síncronas pesadas na thread que atende interações.
 - Otimizar abertura do app, troca de contexto fazenda/operação, busca de lote, digitação e listas com centenas/milhares de lançamentos.
@@ -419,6 +420,7 @@ agrogest/                   # Raiz do repositório
 
 | Data e hora (Brasília) | Versão | Mudança | Classificação |
 | --- | --- | --- | --- |
+| 23/10/2026 (America/Sao_Paulo, UTC−03:00) | 1.6.0 | Navegação em hubs no Expo Router: abas por modo/permissão, "+" como folha de baixo, Atividade, Rebanho e Relatórios financeiros como telas com abas, e redirecionamentos para as rotas antigas. Sem mudança em domínio, banco ou sincronização | **Implementado** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 1.5.0 | Atividade da fazenda: `workspace().activity` projetado de `private.audit_events` (sem valores; funcionário vê só o que é de campo), SQLite v10 (`activity`) e montagem local no protótipo. Migração `20261019235702_activity_log` | **Implementado e aplicado no projeto novo** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 1.4.0 | Contorno opcional do pasto no mapa (SQLite v9, `update_pasture_boundary`), exclusão de pasto nunca usado (`delete_pasture`) e correções de pastos no servidor (lote transferido sai dos pastos; venda mascarada com pasto). Migrações `20261019220418_pastures_replay_fixes`, `20261019220436_pasture_boundary` e `20261019220451_delete_pasture` | **Implementado e aplicado no projeto novo** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 1.3.0 | Pastos estruturados, lançamento `manejo` e reconstrução da ocupação por pasto no app e no servidor; SQLite v8 e migrações Supabase `20261019181210_pastures_manejo` e `20261019181253_pastures_farm_index` (issue #43) | **Implementado e aplicado no projeto novo** |

@@ -1,7 +1,7 @@
 # AgroGest — Levantamento de Requisitos do Produto
 
 > **Status:** descoberta e especificação inicial (não representa funcionalidades já implementadas).  
-> **Atualizado em:** 22/10/2026 (America/Sao_Paulo, UTC−03:00)  
+> **Atualizado em:** 23/10/2026 (America/Sao_Paulo, UTC−03:00)  
 > **Versão do levantamento:** 0.3.0  
 > **Origem:** entrevistas com produtor de recria e engorda bovina, com foco atual em fêmeas.  
 > **Objetivo:** consolidar decisões, regras de negócio, exemplos e pontos ainda a validar antes de implementar.
@@ -338,6 +338,8 @@ Segurança e riscos:
 
 **Proposta de navegação e wireframes:** [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md). A proposta separa menu inferior, telas principais, fluxos guiados e painéis analíticos sem criar backends diferentes por modo.
 
+**Navegação implementada em 23/10/2026:** menu inferior por permissão (Início · Rebanho · + · Financeiro para sócios ou Atividade para quem não tem acesso financeiro · Mais), com as telas agrupadas em hubs (Rebanho, Financeiro, Atividade e Fazenda). A permissão só escolhe o que aparece no menu; nenhuma função foi removida e os endereços antigos redirecionam.
+
 ### RF-20 — Leitura de notas fiscais por IA (funcionalidade central)
 
 **Necessidade confirmada em 14/10/2026:** usuário envia uma **nota fiscal em PDF ou imagem/foto**, a IA extrai os dados e **pré-preenche o lançamento**, permitindo salvar as informações sem transcrição manual.
@@ -527,6 +529,7 @@ O Git registra o histórico técnico de commits; este quadro registra **decisõe
 
 | Data e hora (Brasília) | Requisito/escopo | Alteração | Status |
 | --- | --- | --- | --- |
+| 23/10/2026 (America/Sao_Paulo, UTC−03:00) | RF-19; UX/UI | Navegação reorganizada em hubs: Pendências deixa de ser aba (vira o filtro "Para você" da Atividade), Financeiro ganha aba para sócios, Rebanho junta lotes, pastos e mapa, e o "+" abre uma folha de baixo. Detalhes em EXPERIENCIA_USUARIO.md, seção 3 | **Implementado** |
 | 22/10/2026 (America/Sao_Paulo, UTC−03:00) | RF-10; RF-08; RF-18; RN-04/RN-05; issue #46 (fases 2 e 3) | Financeiro completo: transferência entre contas, aporte, retirada e distribuição de lucro de sócio com conta corrente por sócio; despesa paga por sócio com dinheiro próprio como reembolso a pagar ou aporte (questão 14); adiantamento de cliente compensado no recebimento; cartão de crédito com fatura como conta a pagar; financiamentos com liberação fora do resultado, amortização fora do custo e juros como despesa financeira; renegociação, divisão, agrupamento e cancelamento de parcelas com motivo e desfazer; despesas recorrentes previstas; outras receitas com aprovação de outro sócio; fluxo de caixa realizado e projetado com alerta de saldo negativo; DRE gerencial por competência com a ponte para o caixa; contas por idade; gastos por categoria, fornecedor e centro de custo; orçamento; exportação em PDF, CSV e planilha para o contador; conciliação por extrato OFX/CSV; importação da planilha; antecedência dos avisos configurável. Padrões provisórios: movimentação registrada por quem fez sem segunda aprovação; distribuição pela participação cadastrada; custo dos vendidos pela média de compra por cabeça. Questões ainda abertas: 3 (segunda aprovação da baixa), 9 (fechamento mensal), 15 (regra de distribuição), retenções Funrural/Senar, cargo financeiro/contador e formato definitivo da planilha | **Necessidade confirmada / implementada; migração aplicada no Supabase em 22/10/2026** |
 | 20/10/2026 (America/Sao_Paulo, UTC−03:00) | RF-03; RF-10; issue #46 | Pedido do produtor: a compra do lote (cerca de R$ 230 mil) precisa aparecer no financeiro. A compra (animais, comissão e frete) passa a ter o pagamento informado no cadastro do lote: já pago (baixa na conta), à vista ou parcelado; vira conta a pagar na categoria Compra de animais (investimento), não entra nos custos do mês e sai do caixa em cada pagamento. Lotes já cadastrados não viram conta automaticamente: o sócio informa o pagamento pela tela do lote | **Confirmado pelo produtor / implementado; migração não aplicada no Supabase** |
 | 20/10/2026 (America/Sao_Paulo, UTC−03:00) | RF-10; RF-08; RN-04/RN-05/RN-10; issue #46 (fase 1) | Pedido do produtor: substituir a planilha de contas a pagar, controlar vencimentos com aviso. Implementados contas a pagar e a receber derivadas das parcelas dos lançamentos aprovados (despesas antigas incluídas), baixa total/parcial/múltipla com juros, multa, desconto e comprovante, estorno auditável, contas financeiras com saldo e extrato, plano de contas com natureza, fornecedores e clientes, recebimento a prazo na venda, vencimentos em Pendências e no início Gerencial e avisos locais 3 dias antes e no dia. Padrões provisórios: baixa por quem pagou sem segunda aprovação (só sobre conta aprovada), contas da operação, aviso para todos os sócios (questões abertas 3 e 14). Fases 2 e 3 (sócios, caixa projetado, DRE, financiamentos, conciliação) pendentes | **Necessidade confirmada / fase 1 implementada; migração não aplicada no Supabase** |
