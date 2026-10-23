@@ -22,14 +22,15 @@ export function Metric({ label, value, hint, tone, wide }: { label: string; valu
   const p = usePalette();
   return (
     <View style={[styles.metric, wide && styles.metricWide, { backgroundColor: p.fill }]}>
-      <AppText variant="caption" tone="muted" numberOfLines={1}>
+      {/* Rótulo e dica quebram em até duas linhas; o número encolhe a fonte em vez de cortar com reticências. */}
+      <AppText variant="caption" tone="muted" numberOfLines={2}>
         {label}
       </AppText>
-      <AppText variant="heading" numeric numberOfLines={1} tone={tone}>
+      <AppText variant="heading" numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} tone={tone}>
         {value}
       </AppText>
       {hint ? (
-        <AppText variant="caption" tone="faint" numberOfLines={1}>
+        <AppText variant="caption" tone="faint" numberOfLines={2}>
           {hint}
         </AppText>
       ) : null}

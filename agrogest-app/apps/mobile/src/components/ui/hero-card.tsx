@@ -26,7 +26,7 @@ export function HeroCard({
       <AppText variant="label" tone="muted">
         {caption}
       </AppText>
-      <AppText variant="display" numeric accessibilityRole="header">
+      <AppText variant="display" numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header">
         {value}
       </AppText>
       {detail ? (

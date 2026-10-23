@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   cancelAnimation,
@@ -46,18 +46,17 @@ export function AppHeader({
   bell?: boolean;
 }) {
   const app = useApp();
-  const { width, fontScale } = useWindowDimensions();
-  const compact = width < 480 || fontScale > 1.2;
   return (
     <View style={styles.wrap}>
-      <View style={[styles.top, compact && styles.topCompact]}>
+      {/* Uma linha só: título à esquerda; conexão (só quando foge do normal) e sino à direita. */}
+      <View style={styles.top}>
         <View style={[styles.titleRow, styles.shrink]}>
           {back ? <IconButton icon="arrow-left" accessibilityLabel="Voltar" onPress={goBack} /> : null}
-          <AppText variant="largeTitle" accessibilityRole="header" style={styles.shrink}>
+          <AppText variant="largeTitle" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.shrink}>
             {title}
           </AppText>
         </View>
-        <HeaderActions compact={compact} action={action} bell={bell} />
+        <HeaderActions action={action} bell={bell} />
       </View>
       {context && app.visibleFarms.length > 0 ? <ContextSwitch size="small" /> : null}
     </View>
@@ -99,21 +98,21 @@ export function HomeHeader() {
             </AppText>
           )}
         </View>
-        <NotificationBell onDark />
+        <View style={styles.right}>
+          <ConnectionPill onDark />
+          <NotificationBell onDark />
+        </View>
       </View>
-      <ConnectionPill onDark />
     </View>
   );
 }
 
-function HeaderActions({ compact, action, bell = true }: { compact: boolean; action?: ReactNode; bell?: boolean }) {
+function HeaderActions({ action, bell = true }: { action?: ReactNode; bell?: boolean }) {
   return (
-    <View style={[styles.right, compact && styles.rightCompact]}>
+    <View style={styles.right}>
       <ConnectionPill />
-      <View style={styles.actions}>
-        {action}
-        {bell ? <NotificationBell /> : null}
-      </View>
+      {action}
+      {bell ? <NotificationBell /> : null}
     </View>
   );
 }
@@ -165,7 +164,7 @@ function SpinningSync({ color }: { color: string }) {
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.get()}deg` }] }));
   return (
     <Animated.View style={style}>
-      <Icon name="sync" size={14} color={color} />
+      <Icon name="sync" size={22} color={color} />
     </Animated.View>
   );
 }
@@ -184,9 +183,9 @@ export function ConnectionPill({ onDark = false }: { onDark?: boolean } = {}) {
   else if (app.pendingCommands > 0) state = { label: 'Aguardando envio', tone: 'neutral', action: 'Toque para sincronizar.' };
   else if (app.counts.conflicts > 0) state = { label: 'Conflito', tone: 'conflict', action: 'Toque para revisar.' };
   if (!state) return null;
-  // Sobre a faixa escura, o aviso é claro; no resto da tela, o tom normal.
-  const color = onDark ? p.onHeroMuted : state.tone === 'neutral' ? p.textMuted : toneColor(p, state.tone);
-  const labelColor = onDark ? p.onHero : state.tone === 'neutral' ? p.textMuted : p.text;
+  // Só o ícone, num botão redondo do mesmo tamanho do sino. O texto vai para o leitor de tela e a dica.
+  // Sobre a faixa escura, o ícone é claro; no resto da tela, o tom normal.
+  const color = onDark ? p.onHero : state.tone === 'neutral' ? p.textMuted : toneColor(p, state.tone);
 
   return (
     <Pressable
@@ -194,6 +193,7 @@ export function ConnectionPill({ onDark = false }: { onDark?: boolean } = {}) {
       accessibilityLabel={`Conexão: ${state.label}. ${state.action}`}
       accessibilityState={{ disabled: app.syncing }}
       disabled={app.syncing}
+      hitSlop={6}
       onPress={() => {
         haptics.tap();
         if (!app.online) app.setOnline(true);
@@ -201,17 +201,14 @@ export function ConnectionPill({ onDark = false }: { onDark?: boolean } = {}) {
         else router.navigate({ pathname: '/atividade', params: { filtro: 'voce' } });
       }}
       style={({ pressed }) => [
-        styles.pill,
+        styles.iconButton,
         { backgroundColor: onDark ? 'rgba(255,255,255,0.14)' : p.fill, opacity: pressed ? 0.7 : 1 },
       ]}>
       {app.syncing ? (
         <SpinningSync color={color} />
       ) : (
-        <Icon name={app.online ? 'alert-circle-outline' : 'cloud-off-outline'} size={15} color={color} />
+        <Icon name={app.online ? 'alert-circle-outline' : 'cloud-off-outline'} size={22} color={color} />
       )}
-      <AppText variant="label" style={[styles.shrink, { color: labelColor }]}>
-        {state.label}
-      </AppText>
     </Pressable>
   );
 }
@@ -242,6 +239,7 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   context: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, justifyContent: 'center' },
   contextRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   pill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

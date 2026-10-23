@@ -59,11 +59,11 @@ const styles = StyleSheet.create({
     minHeight: 88,
     borderRadius: radius.lg,
     paddingVertical: space.sm,
-    paddingHorizontal: space.xs,
+    paddingHorizontal: 2,
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
   },
-  // 11,5 pt: "Mortalidade" precisa caber numa linha dentro do bloco de ~80 pt.
-  label: { textAlign: 'center', fontSize: 11.5, lineHeight: 15 },
+  // 11 pt: "Mortalidade" e "Movimentar" precisam caber numa linha no bloco de ~80 pt, sem quebrar a palavra.
+  label: { textAlign: 'center', fontSize: 11, lineHeight: 14 },
 });

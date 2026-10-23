@@ -44,8 +44,8 @@ export type KpiSlide = {
 };
 
 const CARD_HEIGHT = 212;
-const PEEK = 26;
-const GAP = 10;
+const PEEK = 14;
+const GAP = 8;
 
 /**
  * Indicadores em cartões que se arrastam para os lados (saldo, previsão, mês, cartões), como a
@@ -135,7 +135,7 @@ function KpiCard({ slide, hidden, onToggleHidden }: { slide: KpiSlide; hidden: b
       </View>
       <View style={styles.kpiMain}>
         <View style={styles.kpiValueRow}>
-          <AppText variant="largeTitle" numeric numberOfLines={1} style={[styles.onDark, styles.kpiValue]} accessibilityLabel={`${slide.label}: ${hidden ? 'oculto' : slide.value}`}>
+          <AppText variant="largeTitle" numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.onDark, styles.kpiValue]} accessibilityLabel={`${slide.label}: ${hidden ? 'oculto' : slide.value}`}>
             {hidden ? HIDDEN_MONEY : slide.value}
           </AppText>
           <Pressable
@@ -151,7 +151,7 @@ function KpiCard({ slide, hidden, onToggleHidden }: { slide: KpiSlide; hidden: b
           </Pressable>
         </View>
         {slide.caption ? (
-          <AppText variant="caption" numberOfLines={1} style={styles.onDarkMuted}>
+          <AppText variant="caption" numberOfLines={2} style={styles.onDarkMuted}>
             {slide.caption}
           </AppText>
         ) : null}
@@ -171,10 +171,10 @@ export function KpiFlows({ items, hidden }: { items: { icon: LucideIcon; label: 
             <Icon size={13} color={WHITE} strokeWidth={2.4} />
           </View>
           <View style={styles.flex}>
-            <AppText variant="caption" numberOfLines={1} style={[styles.onDarkMuted, styles.small]}>
+            <AppText variant="caption" numberOfLines={2} style={[styles.onDarkMuted, styles.small]}>
               {label}
             </AppText>
-            <AppText variant="label" numeric numberOfLines={1} style={styles.onDark}>
+            <AppText variant="label" numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.onDark}>
               {hidden ? 'R$ ••••' : cents === 0 ? 'R$ 0' : `R$ ${formatCentsShort(cents)}`}
             </AppText>
           </View>
@@ -270,7 +270,7 @@ export function StatusTiles({ tiles, hidden }: { tiles: StatusTile[]; hidden?: b
             <AppText variant="label" tone="muted" numberOfLines={1}>
               {t.label}
             </AppText>
-            <AppText variant="bodyStrong" numeric numberOfLines={1} style={{ color: active ? (t.tone === 'neutral' ? p.text : color) : p.textMuted }}>
+            <AppText variant="bodyStrong" numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: active ? (t.tone === 'neutral' ? p.text : color) : p.textMuted }}>
               {hidden ? 'R$ •••' : t.cents === 0 ? 'R$ 0' : `R$ ${formatCentsShort(t.cents)}`}
             </AppText>
             <AppText variant="caption" tone="faint" numberOfLines={1} style={styles.small}>
@@ -412,7 +412,8 @@ const styles = StyleSheet.create({
   badge: { alignItems: 'center', justifyContent: 'center' },
   // Carrossel
   carouselBox: { gap: space.md },
-  kpi: { flex: 1, borderRadius: radius.xl + 4, padding: space.lg + 2, overflow: 'hidden', justifyContent: 'space-between' },
+  // Borda bem leve: indica que o cartão arrasta para o lado, como no PicPay.
+  kpi: { flex: 1, borderRadius: radius.xl + 4, padding: space.lg + 2, overflow: 'hidden', justifyContent: 'space-between', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
   blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)' },
   blobA: { width: 180, height: 180, top: -70, right: -50 },
   blobB: { width: 120, height: 120, bottom: -60, right: 60, backgroundColor: 'rgba(255,255,255,0.05)' },
