@@ -9,6 +9,12 @@
 
 ## 1. Resumo da decisão
 
+> **Implementação conferida em 22/10/2026:** o repositório usa npm e dois lockfiles independentes,
+> app Expo em `apps/mobile`, regras puras em `src/domain`, seletores em `src/state/workspace-selectors.ts`,
+> SQLite por conta e comandos RPC no Supabase com fila própria. O monorepo pnpm, PowerSync e a API
+> TypeScript dedicada abaixo são propostas/direção, não componentes já implantados. Consulte
+> [Desenvolvimento](./DESENVOLVIMENTO.md) para a árvore e os comandos atuais.
+
 > **Integração inicial em 18/10/2026:** o código do app inclui Supabase Auth, sessão nativa em SecureStore, outbox SQLite por conta e RPCs de comandos no PostgreSQL. O modelo implementado, o provisionamento necessário e seus limites estão em [SUPABASE.md](./SUPABASE.md). Esta entrega usa a alternativa de fila própria; não representa uma aprovação da POC PowerSync nem comprovação de desempenho ou sincronização em aparelhos reais.
 
 O AgroGest será **mobile-first e offline-first**, com o **mesmo projeto React Native + Expo para Android e iOS**, banco SQLite persistente no aparelho, servidor central com PostgreSQL/Supabase e API TypeScript responsável por efetivar operações sensíveis. Um painel administrativo web com Next.js é planejado para uma etapa posterior.

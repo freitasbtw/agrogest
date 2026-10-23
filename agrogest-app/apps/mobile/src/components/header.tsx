@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -29,18 +29,15 @@ function greeting(): string {
 /** Topo das abas: título, estado da conexão (só quando foge do normal) e uma ação opcional. */
 export function AppHeader({ title, context = false, action }: { title: string; context?: boolean; action?: ReactNode }) {
   const app = useApp();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 480 || fontScale > 1.2;
   return (
     <View style={styles.wrap}>
-      <View style={styles.top}>
-        <AppText variant="largeTitle" accessibilityRole="header" style={styles.shrink} numberOfLines={1}>
+      <View style={[styles.top, compact && styles.topCompact]}>
+        <AppText variant="largeTitle" accessibilityRole="header" style={styles.shrink}>
           {title}
         </AppText>
-        <View style={styles.right}>
-          <ConnectionPill />
-          {action}
-          {app.visibleFarms.length > 0 ? <ActivityButton /> : null}
-          <NotificationBell />
-        </View>
+        <HeaderActions compact={compact} hasFarm={app.visibleFarms.length > 0} action={action} />
       </View>
       {context && app.visibleFarms.length > 0 ? <ContextSwitch size="small" /> : null}
     </View>
@@ -50,12 +47,14 @@ export function AppHeader({ title, context = false, action }: { title: string; c
 /** Topo do Início: logo, saudação e a fazenda atual em destaque. */
 export function HomeHeader() {
   const app = useApp();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 480 || fontScale > 1.2;
   const hasFarm = app.visibleFarms.length > 0;
   return (
     <View style={styles.wrap}>
-      <View style={styles.top}>
+      <View style={[styles.top, compact && styles.topCompact]}>
         <Logo height={26} />
-        <View style={styles.right}><ConnectionPill />{hasFarm ? <ActivityButton /> : null}<NotificationBell /></View>
+        <HeaderActions compact={compact} hasFarm={hasFarm} />
       </View>
       <View style={styles.homeText}>
         {/* Sem fazenda, a saudação é o título da tela. */}
@@ -63,6 +62,19 @@ export function HomeHeader() {
           {greeting()}, {firstName(app.user.name)}
         </AppText>
         {hasFarm ? <ContextSwitch size="large" /> : null}
+      </View>
+    </View>
+  );
+}
+
+function HeaderActions({ compact, hasFarm, action }: { compact: boolean; hasFarm: boolean; action?: ReactNode }) {
+  return (
+    <View style={[styles.right, compact && styles.rightCompact]}>
+      <ConnectionPill />
+      <View style={styles.actions}>
+        {action}
+        {hasFarm ? <ActivityButton /> : null}
+        <NotificationBell />
       </View>
     </View>
   );
@@ -138,6 +150,7 @@ export function ConnectionPill() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Conexão: ${state.label}. ${state.action}`}
+      accessibilityState={{ disabled: app.syncing }}
       disabled={app.syncing}
       onPress={() => {
         haptics.tap();
@@ -150,7 +163,7 @@ export function ConnectionPill() {
       ) : (
         <Icon name={app.online ? 'alert-circle-outline' : 'cloud-off-outline'} size={15} color={color} />
       )}
-      <AppText variant="label" style={{ color: state.tone === 'neutral' ? p.textMuted : p.text }}>
+      <AppText variant="label" style={[styles.shrink, { color: state.tone === 'neutral' ? p.textMuted : p.text }]}>
         {state.label}
       </AppText>
     </Pressable>
@@ -160,17 +173,22 @@ export function ConnectionPill() {
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
-  right: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  topCompact: { flexDirection: 'column', alignItems: 'stretch', gap: space.sm },
+  right: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 0 },
+  rightCompact: { flexWrap: 'wrap', justifyContent: 'space-between' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginLeft: 'auto' },
   shrink: { flexShrink: 1 },
   homeText: { gap: 2 },
-  context: { alignSelf: 'flex-start', maxWidth: '100%' },
+  context: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, justifyContent: 'center' },
   contextRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: space.md,
-    height: 32,
+    minHeight: 44,
+    maxWidth: '100%',
+    paddingVertical: space.sm,
     borderRadius: radius.pill,
   },
 });

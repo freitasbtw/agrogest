@@ -1,22 +1,19 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Chip, ChipRow } from '@/components/ui/controls';
-import { EmptyState, Group, Screen, Section } from '@/components/ui/layout';
-import { FadeIn, haptics } from '@/components/ui/motion';
+import { Chip, ChipRow } from '@/components/ui/controls';
+import { EmptyState, SectionListScreen, type ListSection } from '@/components/ui/layout';
+import { haptics } from '@/components/ui/motion';
 import { AppText, Avatar, Icon, type IconName } from '@/components/ui/text';
 import { activityDay, activityTime, describeActivity, type ActivityItem } from '@/domain/activity';
 import { firstName, useApp } from '@/state/app-state';
 import { space, toneColor, usePalette } from '@/theme';
 
-const PAGE = 60;
-
 /** Quem fez o quê nas fazendas do contexto, do mais recente para o mais antigo, agrupado por dia. */
 export default function AtividadeScreen() {
   const app = useApp();
   const [actor, setActor] = useState<string | null>(null);
-  const [limit, setLimit] = useState(PAGE);
   const { markActivitySeen } = app;
 
   // Abrir a tela marca tudo como visto (o ponto ao lado do sino some).
@@ -25,49 +22,55 @@ export default function AtividadeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const actors = [...new Map(app.activity.filter((a) => a.actorName).map((a) => [a.actorId, a.actorName!])).entries()];
-  const list = app.activity.filter((a) => actor === null || a.actorId === actor);
-  const shown = list.slice(0, limit);
-  const days = new Map<string, ActivityItem[]>();
-  for (const item of shown) {
-    const day = activityDay(item.at, app.today);
-    days.set(day, [...(days.get(day) ?? []), item]);
-  }
+  const actors = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const item of app.activity) {
+      if (item.actorName) names.set(item.actorId, item.actorName);
+    }
+    return [...names.entries()];
+  }, [app.activity]);
+  const selectedActor = actor !== null && actors.some(([id]) => id === actor) ? actor : null;
+  const sections = useMemo(() => {
+    const days = new Map<string, ListSection<ActivityItem> & { data: ActivityItem[] }>();
+    for (const item of app.activity) {
+      if (selectedActor !== null && item.actorId !== selectedActor) continue;
+      const day = activityDay(item.at, app.today);
+      let section = days.get(day);
+      if (!section) {
+        section = { key: day, title: day, data: [] };
+        days.set(day, section);
+      }
+      section.data.push(item);
+    }
+    return [...days.values()];
+  }, [app.activity, app.today, selectedActor]);
   const scope = app.contextFarm?.name ?? 'Todas as fazendas';
 
   return (
-    <Screen>
-      <AppText tone="muted">{`${scope} · o que cada pessoa fez, com data e hora.`}</AppText>
-      {actors.length > 1 ? (
-        <ChipRow>
-          <Chip label="Todos" selected={actor === null} onPress={() => setActor(null)} />
-          {actors.map(([id, name]) => (
-            <Chip key={id} label={id === app.user.id ? 'Você' : firstName(name)} selected={actor === id} onPress={() => setActor(id)} />
-          ))}
-        </ChipRow>
-      ) : null}
-
-      {list.length === 0 ? (
+    <SectionListScreen
+      resetKey={`${app.contextFarm?.id ?? 'todas'}:${selectedActor ?? 'todos'}`}
+      sections={sections}
+      keyExtractor={(item) => item.id}
+      renderItem={(item) => <ActivityRow item={item} />}
+      empty={
         <EmptyState
           icon="history"
           title="Nenhuma atividade ainda"
           message="Cadastros, mudanças de pasto, pesagens e aprovações aparecem aqui, com quem fez e quando."
         />
-      ) : (
-        [...days.entries()].map(([day, items], i) => (
-          <FadeIn key={day} index={Math.min(i, 4)}>
-            <Section title={day}>
-              <Group>
-                {items.map((item) => (
-                  <ActivityRow key={item.id} item={item} />
-                ))}
-              </Group>
-            </Section>
-          </FadeIn>
-        ))
-      )}
-      {list.length > shown.length ? <Button title="Mostrar mais" variant="secondary" onPress={() => setLimit((n) => n + PAGE)} /> : null}
-    </Screen>
+      }
+      header={<>
+        <AppText tone="muted">{`${scope} · o que cada pessoa fez, com data e hora.`}</AppText>
+        {actors.length > 1 ? (
+          <ChipRow>
+            <Chip label="Todos" selected={selectedActor === null} onPress={() => setActor(null)} />
+            {actors.map(([id, name]) => (
+              <Chip key={id} label={id === app.user.id ? 'Você' : firstName(name)} selected={selectedActor === id} onPress={() => setActor(id)} />
+            ))}
+          </ChipRow>
+        ) : null}
+      </>}
+    />
   );
 }
 

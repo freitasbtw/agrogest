@@ -2,6 +2,8 @@ import { saleGrossCents } from './cattle';
 import { addDays, daysBetween } from './dates';
 import {
   categoryOf,
+  indexInstallments,
+  installmentId,
   isCashAccount,
   movementSign,
   SETTLING,
@@ -189,13 +191,14 @@ export function cashLines(book: FinanceBook, period?: Period): CashLine[] {
   const cash = new Set(book.accounts.filter(isCashAccount).map((a) => a.id));
   const card = new Set(book.accounts.filter((a) => !isCashAccount(a)).map((a) => a.id));
   const lines: CashLine[] = [];
+  const viewsById = indexInstallments(book.views);
   for (const p of book.payments) {
     if (!statuses.includes(p.status) || !p.accountId || !cash.has(p.accountId) || !book.operationIds.has(p.operationId)) continue;
     if (period && !within(p.paidAt, period)) continue;
     const sign = p.direction === 'receber' ? 1 : -1;
     let kept = 0;
     p.items.forEach((item, i) => {
-      const view = book.views.find((v) => v.entryId === item.entryId && v.index === item.index);
+      const view = viewsById.get(installmentId(item.entryId, item.index));
       if (view && !book.farmIds.has(view.farmId)) return;
       kept++;
       const group = view ? obligationGroup(view, book.categories) : 'custos';
@@ -412,6 +415,14 @@ export function buildDre(book: FinanceBook, period: Period): Dre {
   const statuses = book.statuses ?? SETTLING;
   const inScope = (e: Pick<Entry, 'farmId' | 'operationId'>) => book.farmIds.has(e.farmId) && book.operationIds.has(e.operationId);
   const approved = book.entries.filter((e) => e.status === 'aprovado' && inScope(e) && within(e.occurredAt, period));
+  const viewsById = indexInstallments(book.views);
+  const viewsByRenegotiation = new Map<string, InstallmentView[]>();
+  for (const view of book.views) {
+    if (!view.renegotiatedBy) continue;
+    const originals = viewsByRenegotiation.get(view.renegotiatedBy) ?? [];
+    originals.push(view);
+    viewsByRenegotiation.set(view.renegotiatedBy, originals);
+  }
   const byNature = new Map<CategoryNature, Map<string, number>>();
   const addNature = (nature: CategoryNature, name: string, cents: number) => {
     const inner = byNature.get(nature) ?? new Map<string, number>();
@@ -456,7 +467,8 @@ export function buildDre(book: FinanceBook, period: Period): Dre {
   let paymentExtras = 0;
   for (const p of book.payments) {
     if (!statuses.includes(p.status) || !book.operationIds.has(p.operationId) || !within(p.paidAt, period)) continue;
-    const first = book.views.find((v) => v.entryId === p.items[0]?.entryId && v.index === p.items[0]?.index);
+    const item = p.items[0];
+    const first = item ? viewsById.get(installmentId(item.entryId, item.index)) : undefined;
     if (first && !book.farmIds.has(first.farmId)) continue;
     const extras = p.interestCents + p.fineCents - p.discountCents;
     paymentExtras += p.direction === 'pagar' ? -extras : extras;
@@ -464,7 +476,7 @@ export function buildDre(book: FinanceBook, period: Period): Dre {
   let renegotiation = 0;
   for (const r of book.renegotiations) {
     if (!statuses.includes(r.status) || !book.operationIds.has(r.operationId) || !within(r.createdAt.slice(0, 10), period)) continue;
-    const originals = book.views.filter((v) => v.renegotiatedBy === r.id);
+    const originals = viewsByRenegotiation.get(r.id) ?? [];
     if (originals.length === 0 || !book.farmIds.has(originals[0].farmId)) continue;
     const open = originals.reduce((acc, v) => acc + (v.originalCents ?? v.cents) - v.cents, 0);
     const delta = r.installments.reduce((acc, i) => acc + i.cents, 0) - open;

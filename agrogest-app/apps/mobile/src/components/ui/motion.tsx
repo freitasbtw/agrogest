@@ -63,6 +63,8 @@ export function PressableScale({
   containerStyle,
   scaleTo = 0.97,
   onPress,
+  onPressIn,
+  onPressOut,
   disabled,
   disabledOpacity = 0.4,
   ...rest
@@ -87,11 +89,13 @@ export function PressableScale({
         haptics.tap();
         onPress?.(e);
       }}
-      onPressIn={() => {
+      onPressIn={(event) => {
         if (motion) scale.set(withTiming(scaleTo, { duration: 90 }));
+        onPressIn?.(event);
       }}
-      onPressOut={() => {
-        if (motion) scale.set(withSpring(1, { damping: 14, stiffness: 260 }));
+      onPressOut={(event) => {
+        scale.set(motion ? withSpring(1, { damping: 14, stiffness: 260 }) : 1);
+        onPressOut?.(event);
       }}>
       <Animated.View style={[style, animated, disabled && { opacity: disabledOpacity }]}>{children}</Animated.View>
     </Pressable>

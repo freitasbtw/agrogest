@@ -13,7 +13,7 @@ const { monthlyInstallments } = await import('../apps/mobile/src/domain/allocati
 const { obligations } = await import('../apps/mobile/src/domain/finance.ts');
 const { requiresApproval, approvalBlockReason } = await import('../apps/mobile/src/domain/approval.ts');
 const {
-  stockLedger, stockConflict, costEntries, consumptionTargets, headsOn, headDays, stockPositions, toControlUnits, supplyErrors, formatQty,
+  stockLedger, stockConflict, costEntries, consumptionTargets, headsOn, weightOn, headDays, stockPositions, toControlUnits, supplyErrors, formatQty,
 } = stock;
 
 const salt = { id: 's1', operationId: 'o1', name: 'Sal mineral', kind: 'sal_mineral', unit: 'saco', conversions: [{ unit: 't', factor: 40 }], minQuantity: 50, active: true, createdAt: '2026-01-01' };
@@ -152,6 +152,56 @@ test('stock positions: balance, value, average cost, days left from the last 30 
   assert.equal(pos.available, 65);
   assert.equal(pos.low, false);
   assert.equal(stockPositions([{ ...salt, minQuantity: 70 }], [truck, ...used], ['f1'], '2026-10-20')[0].low, true);
+});
+
+test('head-days include both endpoints, stop on the transfer date and honor same-day approved changes', () => {
+  const origin = lot('origin', 10, '2024-02-28', { transfer: { outgoing: { at: '2024-03-03' } } });
+  const events = [
+    entry('mortalidade', { lotId: origin.id, heads: 1 }, { occurredAt: '2024-02-29', createdAt: '2024-03-01T08:00:00Z' }),
+    entry('venda', { lotId: origin.id, heads: 3 }, { occurredAt: '2024-02-29', createdAt: '2024-03-01T09:00:00Z' }),
+    entry('mortalidade', { lotId: origin.id, heads: 4 }, { occurredAt: '2024-03-01', status: 'aguardando_aprovacao' }),
+    entry('mortalidade', { lotId: origin.id, heads: 3 }, { occurredAt: '2024-03-02', status: 'rejeitado' }),
+    entry('mortalidade', { lotId: 'another', heads: 8 }, { occurredAt: '2024-03-01' }),
+    entry('pesagem', { lotId: origin.id, avgWeightKg: 250 }, { occurredAt: '2024-03-01' }),
+  ];
+  assert.equal(headDays(origin, events, '2024-02-27', '2024-03-04'), 10 + 6 + 6 + 6);
+  assert.equal(headDays(origin, events, '2024-02-29', '2024-02-29'), 6);
+  assert.equal(headDays(origin, events, '2024-03-03', '2024-03-04'), 0);
+  assert.equal(headDays(origin, events, '2024-03-02', '2024-03-01'), 0);
+  assert.equal(headsOn(origin, events, '2024-03-03'), 0);
+  assert.equal(weightOn(origin, events, '2024-03-03'), 250);
+  assert.equal(weightOn(origin, events, '2024-02-27'), 0);
+});
+
+test('historical allocation matches chronological lot reconstruction across dates, statuses and weight ties', async () => {
+  const { addDays } = await import('../apps/mobile/src/domain/dates.ts');
+  const lots = [lot('first', 25, '2026-09-01'), lot('late', 12, '2026-09-10'),
+    lot('moved', 20, '2026-09-01', { transfer: { outgoing: { at: '2026-09-22' } } })];
+  const events = lots.flatMap((l, i) => [
+    entry('mortalidade', { lotId: l.id, heads: i + 1 }, { occurredAt: '2026-09-11' }),
+    entry('venda', { lotId: l.id, heads: 4, carcassKg: 800, pricePerArrobaCents: 30000, deductionsCents: 100 }, { occurredAt: '2026-09-15' }),
+    entry('pesagem', { lotId: l.id, avgWeightKg: 220, method: 'medido', headsWeighed: 5 }, { occurredAt: '2026-09-16', createdAt: '2026-09-16T08:00:00Z' }),
+    entry('pesagem', { lotId: l.id, avgWeightKg: 230, method: 'estimado', headsWeighed: 5 }, { occurredAt: '2026-09-16', createdAt: '2026-09-16T08:00:00Z' }),
+    entry('mortalidade', { lotId: l.id, heads: 2 }, { occurredAt: '2026-09-17', status: 'conflito' }),
+    entry('pesagem', { lotId: l.id, avgWeightKg: 300 }, { occurredAt: '2026-09-18', status: 'aguardando_envio' }),
+    entry('mortalidade', { lotId: l.id, heads: 2 }, { occurredAt: '2026-10-01' }),
+  ]).reverse();
+  const serialized = JSON.stringify({ lots, events });
+  const legacy = (l, date) => date < l.purchasedAt ? { headsCurrent: 0, lastWeighing: { kg: 0 } }
+    : summarizeLot(l, events.filter((e) => e.occurredAt <= date), 0, date);
+  for (const l of lots) {
+    for (let end = '2026-08-30'; end <= '2026-10-02'; end = addDays(end, 1)) {
+      const summary = legacy(l, end);
+      assert.equal(headsOn(l, events, end), summary.headsCurrent, `${l.id} heads ${end}`);
+      assert.equal(weightOn(l, events, end), summary.lastWeighing.kg, `${l.id} weight ${end}`);
+      let expected = 0;
+      for (let day = '2026-08-30'; day <= end; day = addDays(day, 1)) expected += legacy(l, day).headsCurrent;
+      assert.equal(headDays(l, events, '2026-08-30', end), expected, `${l.id} head-days ${end}`);
+    }
+  }
+  const expectedTargets = lots.map((l) => ({ lotId: l.id, basis: Math.round(legacy(l, '2026-09-20').headsCurrent * legacy(l, '2026-09-20').lastWeighing.kg) }));
+  assert.deepEqual(consumptionTargets(lots, events, 'peso', '2026-09-20', null, {}).targets, expectedTargets);
+  assert.equal(JSON.stringify({ lots, events }), serialized);
 });
 
 test('supply validation and quantity formatting', () => {

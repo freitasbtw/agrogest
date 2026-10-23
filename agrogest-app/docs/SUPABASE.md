@@ -17,7 +17,7 @@ Esta integração pertence ao aplicativo em `apps/mobile`. O projeto e as tabela
 ## Configurar
 
 1. Criar um projeto Supabase dedicado ao novo AgroGest, na organização escolhida pelo usuário.
-2. Aplicar `supabase/migrations/20261018222440_agrogest_foundation.sql` nesse projeto novo. Não aplicar no banco do legado ou no Noude.
+2. Em um projeto vazio, aplicar **todas** as migrations de `supabase/migrations/` em ordem de versão, começando por `20261018222440_agrogest_foundation.sql`. Só a fundação não inclui os comandos de pastos, estoque e financeiro usados pelo app atual. Em projeto existente, conferir o histórico remoto e aplicar somente as pendentes. Não aplicar no banco do legado ou no Noude.
 3. Copiar `apps/mobile/.env.example` para `.env.local` e preencher a URL e a chave **publicável**. Nunca usar chave secreta/service role no aplicativo.
 4. Configurar o Auth com senha mínima de 8 caracteres e confirmação de e-mail habilitada. Adicionar as URLs de retorno do aplicativo à lista autorizada. A função `authRedirect()` usa `Linking.createURL('/auth/callback')` para respeitar Expo Go, build próprio e web.
 5. Para build próprio, autorizar `agrogest://auth/callback` e `agrogest:///auth/callback`. Para web local, autorizar `http://localhost:8081/auth/callback` e `http://127.0.0.1:8081/auth/callback`. Em Expo Go, autorizar o endereço `exp://…/--/auth/callback` da sessão atual; links mudam quando o servidor/túnel muda. Evitar curingas amplos na distribuição final.

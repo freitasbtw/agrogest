@@ -248,6 +248,16 @@ export function installmentId(entryId: string, index: number): string {
   return `${entryId}:${index}`;
 }
 
+/** Índice de leitura por origem/parcela, preservando a primeira ocorrência como `find`. */
+export function indexInstallments<T extends Pick<Obligation, 'entryId' | 'index'>>(rows: readonly T[]): Map<string, T> {
+  const result = new Map<string, T>();
+  for (const row of rows) {
+    const id = installmentId(row.entryId, row.index);
+    if (!result.has(id)) result.set(id, row);
+  }
+  return result;
+}
+
 /** Valor a receber de uma venda: bruto pela arroba menos os descontos. */
 export function saleNetCents(payload: { carcassKg: number; pricePerArrobaCents: number; deductionsCents: number }): number {
   return saleGrossCents(payload.carcassKg, payload.pricePerArrobaCents) - payload.deductionsCents;

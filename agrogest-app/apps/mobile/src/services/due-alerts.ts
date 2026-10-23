@@ -62,7 +62,17 @@ function fireAt(alert: DueAlert): Date {
  * Deixa agendados exatamente os avisos pedidos: cancela os que não valem mais (parcela paga,
  * conta estornada, troca de conta) e agenda os novos. Avisos cuja hora já passou não voltam.
  */
-export async function syncDueAlerts(alerts: DueAlert[]): Promise<void> {
+let pendingSync: Promise<void> = Promise.resolve();
+
+export function syncDueAlerts(alerts: DueAlert[]): Promise<void> {
+  // A logout or account switch must reconcile after any older scheduling call.
+  // Otherwise a slow native call can recreate the previous account's alerts.
+  const work = pendingSync.catch(() => {}).then(() => reconcileDueAlerts(alerts));
+  pendingSync = work;
+  return work;
+}
+
+async function reconcileDueAlerts(alerts: DueAlert[]): Promise<void> {
   const Notifications = notifications();
   if (!Notifications) return;
   try {

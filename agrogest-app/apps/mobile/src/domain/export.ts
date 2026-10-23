@@ -1,5 +1,5 @@
 import { formatDate } from './dates';
-import { METHOD_LABEL, NATURE_LABEL, paymentTotal, STATE_LABEL, categoryOf } from './finance';
+import { METHOD_LABEL, NATURE_LABEL, paymentTotal, STATE_LABEL, categoryOf, indexInstallments, installmentId } from './finance';
 import { formatCents } from './format';
 import { GROUP_LABEL, buildDre, cashLines, resultToCashBridge, type FinanceBook, type Period } from './reports';
 import { MOVEMENT_LABEL } from './treasury';
@@ -92,6 +92,7 @@ export function dreSheet(book: FinanceBook, period: Period): Sheet {
  */
 export function accountantPackage(book: FinanceBook, period: Period, names: ExportNames): Sheet[] {
   const inPeriod = (d: string) => d >= period.from && d <= period.to;
+  const viewsById = indexInstallments(book.views);
   const entries = book.entries.filter(
     (e): e is Extract<Entry, { kind: 'despesa' | 'venda' | 'receita' | 'nota_fiscal' }> =>
       (e.kind === 'despesa' || e.kind === 'venda' || e.kind === 'receita' || e.kind === 'nota_fiscal') && book.farmIds.has(e.farmId) && inPeriod(e.occurredAt),
@@ -141,7 +142,7 @@ export function accountantPackage(book: FinanceBook, period: Period, names: Expo
       p.direction === 'pagar' ? 'Pagamento' : 'Recebimento',
       source,
       METHOD_LABEL[p.method],
-      p.items.map((i) => book.views.find((v) => v.entryId === i.entryId && v.index === i.index)?.title ?? i.entryId).join(' | '),
+      p.items.map((i) => viewsById.get(installmentId(i.entryId, i.index))?.title ?? i.entryId).join(' | '),
       money(p.items.reduce((acc, i) => acc + i.cents, 0)),
       money(p.interestCents),
       money(p.fineCents),

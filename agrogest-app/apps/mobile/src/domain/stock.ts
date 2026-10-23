@@ -1,7 +1,7 @@
 import { splitCents } from './allocation';
 import { addDays, daysBetween, formatDate } from './dates';
 import { formatNumber } from './format';
-import { summarizeLot } from './lot-metrics';
+import { byOccurrence } from './lot-metrics';
 import type {
   Allocation,
   AllocationCriterion,
@@ -275,24 +275,53 @@ export function costEntries(entries: Entry[]): Entry[] {
   });
 }
 
+type HerdChange = Extract<Entry, { kind: 'mortalidade' | 'venda' }>;
+
+function herdChanges(lotId: string, entries: Entry[], date: string): HerdChange[] {
+  return entries.filter((entry): entry is HerdChange =>
+    (entry.kind === 'mortalidade' || entry.kind === 'venda') && entry.status === 'aprovado'
+    && entry.payload.lotId === lotId && entry.occurredAt <= date).sort(byOccurrence);
+}
+
+function headsAfter(heads: number, entry: HerdChange): number {
+  return heads - (entry.kind === 'venda' ? Math.min(entry.payload.heads, heads) : entry.payload.heads);
+}
+
 /** Cabeças confirmadas do lote no fim do dia `date` (0 antes da entrada ou depois da transferência). */
 export function headsOn(lot: Lot, entries: Entry[], date: string): number {
-  if (date < lot.purchasedAt) return 0;
-  const until = entries.filter((e) => e.occurredAt <= date);
-  return summarizeLot(lot, until, 0, date).headsCurrent;
+  if (date < lot.purchasedAt || (lot.transfer?.outgoing && lot.transfer.outgoing.at <= date)) return 0;
+  return herdChanges(lot.id, entries, date).reduce(headsAfter, lot.headsPurchased);
 }
 
 /** Peso médio do lote na data, pela última pesagem até ela. */
 export function weightOn(lot: Lot, entries: Entry[], date: string): number {
   if (date < lot.purchasedAt) return 0;
-  return summarizeLot(lot, entries.filter((e) => e.occurredAt <= date), 0, date).lastWeighing.kg;
+  let last: Extract<Entry, { kind: 'pesagem' }> | undefined;
+  for (const entry of entries) {
+    if (entry.kind !== 'pesagem' || entry.status !== 'aprovado' || entry.payload.lotId !== lot.id || entry.occurredAt > date) continue;
+    if (!last || byOccurrence(last, entry) <= 0) last = entry;
+  }
+  return last?.payload.avgWeightKg ?? lot.entryWeightKg;
 }
 
 /** Cabeça-dia do lote no período [start, end], contando os dois dias. */
 export function headDays(lot: Lot, entries: Entry[], start: string, end: string): number {
+  let cursor = start > lot.purchasedAt ? start : lot.purchasedAt;
+  const outgoing = lot.transfer?.outgoing;
+  const lastDay = outgoing && outgoing.at <= end ? addDays(outgoing.at, -1) : end;
+  if (cursor > lastDay) return 0;
+  let heads = lot.headsPurchased;
   let total = 0;
-  for (let day = start; day <= end; day = addDays(day, 1)) total += headsOn(lot, entries, day);
-  return total;
+  // O efetivo muda no próprio dia da venda/mortalidade. Integra os trechos entre eventos,
+  // em vez de reconstruir todo o lote para cada dia do período.
+  for (const entry of herdChanges(lot.id, entries, lastDay)) {
+    if (entry.occurredAt > cursor) {
+      total += heads * daysBetween(cursor, entry.occurredAt);
+      cursor = entry.occurredAt;
+    }
+    heads = headsAfter(heads, entry);
+  }
+  return total + heads * (daysBetween(cursor, lastDay) + 1);
 }
 
 export const MAX_PERIOD_DAYS = 92;
@@ -312,11 +341,21 @@ export function consumptionTargets(
   if (periodStart && (periodStart > date || daysBetween(periodStart, date) >= MAX_PERIOD_DAYS)) {
     return { targets: [], error: `O período precisa começar antes do fim e ter até ${MAX_PERIOD_DAYS} dias.` };
   }
+  const byLot = new Map<string, Entry[]>();
+  if (criterion !== 'manual') {
+    for (const entry of entries) {
+      if (entry.status !== 'aprovado' || entry.occurredAt > date || (entry.kind !== 'mortalidade' && entry.kind !== 'venda' && entry.kind !== 'pesagem')) continue;
+      const related = byLot.get(entry.payload.lotId) ?? [];
+      related.push(entry);
+      byLot.set(entry.payload.lotId, related);
+    }
+  }
   const targets = lots
     .map((lot) => {
       if (criterion === 'manual') return { lotId: lot.id, basis: manualPct[lot.id] ?? 0 };
-      const heads = periodStart ? headDays(lot, entries, periodStart, date) : headsOn(lot, entries, date);
-      const basis = criterion === 'peso' ? Math.round(heads * weightOn(lot, entries, date)) : heads;
+      const related = byLot.get(lot.id) ?? [];
+      const heads = periodStart ? headDays(lot, related, periodStart, date) : headsOn(lot, related, date);
+      const basis = criterion === 'peso' ? Math.round(heads * weightOn(lot, related, date)) : heads;
       return { lotId: lot.id, basis };
     })
     .filter((t) => t.basis > 0);

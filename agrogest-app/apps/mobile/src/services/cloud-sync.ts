@@ -34,6 +34,12 @@ export async function queuedCommands(db: SQLiteDatabase): Promise<CloudCommand[]
   return rows.map((row) => ({ ...row, payload: JSON.parse(row.payload) }));
 }
 
+/** Badge and emptiness checks do not need to read or parse every queued payload. */
+export async function queuedCommandCount(db: SQLiteDatabase): Promise<number> {
+  const row = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM cloud_outbox');
+  return row?.count ?? 0;
+}
+
 export async function enqueue(db: SQLiteDatabase, kind: CloudCommandKind, payload: Record<string, unknown>) {
   const id = randomUUID();
   await db.runAsync('INSERT INTO cloud_outbox (id, kind, payload, created_at) VALUES (?, ?, ?, ?)', [id, kind, JSON.stringify(payload), nowISO()]);
@@ -91,7 +97,7 @@ async function performSync(db: SQLiteDatabase, accountId: string) {
           });
         }
       }
-      return { pending: (await queuedCommands(db)).length, error: message };
+      return { pending: await queuedCommandCount(db), error: message };
     }
     // Commit acknowledgement and revision together. A crash before this point
     // replays the same command ID, which the server returns without new effects.
@@ -108,7 +114,8 @@ async function performSync(db: SQLiteDatabase, accountId: string) {
     });
   }
   // Do not overwrite optimistic data added while the network request was in flight.
-  if ((await queuedCommands(db)).length > 0) return { pending: (await queuedCommands(db)).length, error: null };
+  const pending = await queuedCommandCount(db);
+  if (pending > 0) return { pending, error: null };
   const token = await cloudToken(accountId);
   const { data, error } = await client.rpc('agrogest_workspace').setHeader('Authorization', `Bearer ${token}`);
   if (error) return { pending: 0, error: cloudError(error) };
@@ -116,9 +123,9 @@ async function performSync(db: SQLiteDatabase, accountId: string) {
   if (!workspace || !Array.isArray(workspace.users) || !Array.isArray(workspace.entries)) throw new Error('Resposta inválida do servidor.');
   await cloudTransaction(db, async () => {
     // Recheck inside the SQLite transaction: local writes are serialized too.
-    if ((await queuedCommands(db)).length > 0) return;
+    if (await queuedCommandCount(db) > 0) return;
     await repo.replaceCloudSnapshot(db, workspace);
     await repo.setSetting(db, 'lastSyncAt', nowISO());
   });
-  return { pending: (await queuedCommands(db)).length, error: null };
+  return { pending: await queuedCommandCount(db), error: null };
 }

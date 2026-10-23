@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { daysBetween, formatDateShort } from '@/domain/dates';
 import { formatCents, formatNumber } from '@/domain/format';
@@ -84,6 +84,8 @@ export const STALE_WEIGHING_DAYS = 30;
 export function LotRow({ summary }: { summary: LotSummary }) {
   const app = useApp();
   const p = usePalette();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 480 || fontScale > 1.2;
   const { lot } = summary;
   const active = summary.headsCurrent > 0;
   const idle = daysBetween(summary.lastWeighing.date, app.today);
@@ -98,8 +100,8 @@ export function LotRow({ summary }: { summary: LotSummary }) {
       }
       accessibilityLabel={`Origem ${lot.code}, ${lot.category.toLowerCase()}, ${summary.headsCurrent} cabeças${stale ? ', pesagem atrasada' : ''}`}
       title={
-        <View style={styles.titleRow}>
-          <AppText variant="bodyStrong" numberOfLines={1} style={styles.shrink}>
+        <View style={[styles.titleRow, compact && styles.lotTitleCompact]}>
+          <AppText variant="bodyStrong" style={styles.shrink}>
             Origem {lot.code}
           </AppText>
           {stale ? <Badge label={`Pesar · ${idle} d`} tone="warning" /> : null}
@@ -137,6 +139,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lotTitleCompact: { flexDirection: 'column', alignItems: 'flex-start', gap: 4 },
   sub: { gap: 3, marginTop: 1 },
   right: { alignItems: 'flex-end' },
   lotIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 3 },

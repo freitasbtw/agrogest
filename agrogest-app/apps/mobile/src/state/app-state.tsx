@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import NetInfo from '@react-native-community/netinfo';
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ReduceMotionContext } from '@/components/ui/motion';
 import * as repo from '@/db/repo';
@@ -95,8 +95,9 @@ import {
   type WorkflowContext,
 } from '@/domain/workflow';
 import { SAMPLE_EXTRACTION } from '@/services/nf-extraction';
-import { cloudTransaction, enqueue, queuedCommands, syncCloud, type CloudCommandKind } from '@/services/cloud-sync';
+import { cloudTransaction, enqueue, queuedCommandCount, queuedCommands, syncCloud, type CloudCommandKind } from '@/services/cloud-sync';
 import { cloudTask } from '@/services/cloud-task';
+import { watchCloudSync } from '@/services/sync-lifecycle';
 import { authError, cloudEnabled, cloudToken, requireSupabase } from '@/services/supabase';
 import { authRedirect, useAuth } from '@/state/auth-state';
 import { selectWorkspace } from '@/state/workspace-selectors';
@@ -350,8 +351,6 @@ export function useApp(): AppContextValue {
   return value;
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 export function AppStateProvider({ children, onReady }: { children: ReactNode; onReady?: () => void }) {
   const db = useSQLiteContext();
   const auth = useAuth();
@@ -361,6 +360,9 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   const [transition, setTransition] = useState<ContextTransition | null>(null);
   const transitionSequence = useRef(0);
   const reloadSequence = useRef(0);
+  const mounted = useRef(true);
+  const runningSync = useRef<Promise<void> | null>(null);
+  const networkAvailableRef = useRef(true);
   const [networkAvailable, setNetworkAvailable] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [pendingCommands, setPendingCommands] = useState(0);
@@ -368,61 +370,73 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   const [loadError, setLoadError] = useState(false);
 
   const cloudUser = auth.session?.user;
+  const cloudUserId = cloudUser?.id;
+  const cloudEmail = cloudUser?.email ?? null;
+  const cloudName = typeof cloudUser?.user_metadata?.name === 'string' ? cloudUser.user_metadata.name : nameFromEmail(cloudEmail ?? '');
   const ready = snapshot !== null;
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const reload = useCallback(async () => {
     const sequence = ++reloadSequence.current;
     const next = cloudEnabled ? await cloudTransaction(db, () => repo.loadSnapshot(db)) : await repo.loadSnapshot(db);
-    if (sequence === reloadSequence.current) setSnapshot(next);
+    if (mounted.current && sequence === reloadSequence.current) setSnapshot(next);
   }, [db]);
-  const cloudUserId = cloudUser?.id;
-  const syncConnected = useCallback(async () => {
-    if (!cloudUserId || !networkAvailable) return;
-    setSyncing(true);
-    try {
-      const result = await syncCloud(db, cloudUserId);
-      setPendingCommands(result.pending);
-      setSyncError(result.error);
-      await reload();
-    } catch {
-      setSyncError('Não foi possível sincronizar. Seus registros continuam salvos neste aparelho.');
-    } finally { setSyncing(false); }
-  }, [cloudUserId, db, networkAvailable, reload]);
+  const syncConnected = useCallback((): Promise<void> => {
+    if (runningSync.current) return runningSync.current;
+    if (!mounted.current || !cloudUserId || !networkAvailableRef.current) return Promise.resolve();
+    const work = (async () => {
+      setSyncing(true);
+      try {
+        const result = await syncCloud(db, cloudUserId);
+        if (!mounted.current) return;
+        setPendingCommands(result.pending);
+        setSyncError(result.error);
+        await reload();
+      } catch {
+        if (mounted.current) setSyncError('Não foi possível sincronizar. Seus registros continuam salvos neste aparelho.');
+      } finally {
+        runningSync.current = null;
+        if (mounted.current) setSyncing(false);
+      }
+    })();
+    runningSync.current = work;
+    return work;
+  }, [cloudUserId, db, reload]);
 
   useEffect(() => {
     if (!cloudEnabled || !cloudUserId || !ready) return;
-    const unsubscribe = NetInfo.addEventListener((state) => {
-      const available = state.isConnected !== false && state.isInternetReachable !== false;
+    return watchCloudSync(syncConnected, (available) => {
+      networkAvailableRef.current = available;
       setNetworkAvailable(available);
-      if (available) void syncConnected();
     });
-    const foreground = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void syncConnected();
-    });
-    const timer = setInterval(() => { void syncConnected(); }, 30000);
-    return () => { unsubscribe(); foreground.remove(); clearInterval(timer); };
   }, [cloudUserId, ready, syncConnected]);
 
   useEffect(() => {
     let active = true;
     const load = async () => {
-      if (cloudEnabled && cloudUser) {
-        await repo.insertUser(db, { id: cloudUser.id, email: cloudUser.email ?? null,
-          name: typeof cloudUser.user_metadata?.name === 'string' ? cloudUser.user_metadata.name : nameFromEmail(cloudUser.email ?? '') });
-        await repo.setSetting(db, 'accountId', cloudUser.id);
-        await repo.setSetting(db, 'currentUserId', cloudUser.id);
-        setPendingCommands((await queuedCommands(db)).length);
-      }
-      return repo.loadSnapshot(db);
+      setLoadError(false);
+      const read = async () => {
+        if (cloudEnabled && cloudUserId) {
+          await repo.insertUser(db, { id: cloudUserId, email: cloudEmail, name: cloudName });
+          await repo.setSetting(db, 'accountId', cloudUserId);
+          await repo.setSetting(db, 'currentUserId', cloudUserId);
+        }
+        return { snapshot: await repo.loadSnapshot(db), pending: cloudEnabled ? await queuedCommandCount(db) : 0 };
+      };
+      return cloudEnabled ? cloudTransaction(db, read) : read();
     };
     void load().then((loaded) => {
       if (!active) return;
-      setSnapshot(loaded);
+      setSnapshot(loaded.snapshot);
+      setPendingCommands(loaded.pending);
       onReady?.();
     }).catch(() => {
       if (active) { setLoadError(true); onReady?.(); }
     });
     return () => { active = false; };
-  }, [db, onReady, cloudUser, loadAttempt]);
+  }, [db, onReady, cloudUserId, cloudEmail, cloudName, loadAttempt]);
 
   const today = todayISO();
   const workspace = useMemo(() => {
@@ -550,12 +564,12 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       return;
     }
     setSyncing(true);
-    await wait(1200);
-    const changed = syncAll(workflowContext(), () => SAMPLE_EXTRACTION);
-    for (const entry of changed) await repo.saveEntry(db, entry);
-    await repo.setSetting(db, 'lastSyncAt', nowISO());
-    await reload();
-    setSyncing(false);
+    try {
+      const changed = syncAll(workflowContext(), () => SAMPLE_EXTRACTION);
+      for (const entry of changed) await repo.saveEntry(db, entry);
+      await repo.setSetting(db, 'lastSyncAt', nowISO());
+      await reload();
+    } finally { setSyncing(false); }
   };
 
   const persistCloud = async (kind: CloudCommandKind, payload: Record<string, unknown>, write?: () => Promise<void>) => {
@@ -563,7 +577,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await write?.();
       await enqueue(db, kind, payload);
     });
-    setPendingCommands((await queuedCommands(db)).length);
+    setPendingCommands(await queuedCommandCount(db));
     await reload();
     await runSync();
   };
@@ -783,7 +797,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
             await enqueue(db, 'register_movement', payload);
           }
         });
-        setPendingCommands((await queuedCommands(db)).length);
+        setPendingCommands(await queuedCommandCount(db));
         await reload();
         await runSync();
         return financing;
@@ -909,7 +923,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
               counterparty: t.counterparty, categoryId: t.categoryId, occurredAt: t.occurredAt, installments: t.installments, importKey: t.importKey })) });
           }
         });
-        setPendingCommands((await queuedCommands(db)).length);
+        setPendingCommands(await queuedCommandCount(db));
         await reload();
         await runSync();
       } else {
@@ -1250,7 +1264,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       if (!cloudEnabled) return cacheConfirmed(prepared);
       if (!online) throw new Error('Conecte-se à internet para confirmar a transferência.');
       return cloudTask(db, async () => {
-        if ((await queuedCommands(db)).length > 0) throw new Error('Sincronize os registros pendentes antes de transferir.');
+        if (await queuedCommandCount(db) > 0) throw new Error('Sincronize os registros pendentes antes de transferir.');
         const token = await cloudToken(user.id);
         const { data, error } = await requireSupabase().rpc('agrogest_command', { command_id: input.commandId, kind: 'transfer_lot', payload: {
           ...input, id: lotId, operationId: source.operationId, sourceFarmId: source.id,
@@ -1620,7 +1634,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
             await enqueue(db, 'register_payment', payload);
           }
         });
-        setPendingCommands((await queuedCommands(db)).length);
+        setPendingCommands(await queuedCommandCount(db));
         await reload();
         await runSync();
         return;
@@ -1811,7 +1825,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     },
     wipeDevice: async () => {
       if (cloudEnabled) {
-        if ((await queuedCommands(db)).length > 0) throw new Error('Sincronize os registros pendentes antes de limpar este aparelho.');
+        if (await queuedCommandCount(db) > 0) throw new Error('Sincronize os registros pendentes antes de limpar este aparelho.');
         await wipeDatabase(db);
         const { error } = await requireSupabase().auth.signOut({ scope: 'local' });
         if (error) throw authError(error);

@@ -7,12 +7,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import '../global.css';
 import { ContextTransition } from '@/components/context-transition';
+import { DatabaseBoundary } from '@/components/database-boundary';
 import { DueAlertsScheduler } from '@/components/due-alerts-scheduler';
 import { GluestackUIProvider } from '@/components/gluestack/gluestack-ui-provider';
 import { AnimatedSplash } from '@/components/splash';
 import { KeyboardEnvironment } from '@/components/ui/keyboard';
 import { MotionEnvironmentProvider, useMotion } from '@/components/ui/motion';
-import { migrate } from '@/db/schema';
+import { initializeDatabase } from '@/services/database-recovery';
 import { cloudEnabled } from '@/services/supabase';
 import { AppStateProvider, useApp } from '@/state/app-state';
 import { AuthProvider, useAuth } from '@/state/auth-state';
@@ -58,6 +59,15 @@ function AppShell() {
   };
   const markReady = useCallback(() => setReady(true), []);
   const finishSplash = useCallback(() => setSplashDone(true), []);
+  const showDatabaseError = useCallback(() => {
+    setReady(true);
+    setSplashDone(true);
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+  const retryDatabase = useCallback(() => {
+    setReady(false);
+    setSplashDone(false);
+  }, []);
 
   if (!auth.ready) return <AnimatedSplash ready={false} onDone={finishSplash} />;
   const databaseName = cloudEnabled ? `agrogest-cloud-${auth.session?.user.id ?? 'signed-out'}.db` : 'agrogest-prototipo.db';
@@ -66,13 +76,15 @@ function AppShell() {
     <GluestackUIProvider mode={dark ? 'dark' : 'light'}>
       <ThemeProvider value={theme}>
         <StatusBar style={dark ? 'light' : 'dark'} />
-        <SQLiteProvider key={databaseName} databaseName={databaseName} onInit={migrate}>
-          <AppStateProvider onReady={markReady}>
-            <RootStack />
-            <ContextTransition />
-            <DueAlertsScheduler />
-          </AppStateProvider>
-        </SQLiteProvider>
+        <DatabaseBoundary key={databaseName} onError={showDatabaseError} onRetry={retryDatabase}>
+          <SQLiteProvider databaseName={databaseName} onInit={initializeDatabase}>
+            <AppStateProvider onReady={markReady}>
+              <RootStack />
+              <ContextTransition />
+              <DueAlertsScheduler />
+            </AppStateProvider>
+          </SQLiteProvider>
+        </DatabaseBoundary>
         {splashDone ? null : <AnimatedSplash ready={ready} onDone={finishSplash} />}
       </ThemeProvider>
     </GluestackUIProvider>

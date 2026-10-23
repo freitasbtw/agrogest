@@ -290,6 +290,44 @@ test('bank statements: OFX and CSV lines, match suggestions and already imported
   assert.equal(bank.suggestMatches(parsed.lines, views, [payment([], { proof: 'ABC123' })])[0].imported, true);
 });
 
+test('bank matching keeps direction, exact open amount, ten-day limits and stable order for ties', () => {
+  const base = installmentViews([despesa(1000, [{ dueDate: '2026-10-15', cents: 1000 }])], [], today)[0];
+  const view = (id, changes = {}) => ({ ...base, id, entryId: id, ...changes });
+  const views = [view('later', { dueDate: '2026-10-17' }), view('earlier', { dueDate: '2026-10-13' }),
+    view('same'), view('limit', { dueDate: '2026-10-25' }), view('far', { dueDate: '2026-10-26' }),
+    view('receipt', { direction: 'receber' }), view('card', { source: 'fatura' }),
+    view('partial', { openCents: 999 }), view('settled', { openCents: 0 })];
+  const lines = [{ id: 'out', date: '2026-10-15', cents: -1000, description: 'Saída' },
+    { id: 'in', date: '2026-10-15', cents: 1000, description: 'Entrada' },
+    { id: 'unknown', date: '2026-10-15', cents: -888, description: 'Outro valor' }];
+  const before = JSON.stringify({ lines, views });
+  const suggestions = bank.suggestMatches(lines, views, [payment([], { proof: 'out', status: 'estornado' }), payment([], { proof: 'in', status: 'descartado' })]);
+  assert.deepEqual(suggestions.map((s) => s.candidates.map((v) => v.id)), [['same', 'later', 'earlier', 'limit'], ['receipt'], []]);
+  assert.deepEqual(suggestions.map((s) => s.imported), [true, false, false]);
+  assert.equal(JSON.stringify({ lines, views }), before);
+});
+
+test('report and export installment lookups keep indexes, first references and farm filters', () => {
+  const expense = despesa(2000, [{ dueDate: today, cents: 1000 }, { dueDate: today, cents: 1000 }], { id: 'expense', title: 'Primeira parcela' });
+  const views = installmentViews([expense], [], today);
+  views[1] = { ...views[1], title: 'Segunda parcela', farmId: 'f2' };
+  const duplicate = { ...views[0], title: 'Referência duplicada', farmId: 'f2' };
+  const indexed = finance.indexInstallments([views[0], duplicate, views[1]]);
+  assert.equal(indexed.size, 2);
+  assert.strictEqual(indexed.get(finance.installmentId(expense.id, 0)), views[0]);
+  assert.strictEqual(indexed.get(finance.installmentId(expense.id, 1)), views[1]);
+  const p = payment([{ entryId: expense.id, index: 0, cents: 100 }, { entryId: expense.id, index: 1, cents: 200 }, { entryId: 'missing', index: 0, cents: 300 }], { interestCents: 10 });
+  const b = book({ entries: [expense], payments: [p], views: [views[0], duplicate, views[1]] });
+  const period = { from: '2026-10-01', to: '2026-10-31' };
+  const before = JSON.stringify(b);
+  const lines = reports.cashLines(b, period);
+  assert.deepEqual(lines.map((l) => [l.description, l.cents]), [['Primeira parcela', -100], ['Parcela', -300], ['Juros e multa', -10]]);
+  assert.equal(reports.buildDre(b, period).financialResultCents, -10);
+  const sheets = exporter.accountantPackage(b, period, { user: (id) => id, account: (id) => id ?? '', farm: (id) => id });
+  assert.equal(sheets.find((s) => s.name === 'Baixas').rows[1][4], 'Primeira parcela | Segunda parcela | missing');
+  assert.equal(JSON.stringify(b), before);
+});
+
 test('spreadsheet import: titles with stable keys, opening balances and line errors', () => {
   const { rows, errors } = sheet.parseSheet(sheet.SHEET_TEMPLATE + '\npagar;;X;01/11/2026;10,00;;\nreceber;Errada;Y;31/02/2026;10,00;;\npagar;Ração;Z;01/11/2026;5,00;Inexistente;', DEFAULT_CATEGORIES);
   const titles = rows.filter((r) => r.kind === 'titulo');

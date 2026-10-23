@@ -1,4 +1,4 @@
-# AgroGest — app mobile
+# AgroGest: aplicativo mobile
 
 Protótipo local do novo AgroGest em **React Native + Expo (SDK 57) + TypeScript + SQLite**, seguindo
 `agrogest-app/docs/`. Sem configuração, roda como protótipo local. Com as variáveis do Supabase,
@@ -22,7 +22,7 @@ os advisors e os testes autenticados no projeto novo antes de usar dados reais.
 
 ```bash
 cd agrogest-app/apps/mobile
-npm install
+npm ci
 npm start
 ```
 
@@ -36,10 +36,10 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
 
 ## O que dá para testar no protótipo local
 
-- **Conta:** boas-vindas, *Criar conta* e *Entrar*. Ainda não há login de verdade: a conta fica só no aparelho,
+- **Conta local:** boas-vindas, *Criar conta* e *Entrar*. No protótipo, a conta fica só no aparelho,
   qualquer senha entra e um e-mail novo em *Entrar* cria a conta na hora. Senha não é guardada.
 - **Começo vazio:** depois de entrar, não há dados fictícios. O Início pede a primeira fazenda e depois mostra
-  *Primeiros passos* (fazenda → lote → pesagem; convite opcional) até o essencial estar feito.
+  *Primeiros passos* (fazenda → primeiro lote; convite opcional). A pesagem inicial já faz parte do lote.
 - **Fazendas, lotes e pessoas:** criar e editar fazenda, cadastrar lote (entrada de animais) e convidar sócio ou
   funcionário em *Mais › Pessoas*. O convite fica pendente; no protótipo dá para *simular o aceite*.
 - **Sozinho, tudo entra direto:** sem outra pessoa habilitada a aprovar na operação, o envio vira *Registrar* e o
@@ -55,7 +55,7 @@ Na primeira execução no Windows, permita o Node.js no firewall para redes priv
   aprovações, marca V1/V2 com prévia da abertura e *Apagar tudo deste aparelho*.
 - **Modos Essencial, Gerencial e Analítico** e tema claro/escuro em *Mais › Preferências*.
 
-> **Divergência dos requisitos:** o RF-16 de `docs/REQUISITOS_PRODUTO.md` pede segunda aprovação sempre, "mesmo no
+> **Exceção de produto registrada nos requisitos:** o RF-16 de `docs/REQUISITOS_PRODUTO.md` originalmente pede segunda aprovação sempre, "mesmo no
 > caso de um único usuário". O protótipo, por pedido do produto, efetiva direto quando não existe ninguém que possa
 > aprovar (`requiresApproval` em `src/domain/approval.ts`). A validação de saldo continua valendo.
 
@@ -179,7 +179,8 @@ fazenda.
 - **Sincronização:** `src/domain/workflow.ts` faz o papel do servidor (recebe, valida saldo, aplica decisões).
 - **Leitura de nota por IA:** `src/services/nf-extraction.ts` devolve uma nota fictícia. No produto, a extração
   roda no backend (OpenRouter), nunca com chave no app.
-- **Login:** local (`signUp`/`signIn` em `src/state/app-state.tsx`); no produto será o Supabase Auth.
+- **Login:** fictício no modo local (`signUp`/`signIn` em `src/state/app-state.tsx`); no modo conectado,
+  `src/state/auth-state.tsx` já usa Supabase Auth, confirmação de e-mail e recuperação PKCE.
 - **Convites:** ficam pendentes; o aceite é simulado na tela do convite.
 - **Dados de exemplo:** fictícios, em `src/db/seed.ts`, carregados só quando você pede.
 
@@ -226,17 +227,23 @@ src/
 ├── components/   # UI reutilizável (ui/) e componentes do domínio
 ├── domain/       # regras puras: rateio, custo por lote, arroba, aprovação, sincronização
 ├── db/           # SQLite: schema, dados de exemplo, leitura e gravação
-├── services/     # integrações (hoje, a IA simulada)
-└── state/        # provider com o estado do app e as ações
+├── services/     # Auth, sync, mapas, avisos e exportação; IA fiscal simulada
+└── state/        # providers, ações, preferências e seletores puros do workspace
 ```
 
 `src/domain/` não depende de React nem de Expo: é o candidato natural a `packages/domain` quando o
-monorepo previsto na arquitetura for montado.
+monorepo previsto na arquitetura for montado. A estrutura atual e os critérios para novas abstrações
+estão em [Desenvolvimento](../../docs/DESENVOLVIMENTO.md).
 
 ## Verificar
 
 ```bash
 npm run typecheck
 npm run lint
+npx expo install --check
 npx expo-doctor
 ```
+
+Na raiz do repositório, `npm run check` também executa os testes locais de domínio, serviços, SQLite
+e PostgreSQL via PGlite. `npm run export:check` exporta web, Android e iOS sem gerar APK/IPA.
+Veja [a revisão geral](../../docs/REVISAO_PROJETO.md) e [as medições](../../docs/PERFORMANCE.md).

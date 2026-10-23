@@ -28,4 +28,5 @@ supabase/.temp/
 
 # Rascunhos do ImageGen e anexos de ferramentas
 imagegen-drafts/
+.codex-attachments/
 .codex-remote-attachments/

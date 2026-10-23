@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { workspaceFixture, today } from './fixtures/workspace.mjs';
+import { workspaceFixture, entry, today } from './fixtures/workspace.mjs';
 
 const ref = process.argv[2] ?? '698aa64';
 const cwd = fileURLToPath(new URL('../../', import.meta.url));
@@ -27,11 +27,27 @@ try {
     const source = execFileSync('git', ['show', `${ref}:${path}`], { cwd, encoding: 'utf8' });
     await writeFile(join(directory, 'domain', path.slice(prefix.length)), source);
   }));
-  const load = async (base) => Object.fromEntries(await Promise.all(['finance', 'stock', 'lot-metrics', 'format'].map(async (name) => [name, await import(new URL(`domain/${name}.ts`, base))])));
+  const load = async (base) => Object.fromEntries(await Promise.all(['finance', 'stock', 'lot-metrics', 'format', 'reports', 'bank-import', 'export'].map(async (name) => [name, await import(new URL(`domain/${name}.ts`, base))])));
   const before = await load(baselineUrl);
   const after = await load(new URL('../apps/mobile/src/', import.meta.url));
   const snapshot = workspaceFixture(200, 30);
   const { lots, entries, payments, farms, supplies } = snapshot;
+  const periodLots = lots.map((lot) => ({ ...lot, purchasedAt: '2026-07-01' }));
+  const periodEntries = [...entries, ...periodLots.flatMap((lot) => [
+    entry(`death-${lot.id}`, 'mortalidade', { lotId: lot.id, heads: 2 }, { occurredAt: '2026-08-15' }),
+    entry(`sale-${lot.id}`, 'venda', { lotId: lot.id, heads: 5, carcassKg: 1000, pricePerArrobaCents: 30000, deductionsCents: 0 }, { occurredAt: '2026-09-20' }),
+  ])];
+  const reportSnapshot = workspaceFixture(2000, 0);
+  const reportViews = after.finance.installmentViews(reportSnapshot.entries, reportSnapshot.payments, today);
+  const reportBook = {
+    ...reportSnapshot, categories: after.finance.DEFAULT_CATEGORIES,
+    farmIds: new Set(['f1', 'f2']), operationIds: new Set(['o1']),
+    lotSummaries: [], views: reportViews, invoices: [], occurrences: [], today,
+  };
+  const bankViews = reportViews.map((view, i) => ({ ...view, cents: 10000 + i, openCents: 10000 + i }));
+  const bankLines = bankViews.slice(0, 1000).map((view, i) => ({ id: `line${i}`, date: today, cents: -view.openCents, description: `Extrato ${i}` }));
+  const period = { from: '2026-10-01', to: '2026-10-31' };
+  const names = { user: (id) => id, account: (id) => id ?? '', farm: (id) => id };
   const scenarios = [
     ['installments',
       () => before.finance.installmentViews(entries, payments, today),
@@ -40,6 +56,18 @@ try {
     ['stock positions',
       () => before.stock.stockPositions(supplies, entries, ['f1', 'f2'], today),
       () => after.stock.stockPositions(supplies, entries, ['f1', 'f2'], today)],
+    ['consumption allocation (92 days)',
+      () => before.stock.consumptionTargets(periodLots, periodEntries, 'peso', today, '2026-07-23', {}),
+      () => after.stock.consumptionTargets(periodLots, periodEntries, 'peso', today, '2026-07-23', {})],
+    ['cash lines (2000 payments)',
+      () => before.reports.cashLines(reportBook, period),
+      () => after.reports.cashLines(reportBook, period)],
+    ['accountant package (2000 payments)',
+      () => before.export.accountantPackage(reportBook, period, names),
+      () => after.export.accountantPackage(reportBook, period, names)],
+    ['bank matches (1000 lines)',
+      () => before['bank-import'].suggestMatches(bankLines, bankViews, reportSnapshot.payments),
+      () => after['bank-import'].suggestMatches(bankLines, bankViews, reportSnapshot.payments)],
     ['lot summaries (3 reads)',
       () => Array.from({ length: 3 }, () => lots.map((lot) => before['lot-metrics'].summarizeLot(lot, entries, farms.find((f) => f.id === lot.farmId).pastureRentCents, today))),
       () => {
@@ -60,6 +88,7 @@ try {
     return samples[4];
   }
   console.log(`Baseline: ${ref}; ${lots.length} lots; ${supplies.length} supplies; ${entries.length} entries; ${payments.length} payments.`);
+  console.log(`Period allocation: ${periodLots.length} lots / ${periodEntries.length} entries; reports: ${reportSnapshot.payments.length} payments / ${reportViews.length} installments; bank: ${bankLines.length} lines.`);
   const rows = scenarios.map(([scenario, previous, current]) => {
     assert.deepEqual(current(), previous(), scenario);
     const beforeMs = medianMs(previous);

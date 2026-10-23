@@ -1,0 +1,49 @@
+name: Qualidade do AgroGest
+
+on:
+  pull_request:
+    paths:
+      - 'agrogest-app/**'
+      - 'package.json'
+      - '.github/workflows/quality.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'agrogest-app/**'
+      - 'package.json'
+      - '.github/workflows/quality.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_SUPABASE_URL: ''
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24.10.0'
+          cache: npm
+          cache-dependency-path: |
+            agrogest-app/package-lock.json
+            agrogest-app/apps/mobile/package-lock.json
+      - name: Instalar dependências dos testes
+        run: npm ci --prefix agrogest-app
+      - name: Instalar dependências do aplicativo
+        run: npm ci --prefix agrogest-app/apps/mobile
+      - name: Tipos, lint e regressões locais
+        run: npm run check
+      - name: Exportar web, Android e iOS
+        run: npm run export:check

@@ -1,6 +1,7 @@
-import { Children, Fragment, isValidElement, type ReactNode, type Ref } from 'react';
+import { Children, Fragment, isValidElement, useEffect, useRef, type ReactNode, type Ref } from 'react';
 import {
   Pressable,
+  SectionList,
   type ScrollView,
   StyleSheet,
   View,
@@ -51,13 +52,86 @@ export function Screen({
   );
 }
 
+export interface ListSection<Item> {
+  key: string;
+  title?: string;
+  action?: { label: string; onPress: () => void };
+  data: readonly Item[];
+}
+
+/** Listas longas usam uma única área virtualizada, sem montar todos os registros ao abrir. */
+export function SectionListScreen<Item>({
+  sections,
+  renderItem,
+  keyExtractor,
+  header,
+  empty,
+  tab = false,
+  resetKey,
+}: {
+  sections: readonly ListSection<Item>[];
+  renderItem: (item: Item) => ReactNode;
+  keyExtractor: (item: Item) => string;
+  header?: ReactNode;
+  empty?: ReactNode;
+  tab?: boolean;
+  /** Volta ao topo ao mudar filtro ou fazenda, preservando o estado dos controles do cabeçalho. */
+  resetKey?: string;
+}) {
+  const p = usePalette();
+  const list = useRef<SectionList<Item, ListSection<Item>>>(null);
+  useEffect(() => {
+    list.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
+  }, [resetKey]);
+  return (
+    <SafeAreaView edges={tab ? ['top'] : ['bottom']} style={[styles.flex, { backgroundColor: p.background }]}>
+      <SectionList
+        ref={list}
+        sections={sections}
+        keyExtractor={keyExtractor}
+        style={styles.flex}
+        contentContainerStyle={[styles.content, styles.listContent]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        stickySectionHeadersEnabled={false}
+        initialNumToRender={12}
+        windowSize={9}
+        ListHeaderComponent={
+          <>
+            {header ? <View style={styles.listHeader}>{header}</View> : null}
+            <CloudNotice list />
+          </>
+        }
+        ListEmptyComponent={empty ? <>{empty}</> : null}
+        renderSectionHeader={({ section }) => section.title || section.action ? (
+          <View style={styles.listSectionTitle}>
+            <SectionHeading title={section.title} action={section.action} />
+          </View>
+        ) : null}
+        renderSectionFooter={() => <View style={styles.listSectionGap} />}
+        renderItem={({ item, index, section }) => (
+          <View style={[
+            styles.listItem,
+            { backgroundColor: p.surface, borderColor: p.border },
+            index === 0 && styles.listItemFirst,
+            index === section.data.length - 1 && styles.listItemLast,
+          ]}>
+            {index > 0 ? <View style={[styles.separator, { backgroundColor: p.border }]} /> : null}
+            {renderItem(item)}
+          </View>
+        )}
+      />
+    </SafeAreaView>
+  );
+}
+
 /** Provisional local data is never presented as a completed cloud sync. */
-function CloudNotice() {
+function CloudNotice({ list = false }: { list?: boolean }) {
   const app = useApp();
   const p = usePalette();
   if (!app.cloudMode || !app.signedIn || (!app.syncError && app.pendingCommands === 0)) return null;
   return (
-    <View style={{ padding: space.md, gap: space.sm, borderRadius: radius.lg, backgroundColor: p.fill }}>
+    <View style={{ padding: space.md, gap: space.sm, borderRadius: radius.lg, backgroundColor: p.fill, marginBottom: list ? space.xl : 0 }}>
       <AppText variant="bodyStrong" accessibilityLiveRegion="polite">
         {app.syncError ? 'Há registros para revisar' : `${app.pendingCommands} ${app.pendingCommands === 1 ? 'registro aguarda' : 'registros aguardam'} envio`}
       </AppText>
@@ -79,28 +153,24 @@ export function Section({
   action?: { label: string; onPress: () => void };
   children: ReactNode;
 }) {
-  const p = usePalette();
   return (
     <View style={styles.section}>
-      {title || action ? (
-        <View style={styles.sectionHeader}>
-          {title ? (
-            <AppText variant="label" tone="muted" accessibilityRole="header">
-              {title}
-            </AppText>
-          ) : (
-            <View />
-          )}
-          {action ? (
-            <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={10}>
-              <AppText variant="label" style={{ color: p.accent }}>
-                {action.label}
-              </AppText>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
+      {title || action ? <SectionHeading title={title} action={action} /> : null}
       {children}
+    </View>
+  );
+}
+
+function SectionHeading({ title, action }: Pick<ListSection<never>, 'title' | 'action'>) {
+  const p = usePalette();
+  return (
+    <View style={styles.sectionHeader}>
+      {title ? <AppText variant="label" tone="muted" accessibilityRole="header" style={styles.sectionTitle}>{title}</AppText> : <View />}
+      {action ? (
+        <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={10}>
+          <AppText variant="label" style={{ color: p.accent }}>{action.label}</AppText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -178,7 +248,7 @@ export function ListRow({
   return (
     <Pressable
       accessibilityRole={selected !== undefined ? 'radio' : 'button'}
-      accessibilityState={selected !== undefined ? { selected } : undefined}
+      aria-checked={selected}
       accessibilityLabel={accessibilityLabel}
       onPress={() => {
         haptics.tap();
@@ -269,6 +339,13 @@ const styles = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
   },
+  listContent: { gap: 0 },
+  listHeader: { gap: space.xl, paddingBottom: space.xl },
+  listSectionTitle: { paddingBottom: space.sm + 2 },
+  listSectionGap: { height: space.xl },
+  listItem: { borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  listItemFirst: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  listItemLast: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
   footer: { borderTopWidth: StyleSheet.hairlineWidth },
   footerInner: {
     flexDirection: 'row',
@@ -280,7 +357,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   section: { gap: space.sm + 2 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, gap: space.sm },
+  sectionTitle: { flexShrink: 1 },
   group: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, overflow: 'hidden' },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: space.lg },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, padding: space.lg, gap: space.md },

@@ -148,11 +148,18 @@ export interface MatchSuggestion {
  */
 export function suggestMatches(lines: BankLine[], views: InstallmentView[], payments: Payment[]): MatchSuggestion[] {
   const proofs = new Set(payments.filter((p) => p.status !== 'descartado').map((p) => p.proof));
+  const byAmount = new Map<string, InstallmentView[]>();
+  for (const view of views) {
+    if (view.source === 'fatura' || Number.isNaN(view.openCents)) continue;
+    const key = `${view.direction}:${view.openCents}`;
+    const candidates = byAmount.get(key) ?? [];
+    candidates.push(view);
+    byAmount.set(key, candidates);
+  }
   return lines.map((line) => {
     const direction = line.cents > 0 ? 'receber' : 'pagar';
     const cents = Math.abs(line.cents);
-    const candidates = views
-      .filter((v) => v.direction === direction && v.openCents === cents && v.source !== 'fatura')
+    const candidates = (byAmount.get(`${direction}:${cents}`) ?? [])
       .map((v) => ({ v, distance: Math.abs(daysBetween(v.dueDate, line.date)) }))
       .filter((x) => x.distance <= 10)
       .sort((a, b) => a.distance - b.distance)

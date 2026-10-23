@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppHeader } from '@/components/header';
 import { LotRow, STALE_WEIGHING_DAYS } from '@/components/rows';
 import { Button, IconButton, Segmented } from '@/components/ui/controls';
-import { EmptyState, Group, Section, Screen } from '@/components/ui/layout';
+import { EmptyState, Screen, SectionListScreen, type ListSection } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { AppText } from '@/components/ui/text';
 import { formatNumber, plural } from '@/domain/format';
@@ -19,23 +19,47 @@ export default function RebanhoScreen() {
   const app = useApp();
   const [tab, setTab] = useState<Tab>('origem');
   const lots = app.lotSummaries;
-  const active = lots.filter((s) => s.headsCurrent > 0);
-  const closed = lots.filter((s) => s.headsCurrent === 0);
+  const { active, closed } = useMemo(() => {
+    const active: LotSummary[] = [];
+    const closed: LotSummary[] = [];
+    for (const summary of lots) {
+      if (summary.headsCurrent > 0) active.push(summary);
+      else if (summary.headsCurrent === 0) closed.push(summary);
+    }
+    return { active, closed };
+  }, [lots]);
   const hasFarm = app.visibleFarms.length > 0;
   const newLot = () => router.push({ pathname: '/lote/novo', params: app.contextFarm ? { fazenda: app.contextFarm.id } : {} });
 
   // Por pasto: a ocupação confirmada de hoje. Um lote dividido aparece em cada pasto em que está.
-  const groups = new Map<string, { name: string; farmId: string; pastureId: string; heads: number; lots: LotSummary[] }>();
-  for (const s of active) {
-    const split = app.lotGroups(s.lot.id);
-    for (const { pastureId, heads } of split.length > 0 ? split : [{ pastureId: s.lot.pastureId ?? '', heads: s.headsCurrent }]) {
-      const key = `${s.lot.farmId}:${pastureId}`;
-      const group = groups.get(key) ?? { name: app.pastureName(pastureId), farmId: s.lot.farmId, pastureId, heads: 0, lots: [] };
-      group.lots.push(s);
-      group.heads += heads;
-      groups.set(key, group);
+  const groups = useMemo(() => {
+    const groups = new Map<string, { key: string; name: string; pastureId: string; heads: number; lots: LotSummary[] }>();
+    for (const summary of active) {
+      const split = app.lotGroups(summary.lot.id);
+      for (const { pastureId, heads } of split.length > 0 ? split : [{ pastureId: summary.lot.pastureId ?? '', heads: summary.headsCurrent }]) {
+        const key = `${summary.lot.farmId}:${pastureId}`;
+        const group = groups.get(key) ?? { key, name: app.pastureName(pastureId), pastureId, heads: 0, lots: [] };
+        group.lots.push(summary);
+        group.heads += heads;
+        groups.set(key, group);
+      }
     }
-  }
+    return [...groups.values()];
+  }, [active, app]);
+  const sections: ListSection<LotSummary>[] = tab === 'manejo' && groups.length > 1
+    ? groups.map((group) => ({
+      key: group.key,
+      title: `${group.name} · ${plural(group.heads, 'cabeça', 'cabeças')}`,
+      action: app.pasture(group.pastureId) ? {
+        label: 'Ver pasto',
+        onPress: () => router.push({ pathname: '/pastos/[id]', params: { id: group.pastureId } }),
+      } : undefined,
+      data: group.lots,
+    }))
+    : [
+      ...(active.length > 0 ? [{ key: 'ativos', title: plural(active.length, 'lote ativo', 'lotes ativos'), data: active }] : []),
+      ...(closed.length > 0 ? [{ key: 'encerrados', title: 'Encerrados', data: closed }] : []),
+    ];
 
   if (!hasFarm) {
     return (
@@ -48,30 +72,23 @@ export default function RebanhoScreen() {
   }
 
   return (
-    <Screen
+    <SectionListScreen
+      resetKey={`${app.contextFarm?.id ?? 'todas'}:${tab}`}
       tab
-      header={
+      sections={sections}
+      keyExtractor={(summary) => summary.lot.id}
+      renderItem={(summary) => <LotRow summary={summary} />}
+      header={<>
         <AppHeader
           title="Rebanho"
           context
           action={lots.length > 0 ? <IconButton icon="plus" accessibilityLabel="Novo lote" onPress={newLot} /> : null}
         />
-      }>
-      {lots.length === 0 ? (
-        <EmptyState
-          icon="cow"
-          illustration="herd"
-          tone="accent"
-          title="Nenhum lote aqui"
-          message="Um lote reúne os animais que entraram juntos, para acompanhar peso, custos e venda.">
-          <Button title="Cadastrar primeiro lote" icon="plus" size="lg" onPress={newLot} />
-        </EmptyState>
-      ) : (
-        <>
+        {lots.length > 0 ? <>
           <FadeIn index={0}>
             <HerdSummary lots={active} />
           </FadeIn>
-          {groups.size > 1 ? (
+          {groups.length > 1 ? (
             <Segmented
               accessibilityLabel="Agrupar lotes"
               options={[
@@ -82,47 +99,19 @@ export default function RebanhoScreen() {
               onChange={setTab}
             />
           ) : null}
-          {tab === 'origem' || groups.size <= 1 ? (
-            <>
-              {active.length > 0 ? (
-                <FadeIn index={1}>
-                  <Section title={plural(active.length, 'lote ativo', 'lotes ativos')}>
-                    <Group>
-                      {active.map((s) => (
-                        <LotRow key={s.lot.id} summary={s} />
-                      ))}
-                    </Group>
-                  </Section>
-                </FadeIn>
-              ) : null}
-              {closed.length > 0 ? (
-                <Section title="Encerrados">
-                  <Group>
-                    {closed.map((s) => (
-                      <LotRow key={s.lot.id} summary={s} />
-                    ))}
-                  </Group>
-                </Section>
-              ) : null}
-            </>
-          ) : (
-            [...groups.values()].map((group, i) => (
-              <FadeIn key={`${group.farmId}:${group.name}`} index={i + 1}>
-                <Section
-                  title={`${group.name} · ${plural(group.heads, 'cabeça', 'cabeças')}`}
-                  action={app.pasture(group.pastureId) ? { label: 'Ver pasto', onPress: () => router.push({ pathname: '/pastos/[id]', params: { id: group.pastureId } }) } : undefined}>
-                  <Group>
-                    {group.lots.map((s) => (
-                      <LotRow key={s.lot.id} summary={s} />
-                    ))}
-                  </Group>
-                </Section>
-              </FadeIn>
-            ))
-          )}
-        </>
-      )}
-    </Screen>
+        </> : null}
+      </>}
+      empty={
+        <EmptyState
+          icon="cow"
+          illustration="herd"
+          tone="accent"
+          title="Nenhum lote aqui"
+          message="Um lote reúne os animais que entraram juntos, para acompanhar peso, custos e venda.">
+          <Button title="Cadastrar primeiro lote" icon="plus" size="lg" onPress={newLot} />
+        </EmptyState>
+      }
+    />
   );
 }
 
@@ -161,6 +150,7 @@ function HerdSummary({ lots }: { lots: LotSummary[] }) {
 const styles = StyleSheet.create({
   summary: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     gap: space.md,
@@ -168,6 +158,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  summaryMain: { gap: 0 },
-  summarySide: { alignItems: 'flex-end', gap: 2, paddingBottom: 4 },
+  summaryMain: { gap: 0, flexGrow: 1 },
+  summarySide: { alignItems: 'flex-end', gap: 2, paddingBottom: 4, flexGrow: 1 },
 });

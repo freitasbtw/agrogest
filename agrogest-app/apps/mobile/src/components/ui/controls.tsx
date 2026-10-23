@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { radius, soft, space, toneColor, usePalette, type Tone } from '@/theme';
 
@@ -93,6 +93,7 @@ export function Chip({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
+      {...(Platform.OS === 'web' ? { 'aria-pressed': !!selected } : {})}
       onPress={() => {
         haptics.tap();
         onPress();
@@ -145,7 +146,7 @@ export function Segmented<T extends string>({
           <Pressable
             key={option.value}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            aria-selected={selected}
             onPress={() => {
               haptics.tap();
               onChange(option.value);
@@ -281,7 +282,7 @@ export function CheckRow({
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
+      aria-checked={checked}
       onPress={() => {
         haptics.tap();
         onToggle();
@@ -314,7 +315,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   buttonLg: { minHeight: 56 },
-  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   buttonText: { textAlign: 'center', flexShrink: 1 },
   chip: {
     borderWidth: StyleSheet.hairlineWidth,
@@ -322,7 +323,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: space.md + 2,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: radius.pill,
   },
   chipRow: { gap: space.sm, paddingRight: space.lg },
@@ -330,7 +331,7 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', padding: 3, borderRadius: radius.md, gap: 2 },
   segment: {
     flex: 1,
-    minHeight: 38,
+    minHeight: 44,
     borderRadius: radius.sm + 1,
     alignItems: 'center',
     justifyContent: 'center',

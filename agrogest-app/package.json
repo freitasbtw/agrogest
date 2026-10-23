@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:database": "node --import ./tests/resolve-ts.mjs --test tests/database.test.mjs tests/geo.test.mjs tests/lot-transfer.test.mjs tests/pasture.test.mjs tests/activity.test.mjs tests/finance.test.mjs tests/stock.test.mjs tests/finance-database.test.mjs tests/stock-database.test.mjs tests/finance-management.test.mjs tests/finance-management-database.test.mjs tests/workspace.test.mjs",
+    "test": "node --import ./tests/resolve-ts.mjs --test \"tests/*.test.mjs\"",
+    "test:database": "npm test",
     "benchmark:domain": "node --import ./tests/resolve-ts.mjs tests/benchmark-domain.mjs"
   },
   "devDependencies": {

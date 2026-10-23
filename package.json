@@ -1,0 +1,17 @@
+{
+  "name": "agrogest",
+  "private": true,
+  "engines": {
+    "node": ">=24.10.0 <25"
+  },
+  "scripts": {
+    "start": "npm --prefix agrogest-app/apps/mobile start",
+    "web": "npm --prefix agrogest-app/apps/mobile run web",
+    "typecheck": "npm --prefix agrogest-app/apps/mobile run typecheck",
+    "lint": "npm --prefix agrogest-app/apps/mobile run lint",
+    "test": "npm --prefix agrogest-app test",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "benchmark:domain": "npm --prefix agrogest-app run benchmark:domain",
+    "export:check": "npm --prefix agrogest-app/apps/mobile run export:check"
+  }
+}
