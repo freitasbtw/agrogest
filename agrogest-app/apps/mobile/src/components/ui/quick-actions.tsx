@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { elevation, radius, space, usePalette } from '@/theme';
 
 import type { LucideIcon } from './lucide';
-import { PressableScale, haptics } from './motion';
+import { PressableScale } from './motion';
 import { AppText } from './text';
 
 export interface QuickAction {
@@ -16,8 +16,9 @@ export interface QuickAction {
 }
 
 /**
- * "Pro dia a dia": blocos quadrados, com ícone de traço fino e rótulo de até 2 linhas, em grade de 4.
- * Toque de 44 pt ou mais (o bloco tem cerca de 80 pt de largura e 88 de altura).
+ * "Pro dia a dia", como no PicPay: um bloco arredondado só com o ícone e o rótulo embaixo, fora do
+ * bloco, em grade de 4. O ícone se acha de olho e o rótulo tem espaço para duas linhas sem apertar.
+ * Toque de 44 pt ou mais (o bloco tem cerca de 76 × 64 pt e o rótulo também responde).
  */
 export function QuickActions({ actions }: { actions: QuickAction[] }) {
   return (
@@ -32,20 +33,18 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
 function QuickTile({ action }: { action: QuickAction }) {
   const p = usePalette();
   const Glyph = action.icon;
-  const background = action.primary ? p.accent : p.surface;
-  const foreground = action.primary ? p.onAccent : p.text;
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={action.label}
-      containerStyle={styles.tileContainer}
-      style={[styles.tile, { backgroundColor: background }, elevation(p)]}
-      onPress={() => {
-        haptics.tap();
-        action.onPress();
-      }}>
-      <Glyph color={foreground} size={24} strokeWidth={1.75} />
-      <AppText variant="label" numberOfLines={2} style={[styles.label, { color: foreground }]}>
+      containerStyle={styles.cell}
+      style={styles.inner}
+      scaleTo={0.94}
+      onPress={action.onPress}>
+      <View style={[styles.tile, { backgroundColor: action.primary ? p.accent : p.surface }, elevation(p)]}>
+        <Glyph color={action.primary ? p.onAccent : p.text} size={26} strokeWidth={1.75} />
+      </View>
+      <AppText variant="caption" numberOfLines={2} style={[styles.label, { color: p.text }]}>
         {action.label}
       </AppText>
     </PressableScale>
@@ -53,17 +52,11 @@ function QuickTile({ action }: { action: QuickAction }) {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm },
-  tileContainer: { width: '23.5%' },
-  tile: {
-    minHeight: 88,
-    borderRadius: radius.lg,
-    paddingVertical: space.sm,
-    paddingHorizontal: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-  },
-  // 11 pt: "Mortalidade" e "Movimentar" precisam caber numa linha no bloco de ~80 pt, sem quebrar a palavra.
-  label: { textAlign: 'center', fontSize: 11, lineHeight: 14 },
+  // Colunas de 25% com respiro interno: uma linha incompleta fica alinhada à esquerda, não espalhada.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg, marginHorizontal: -space.xs },
+  cell: { width: '25%', paddingHorizontal: space.xs },
+  inner: { alignItems: 'center', gap: space.sm },
+  tile: { alignSelf: 'stretch', height: 64, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center' },
+  // 12 pt em até duas linhas: "Lançar despesa" e "Fluxo de caixa" quebram entre as palavras.
+  label: { textAlign: 'center', fontSize: 12, lineHeight: 16 },
 });

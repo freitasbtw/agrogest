@@ -67,7 +67,7 @@ A complexidade de apresentação **não pode eliminar controles, distorcer núme
 | **Registrar (+)** | Abre uma **folha de baixo** (bottom sheet) com as ações de registro, sem sair da tela atual |
 | **Financeiro** | Hub dos sócios: indicadores, contas a pagar/receber, extrato, **Relatórios** e **Cadastros** |
 | **Atividade** | Linha do tempo única com filtros **Tudo · Para você · Convites** |
-| **Mais** | Só **Fazenda**, Preferências, Sincronização e Sair |
+| **Mais** | Menu no formato do PicPay: a conta, uma **busca** e o **Acesso rápido** em blocos (Fazendas, Pessoas, Estoque, Pastos, Mapa e, para sócios, Atividade, Relatórios e Cadastros); depois Preferências, Sincronização e Sair |
 
 - O menu exibe **somente o que o usuário pode acessar**. A aba Financeiro aparece para quem é sócio de alguma operação visível; quem não tem acesso financeiro (funcionário, campo) tem a aba Atividade no lugar. O modo de experiência não muda o menu, só o Início.
 - Quem tem a aba Financeiro alcança a Atividade pelo **sino** do topo, presente em todas as telas do menu; quem tem a aba Atividade a vê com o contador do que pede ação.
@@ -136,7 +136,8 @@ AgroGest
 │   │   baixas em conflito, estoque baixo e compras sem pagamento
 │   └── Convites: recebidos (aceitar/recusar) e enviados aguardando aceite
 └── Mais
-    ├── Fazenda: Fazendas e mapas · Pessoas e equipe · Estoque de insumos
+    ├── Busca no menu
+    ├── Acesso rápido: Fazendas · Pessoas · Estoque · Pastos · Mapa · (sócios) Atividade · Relatórios · Cadastros
     ├── Preferências: modo, tema, avisos, acessibilidade, ferramentas do protótipo, dados de exemplo
     ├── Sincronização (modo conectado)
     └── Sair
@@ -441,6 +442,7 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 | Data e hora (Brasília) | Versão | Alteração | Situação |
 | --- | --- | --- | --- |
+| 23/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.7.1 | Financeiro, menu inferior e Mais inspirados no PicPay: faixa escura no topo do Financeiro com as fazendas em pílulas (trocar de fazenda sem sair da tela) e indicadores em cartões translúcidos (nome e atalho em texto no alto, número com o olho, detalhe no pé); "Pro dia a dia" com o ícone no bloco e o rótulo embaixo; títulos de bloco maiores ("Pro dia a dia", "Suas contas", "Acesso rápido"); gestão em blocos grandes de duas colunas; menu inferior com cantos arredondados e pílula na aba ativa; Mais com busca e Acesso rápido. Sem mudança de domínio ou sincronização | **Implementado** |
 | 23/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.7.0 | Repaginação visual conforme [IDENTIDADE_VISUAL.md](./branding/IDENTIDADE_VISUAL.md) (seção 7.1): fonte Inter, tokens claro/escuro com uma cor de marca, faixa escura no Início e em Mais, cartão-herói com uma ação, atalhos quadrados em "Pro dia a dia", menu com ícones de traço fino e contador discreto, listas com no máximo um selo por linha, e a folha do "+" com o essencial e "Ver mais". Sem mudança de domínio, navegação ou sincronização | **Implementado** (Início, Financeiro, Rebanho, Atividade, folha do "+" e Mais) |
 | 23/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.6.0 | Navegação reorganizada em hubs: menu inferior por permissão (Financeiro para sócios, Atividade para quem não tem acesso financeiro), "+" como folha de baixo, Rebanho com Lotes · Pastos · Mapa, Atividade (Tudo · Para você · Convites) unindo Atividade, Pendências, Notificações e Histórico, Financeiro com Relatórios em abas e Cadastros, Fazenda em Mais e ferramentas do protótipo em Preferências. Endereços antigos redirecionam | **Implementado** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.5.0 | Ícone de histórico ao lado do sino (com ponto para ações novas de outras pessoas) e tela Atividade: avatar com a inicial, frase curta ("João registrou uma mudança de pasto"), detalhe e hora, agrupada por dia, com filtro por pessoa e seguindo a fazenda do contexto | **Implementado** |

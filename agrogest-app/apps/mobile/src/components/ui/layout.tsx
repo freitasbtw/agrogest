@@ -167,6 +167,34 @@ export function Section({
   );
 }
 
+/** Bloco com título grande, como "Pro dia a dia" no PicPay; a ação opcional fica à direita. */
+export function TitledSection({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: { label: string; onPress: () => void };
+  children: ReactNode;
+}) {
+  const p = usePalette();
+  return (
+    <View style={styles.titled}>
+      <View style={styles.sectionHeader}>
+        <AppText variant="title" accessibilityRole="header" numberOfLines={1} style={styles.sectionTitle}>
+          {title}
+        </AppText>
+        {action ? (
+          <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={10}>
+            <AppText variant="label" style={{ color: p.accent }}>{action.label}</AppText>
+          </Pressable>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
 function SectionHeading({ title, action }: Pick<ListSection<never>, 'title' | 'action'>) {
   const p = usePalette();
   return (
@@ -366,6 +394,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   section: { gap: space.sm + 2 },
+  titled: { gap: space.md },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, gap: space.sm },
   sectionTitle: { flexShrink: 1 },
   group: { borderRadius: radius.xxl },

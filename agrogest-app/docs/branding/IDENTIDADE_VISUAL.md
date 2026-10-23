@@ -121,11 +121,12 @@ Decisões do redesenho aplicadas no protótipo em `apps/mobile`. Os tokens vivem
 
 - **Tipografia:** Inter, via `@expo-google-fonts/inter`, carregada em `src/app/_layout.tsx` (a splash espera pelas fontes). Escala curta: **display** 34 (números grandes, peso extrabold, algarismos tabulares), **título** 20, **corpo** 16, **legenda** 13. Substitui a proposta de Geist, que não tinha pacote pronto para React Native neste projeto. Vale também para os componentes Gluestack (`Text` e `Heading`): a família é escolhida pela classe de peso (`gluestackFont` em `src/theme.ts`), sem depender de peso sintético.
 - **Cor:** base neutra (fundo cinza muito claro e cartão branco no claro; carvão no escuro). **Uma cor de marca** para ação e destaque: verde `#0C502F` no claro e `#5FD28B` no escuro. Verde, vermelho e amarelo ficam reservados a sucesso, perigo e alerta, e só onde há significado. O laranja da marca não é usado como cor de ação nem de selo. Contraste mínimo de 4,5:1 em todo texto (legendas de apoio chegam a 7:1 no claro).
-- **Faixa do topo (hero):** cor `hero` (verde escuro no claro; verde muito escuro no escuro) com conteúdo claro. Usada no Início e em Mais. O tema escuro tem fundo, cartão e borda em degraus distintos.
+- **Faixa do topo (hero):** cor `hero` (verde escuro no claro; verde muito escuro no escuro) com conteúdo claro. Usada no Início e no Financeiro; no Financeiro, os indicadores são cartões translúcidos sobre a faixa (a cor dela aparece por trás, como o cinza sobre o preto no PicPay) e as fazendas viram pílulas, com a escolhida em branco. O Mais é claro, como o menu do PicPay. O tema escuro tem fundo, cartão e borda em degraus distintos.
 - **Elevação em vez de borda:** cartões e listas recebem sombra leve no claro. No escuro a sombra não aparece, então o cartão ganha borda de contraste.
 - **Forma e grade:** espaçamento em grade de 8 (com meio passo de 4 em componentes pequenos); cantos de 16 (blocos de atalho), 20 e 24 (cartões e listas).
 - **Ícones:** Lucide de traço fino (1,6 em repouso, 2 na aba ativa) no menu inferior e nos atalhos.
-- **Componentes:** `HeroCard` (um número grande com uma ação) e `QuickActions` (blocos quadrados com ícone e rótulo de até 2 linhas; um bloco principal com fundo da marca).
+- **Componentes:** `HeroCard` (um número grande com uma ação), `QuickActions` (bloco arredondado só com o ícone e o rótulo embaixo, em até 2 linhas; um bloco principal com fundo da marca), `AccessGrid` ("Acesso rápido": blocos grandes em duas colunas, ícone no alto e rótulo embaixo) e `TitledSection` (título de bloco em 20 pt).
+- **Menu inferior:** contêiner com cantos de cima arredondados e sombra para cima; a aba ativa ganha uma pílula suave da marca atrás do ícone.
 - **Selos:** no máximo um por linha de lista. O contador do menu usa o verde da marca, sem laranja.
 
 ## 8. Organização sugerida para ativos futuros

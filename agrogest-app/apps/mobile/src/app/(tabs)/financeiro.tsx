@@ -4,25 +4,24 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   FilterTag,
+  FinanceHero,
   IconBadge,
   KpiBars,
-  KpiCarousel,
   KpiFlows,
   PillButton,
   Reveal,
   SelectionBar,
   SheetGroup,
   StatusTiles,
-  ToolGrid,
+  type FarmChip,
   type KpiSlide,
-  type Tool,
 } from '@/components/finance-home';
 import { DueDateTile, InstallmentRow, PAYMENT_STATUS } from '@/components/finance-ui';
-import { AppHeader } from '@/components/header';
 import { useMenuTabs } from '@/components/navigation';
 import { PendingPurchases } from '@/components/pending-purchases';
 import { Button, Chip, Note, StatusText } from '@/components/ui/controls';
-import { EmptyState, Group, ListRow, Screen, Section } from '@/components/ui/layout';
+import { AccessGrid, type AccessItem } from '@/components/ui/access-grid';
+import { EmptyState, Group, ListRow, Screen, Section, TitledSection } from '@/components/ui/layout';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import {
@@ -93,20 +92,6 @@ const WEEKS: { label: string; test: (days: number) => boolean }[] = [
   { label: '30d', test: (d) => d > 21 && d <= 30 },
 ];
 
-/** Degradês dos cartões: escuros o bastante para texto branco nos dois temas. */
-/**
- * Base neutra com uma cor de marca: o verde é só o saldo (a ação principal da aba). Vermelho fica
- * apenas no negativo, que tem significado. Os demais indicadores são carvão neutro, sem competir.
- */
-const CHARCOAL = ['#0B0F0C', '#161D19', '#222C26'] as const;
-const GRADIENT = {
-  saldo: ['#0A3F25', '#0C502F', '#13814A'],
-  previsao: CHARCOAL,
-  negativo: ['#4C0519', '#881337', '#BE123C'],
-  mes: CHARCOAL,
-  cartao: CHARCOAL,
-} as const;
-
 /** Entra (+), sai (−) ou só troca de conta (transferência). */
 const MOVEMENT_SIGN: Record<MovementKind, 1 | -1 | 0> = {
   transferencia: 0,
@@ -132,10 +117,11 @@ type FeedItem = {
 const sum = (list: InstallmentView[]) => list.reduce((acc, v) => acc + v.openCents, 0);
 
 /**
- * Financeiro dos sócios no formato dos apps de banco (referência: PicPay): indicadores em cartões
- * que se arrastam, atalhos do dia a dia, a situação das contas em blocos que filtram e a lista por
- * faixa de vencimento. Filtros finos ficam num painel; gestão e cadastros, numa grade no fim. A
- * seleção junta parcelas da mesma operação para uma baixa só (ex.: um Pix que quita duas notas).
+ * Financeiro dos sócios no formato dos apps de banco (referência: PicPay): faixa escura no topo com
+ * as fazendas em pílulas e os indicadores em cartões que se arrastam; abaixo, os atalhos do dia a
+ * dia, as contas (a pagar, a receber, extrato) com blocos que filtram e a lista por faixa de
+ * vencimento, e o acesso rápido à gestão no fim. Filtros finos ficam num painel. A seleção junta
+ * parcelas da mesma operação para uma baixa só (ex.: um Pix que quita duas notas).
  */
 export default function FinanceiroScreen() {
   const app = useApp();
@@ -150,8 +136,23 @@ export default function FinanceiroScreen() {
   const [feedLimit, setFeedLimit] = useState(30);
   const [hidden, setHidden] = useState(false);
   const { financeTab } = useMenuTabs();
-  const header = <AppHeader title="Financeiro" context back={!financeTab} />;
   const financeFarms = app.scopedFarms.filter((f) => app.canSeeFinance(f.operationId));
+  // Pílulas: "Todas" (com mais de uma fazenda) e cada fazenda em que a pessoa vê o financeiro.
+  const allFinanceFarms = app.visibleFarms.filter((f) => app.canSeeFinance(f.operationId));
+  const farmChips: FarmChip[] = [
+    ...(app.visibleFarms.length > 1 ? [{ id: null, label: 'Todas' }] : []),
+    ...allFinanceFarms.map((f) => ({ id: f.id, label: f.name })),
+  ];
+  const heroProps = {
+    title: 'Financeiro',
+    back: !financeTab,
+    farms: farmChips,
+    selectedFarm: app.contextFarm?.id ?? null,
+    onSelectFarm: (id: string | null) => void app.enterFarm(id).catch(() => undefined),
+    subtitle: app.contextFarm?.name ?? (app.visibleFarms.length > 1 ? 'Todas as fazendas' : undefined),
+    hidden,
+    onToggleHidden: () => setHidden(!hidden),
+  };
 
   useEffect(() => {
     if (financeFarms.length > 0) void requestDueAlertPermission();
@@ -159,8 +160,16 @@ export default function FinanceiroScreen() {
 
   if (financeFarms.length === 0) {
     return (
-      <Screen tab header={header}>
-        <EmptyState icon="lock-outline" title="Financeiro dos sócios" message="Contas a pagar, a receber e saldos aparecem só para os sócios da operação." />
+      <Screen tab hero header={<FinanceHero {...heroProps} />}>
+        <EmptyState
+          icon="lock-outline"
+          title="Financeiro dos sócios"
+          message={
+            allFinanceFarms.length > 0
+              ? 'Nesta fazenda você não vê o financeiro. Escolha acima uma fazenda em que é sócio.'
+              : 'Contas a pagar, a receber e saldos aparecem só para os sócios da operação.'
+          }
+        />
       </Screen>
     );
   }
@@ -186,9 +195,8 @@ export default function FinanceiroScreen() {
   const slides: KpiSlide[] = [
     {
       key: 'saldo',
-      colors: GRADIENT.saldo,
       icon: Wallet,
-      label: 'Saldo em contas',
+      label: 'Saldo',
       value: cashAccounts.length > 0 ? formatCents(balance) : 'R$ 0,00',
       caption: cashAccounts.length > 0 ? `em ${plural(cashAccounts.length, 'conta', 'contas')}` : 'Cadastre suas contas para ver o saldo',
       extra: (
@@ -200,15 +208,15 @@ export default function FinanceiroScreen() {
           ]}
         />
       ),
-      action: cashAccounts.length > 0 ? { label: 'Contas', onPress: () => router.push('/financeiro/contas') } : { label: 'Cadastrar', onPress: () => router.push({ pathname: '/financeiro/conta/editar', params: { operacao: firstOperation } }) },
+      action: cashAccounts.length > 0 ? { label: 'Ver contas', onPress: () => router.push('/financeiro/contas') } : { label: 'Cadastrar', onPress: () => router.push({ pathname: '/financeiro/conta/editar', params: { operacao: firstOperation } }) },
     },
     {
       key: 'previsao',
-      colors: projected < 0 ? GRADIENT.negativo : GRADIENT.previsao,
+      tone: projected < 0 ? 'danger' : 'neutral',
       icon: projected < 0 ? TrendingDown : TrendingUp,
-      label: 'Previsto em 30 dias',
+      label: 'Previsão 30 dias',
       value: formatCents(projected),
-      caption: projected < 0 ? 'Fica negativo: antecipe ou renegocie' : 'Saldo de hoje + a receber − a pagar',
+      caption: projected < 0 ? 'Vai faltar dinheiro: antecipe ou renegocie' : 'Saldo de hoje + a receber − a pagar',
       extra: (
         <KpiBars
           weeks={WEEKS.map((w) => ({
@@ -218,11 +226,10 @@ export default function FinanceiroScreen() {
           }))}
         />
       ),
-      action: { label: 'Fluxo', onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'fluxo' } }) },
+      action: { label: 'Ver fluxo', onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'fluxo' } }) },
     },
     {
       key: 'mes',
-      colors: GRADIENT.mes,
       icon: ChartPie,
       label: 'Resultado do mês',
       value: formatCents(monthIn - monthOut),
@@ -236,15 +243,14 @@ export default function FinanceiroScreen() {
           ]}
         />
       ),
-      action: { label: 'Relatórios', onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'resultados' } }) },
+      action: { label: 'Ver relatório', onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'resultados' } }) },
     },
     ...(cards.length > 0
       ? [
           {
             key: 'cartao',
-            colors: GRADIENT.cartao,
             icon: CreditCard,
-            label: 'Faturas de cartão',
+            label: 'Cartões',
             value: formatCents(cardDebt),
             caption: `${plural(cards.length, 'cartão', 'cartões')} · fatura em aberto`,
             action: { label: 'Ver faturas', onPress: () => router.push('/financeiro/contas') },
@@ -339,29 +345,26 @@ export default function FinanceiroScreen() {
   const feedShown = feed.slice(0, feedLimit);
   const feedMonths = [...new Set(feedShown.map((f) => f.date.slice(0, 7)))];
 
-  const tools: Tool[] = [
-    { icon: Wallet, label: 'Contas e saldos', hint: plural(accounts.length, 'conta', 'contas'), onPress: () => router.push('/financeiro/contas') },
-    { icon: ChartPie, label: 'Relatórios', hint: 'Fluxo, orçamento, DRE', onPress: () => router.push('/financeiro/relatorios') },
+  const tools: AccessItem[] = [
+    { key: 'contas', icon: Wallet, label: 'Contas e saldos', hint: plural(accounts.length, 'conta', 'contas'), onPress: () => router.push('/financeiro/contas') },
+    { key: 'relatorios', icon: ChartPie, label: 'Relatórios', hint: 'Fluxo, orçamento, DRE', onPress: () => router.push('/financeiro/relatorios') },
     {
+      key: 'financiamentos',
       icon: Landmark,
       label: 'Financiamentos',
       hint: plural(app.financings.filter((f) => scopedOps.has(f.operationId)).length, 'contrato', 'contratos'),
       onPress: () => router.push('/financeiro/financiamentos'),
     },
-    {
-      icon: FolderCog,
-      label: 'Cadastros',
-      hint: 'Fornecedores, sócios',
-      onPress: () => router.push('/financeiro/cadastros'),
-    },
-    { icon: ScanLine, label: 'Conciliar extrato', hint: 'Banco × lançamentos', onPress: () => router.push('/financeiro/conciliacao') },
-    { icon: FileSpreadsheet, label: 'Importar', hint: 'Planilha e saldos', onPress: () => router.push('/financeiro/importar') },
+    { key: 'cadastros', icon: FolderCog, label: 'Cadastros', hint: 'Fornecedores, sócios, categorias', onPress: () => router.push('/financeiro/cadastros') },
+    { key: 'conciliar', icon: ScanLine, label: 'Conciliar extrato', hint: 'Banco × lançamentos', onPress: () => router.push('/financeiro/conciliacao') },
+    { key: 'importar', icon: FileSpreadsheet, label: 'Importar', hint: 'Planilha e saldos', onPress: () => router.push('/financeiro/importar') },
   ];
 
   return (
     <Screen
       tab
-      header={header}
+      hero
+      header={<FinanceHero {...heroProps} slides={slides} />}
       footer={
         tab !== 'baixas' && selecting && selected.length > 0 ? (
           <SelectionBar summary={`${plural(selected.length, 'parcela escolhida', 'parcelas escolhidas')} · ${formatCents(chosen.reduce((acc, v) => acc + v.openCents, 0))}`}>
@@ -370,22 +373,20 @@ export default function FinanceiroScreen() {
           </SelectionBar>
         ) : undefined
       }>
-      <KpiCarousel slides={slides} hidden={hidden} onToggleHidden={() => setHidden(!hidden)} />
-
-      <Section title="Pro dia a dia">
+      <TitledSection title="Pro dia a dia">
         <QuickActions
           actions={[
-            { key: 'despesa', label: 'Lançar despesa', icon: ReceiptText, primary: true, onPress: () => router.push('/novo/despesa') },
-            { key: 'receita', label: 'Lançar receita', icon: HandCoins, onPress: () => router.push('/novo/receita') },
+            { key: 'despesa', label: 'Nova despesa', icon: ReceiptText, primary: true, onPress: () => router.push('/novo/despesa') },
+            { key: 'receita', label: 'Nova receita', icon: HandCoins, onPress: () => router.push('/novo/receita') },
             { key: 'movimentar', label: 'Movimentar', icon: ArrowLeftRight, onPress: () => router.push({ pathname: '/financeiro/movimentar', params: { operacao: firstOperation } }) },
             { key: 'fluxo', label: 'Fluxo de caixa', icon: ChartLine, onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'fluxo' } }) },
           ]}
         />
-      </Section>
+      </TitledSection>
 
       <PendingPurchases lots={app.pendingPurchases} compact />
 
-      <View style={styles.block}>
+      <TitledSection title="Suas contas">
         <SegmentedTabs<Tab>
           accessibilityLabel="Contas"
           options={[
@@ -407,7 +408,7 @@ export default function FinanceiroScreen() {
               hidden={hidden}
               tiles={[
                 { key: 'vencidas', icon: CircleAlert, label: 'Vencidas', cents: summary.overdueCents, count: summary.overdueCount, tone: 'danger', selected: period === 'vencidas', onPress: () => setPeriod(period === 'vencidas' ? 'todas' : 'vencidas') },
-                { key: '7', icon: CalendarClock, label: '7 dias', cents: summary.next7Cents, count: summary.next7Count, tone: 'warning', selected: period === '7', onPress: () => setPeriod(period === '7' ? 'todas' : '7') },
+                { key: '7', icon: CalendarClock, label: 'Em 7 dias', cents: summary.next7Cents, count: summary.next7Count, tone: 'warning', selected: period === '7', onPress: () => setPeriod(period === '7' ? 'todas' : '7') },
                 { key: 'todas', icon: Wallet, label: direction === 'pagar' ? 'Em aberto' : 'A receber', cents: summary.openCents, count: openViews.length, tone: 'neutral', selected: period === 'todas', onPress: () => setPeriod('todas') },
               ]}
             />
@@ -430,7 +431,7 @@ export default function FinanceiroScreen() {
             {selecting ? <Note icon="gesture-tap">Toque nas parcelas pagas juntas, da mesma operação. Depois informe a conta, a data e os acréscimos.</Note> : null}
           </>
         ) : null}
-      </View>
+      </TitledSection>
 
       {tab !== 'baixas' ? (
         <>
@@ -563,9 +564,9 @@ export default function FinanceiroScreen() {
         </>
       )}
 
-      <Section title="Gestão e cadastros">
-        <ToolGrid tools={tools} />
-      </Section>
+      <TitledSection title="Acesso rápido">
+        <AccessGrid items={tools} />
+      </TitledSection>
 
       <BottomSheet
         visible={filtersOpen}
@@ -606,7 +607,6 @@ export default function FinanceiroScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   grow: { flexGrow: 2 },
-  block: { gap: space.md },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.sm },
   tags: { gap: space.sm },
   titleRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },

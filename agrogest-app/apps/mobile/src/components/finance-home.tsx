@@ -1,11 +1,15 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useSharedValue } from 'react-native-reanimated';
 import { Carousel, Pagination, type CarouselRef } from 'react-native-reanimated-carousel';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { G, Rect } from 'react-native-svg';
 
-import { ChevronRight, Eye, EyeOff, X, type LucideIcon } from '@/components/ui/lucide';
+import { ConnectionPill, heroBand } from '@/components/header';
+import { goBack } from '@/components/navigation';
+import { NotificationBell } from '@/components/notifications';
+import { ArrowLeft, ChevronRight, Eye, EyeOff, LayoutGrid, X, type LucideIcon } from '@/components/ui/lucide';
 import { haptics, PressableScale, useMotion } from '@/components/ui/motion';
 import { AppText } from '@/components/ui/text';
 import { formatCents, formatCentsShort, plural } from '@/domain/format';
@@ -15,6 +19,8 @@ import { radius, soft, space, toneColor, usePalette, type Tone } from '@/theme';
 export const HIDDEN_MONEY = 'R$ ••••••';
 
 const WHITE = '#FFFFFF';
+/** Texto sobre a pílula branca da fazenda escolhida. */
+const INK = '#0B0F0C';
 
 /** Ícone Lucide num quadrado arredondado com fundo suave da cor do tom. */
 export function IconBadge({ icon: Icon, tone = 'neutral', size = 40 }: { icon: LucideIcon; tone?: Tone; size?: number }) {
@@ -27,12 +33,147 @@ export function IconBadge({ icon: Icon, tone = 'neutral', size = 40 }: { icon: L
   );
 }
 
-// ─── Carrossel de indicadores ──────────────────────────────────────────────────────────────
+// ─── Topo escuro: título, fazendas e indicadores ───────────────────────────────────────────
+
+export type FarmChip = { id: string | null; label: string };
+
+/**
+ * Topo do Financeiro no formato do PicPay: faixa escura de borda a borda com o título e os botões
+ * redondos, as fazendas em pílulas (como os bancos no PicPay) e os indicadores em cartões que se
+ * arrastam. Vai até o topo da tela, por isso a `Screen` usa `hero`.
+ */
+export function FinanceHero({
+  title,
+  back,
+  farms,
+  selectedFarm,
+  onSelectFarm,
+  subtitle,
+  slides,
+  hidden,
+  onToggleHidden,
+}: {
+  title: string;
+  back?: boolean;
+  /** Pílulas de fazenda; com menos de duas, somem e a `subtitle` diz onde se está. */
+  farms: FarmChip[];
+  selectedFarm: string | null;
+  onSelectFarm: (id: string | null) => void;
+  subtitle?: string;
+  slides?: KpiSlide[];
+  hidden: boolean;
+  onToggleHidden: () => void;
+}) {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[heroBand, styles.hero, { backgroundColor: p.hero, paddingTop: insets.top + space.md }]}>
+      <View style={styles.heroTop}>
+        <View style={styles.heroTitle}>
+          {back ? (
+            <RoundButton label="Voltar" onPress={goBack}>
+              <ArrowLeft size={22} color={WHITE} strokeWidth={2} />
+            </RoundButton>
+          ) : null}
+          <View style={styles.flexShrink}>
+            <AppText variant="largeTitle" accessibilityRole="header" numberOfLines={1} style={styles.onDark}>
+              {title}
+            </AppText>
+            {farms.length < 2 && subtitle ? (
+              <AppText variant="caption" numberOfLines={1} style={styles.onDarkMuted}>
+                {subtitle}
+              </AppText>
+            ) : null}
+          </View>
+        </View>
+        <View style={styles.heroActions}>
+          <ConnectionPill onDark />
+          <NotificationBell onDark />
+        </View>
+      </View>
+      {farms.length > 1 ? <FarmChips farms={farms} selected={selectedFarm} onSelect={onSelectFarm} /> : null}
+      {slides && slides.length > 0 ? <KpiCarousel slides={slides} hidden={hidden} onToggleHidden={onToggleHidden} /> : null}
+    </View>
+  );
+}
+
+/** Botão redondo translúcido sobre a faixa escura, do mesmo tamanho do sino. */
+function RoundButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  return (
+    <PressableScale accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={onPress} scaleTo={0.92} style={styles.round}>
+      {children}
+    </PressableScale>
+  );
+}
+
+/** Iniciais da fazenda para o círculo da pílula ("Fazenda Santa Fé" → "SF"). */
+function initials(label: string): string {
+  const all = label.split(/\s+/).filter(Boolean);
+  const words = all.filter((w) => !/^(fazenda|sítio|sitio|estância|estancia|de|da|do|das|dos|e)$/i.test(w));
+  return (words.length > 0 ? words : all)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+/** Fazendas em pílulas que rolam para o lado; a escolhida fica branca, como o banco atual no PicPay. */
+function FarmChips({ farms, selected, onSelect }: { farms: FarmChip[]; selected: string | null; onSelect: (id: string | null) => void }) {
+  const p = usePalette();
+  const motion = useMotion();
+  const scroll = useRef<ScrollView>(null);
+  const offsets = useRef(new Map<string, number>());
+  const key = (id: string | null) => id ?? 'todas';
+  // A fazenda escolhida fica à vista mesmo quando é a última da fila.
+  const reveal = (id: string | null, animated: boolean) => {
+    const x = offsets.current.get(key(id));
+    if (x !== undefined) scroll.current?.scrollTo({ x: Math.max(0, x - space.lg - 4), animated });
+  };
+  useEffect(() => {
+    reveal(selected, motion);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+  return (
+    <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} style={styles.chipsBleed} contentContainerStyle={styles.chips}>
+      {farms.map((farm) => {
+        const active = farm.id === selected;
+        return (
+          <PressableScale
+            key={key(farm.id)}
+            onLayout={(e) => {
+              offsets.current.set(key(farm.id), e.nativeEvent.layout.x);
+              if (active) reveal(farm.id, false);
+            }}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={farm.id ? `Fazenda ${farm.label}` : 'Todas as fazendas'}
+            onPress={() => {
+              if (!active) onSelect(farm.id);
+            }}
+            scaleTo={0.95}
+            style={[styles.chip, { backgroundColor: active ? WHITE : 'rgba(255,255,255,0.12)' }]}>
+            <View style={[styles.chipMark, { backgroundColor: active ? p.hero : 'rgba(255,255,255,0.16)' }]}>
+              {farm.id ? (
+                <AppText variant="label" style={[styles.chipInitials, styles.onDark]}>
+                  {initials(farm.label)}
+                </AppText>
+              ) : (
+                <LayoutGrid size={16} color={WHITE} strokeWidth={2} />
+              )}
+            </View>
+            <AppText variant="bodyStrong" numberOfLines={1} style={[styles.chipLabel, { color: active ? INK : WHITE }]}>
+              {farm.label}
+            </AppText>
+          </PressableScale>
+        );
+      })}
+    </ScrollView>
+  );
+}
 
 export type KpiSlide = {
   key: string;
-  /** Degradê do cartão (escuro o bastante para texto branco nos dois temas). */
-  colors: readonly [string, string, ...string[]];
+  /** `danger` tinge o cartão de vermelho (previsão negativa); o resto é neutro sobre a faixa. */
+  tone?: 'neutral' | 'danger';
   icon: LucideIcon;
   label: string;
   value: string;
@@ -43,17 +184,21 @@ export type KpiSlide = {
   action: { label: string; onPress: () => void };
 };
 
-const CARD_HEIGHT = 212;
-const PEEK = 14;
-const GAP = 8;
+const CARD_HEIGHT = 214;
+const PEEK = 18;
+const GAP = 10;
+/** Cartões translúcidos sobre a faixa: a cor da faixa aparece por trás, como o cinza do PicPay no preto. */
+const CARD_COLORS = {
+  neutral: ['rgba(255,255,255,0.15)', 'rgba(255,255,255,0.07)'],
+  danger: ['rgba(251,113,133,0.45)', 'rgba(251,113,133,0.2)'],
+} as const;
 
 /**
  * Indicadores em cartões que se arrastam para os lados (saldo, previsão, mês, cartões), como a
  * home do PicPay. O próximo cartão aparece na borda para mostrar que dá para arrastar; os pontos
  * abaixo também levam direto a cada cartão.
  */
-export function KpiCarousel({ slides, hidden, onToggleHidden }: { slides: KpiSlide[]; hidden: boolean; onToggleHidden: () => void }) {
-  const p = usePalette();
+function KpiCarousel({ slides, hidden, onToggleHidden }: { slides: KpiSlide[]; hidden: boolean; onToggleHidden: () => void }) {
   const motion = useMotion();
   const [width, setWidth] = useState(0);
   const progress = useSharedValue(0);
@@ -92,8 +237,8 @@ export function KpiCarousel({ slides, hidden, onToggleHidden }: { slides: KpiSli
               onPress={(index) => ref.current?.scrollTo({ index, animated: motion })}
               getItemAccessibilityLabel={(index, count) => `${slides[index]?.label ?? 'Cartão'}, ${index + 1} de ${count}`}
               containerStyle={styles.dots}
-              dotStyle={{ width: 6, height: 6, borderRadius: 3, backgroundColor: p.fillStrong }}
-              activeDotStyle={{ width: 20, height: 6, borderRadius: 3, backgroundColor: p.accent }}
+              dotStyle={{ width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.32)' }}
+              activeDotStyle={{ width: 22, height: 7, borderRadius: 4, backgroundColor: WHITE }}
             />
           ) : null}
         </>
@@ -104,59 +249,69 @@ export function KpiCarousel({ slides, hidden, onToggleHidden }: { slides: KpiSli
   );
 }
 
+/**
+ * Cartão do indicador, como o "Conta" do PicPay: ícone e nome à esquerda com o atalho em texto à
+ * direita, o número grande com o olho ao lado e, no pé, o detalhe separado por uma linha fina.
+ */
 function KpiCard({ slide, hidden, onToggleHidden }: { slide: KpiSlide; hidden: boolean; onToggleHidden: () => void }) {
   const Icon = slide.icon;
   return (
-    <LinearGradient colors={slide.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.kpi}>
-      {/* Formas de fundo, só decoração. */}
-      <View pointerEvents="none" style={[styles.blob, styles.blobA]} />
-      <View pointerEvents="none" style={[styles.blob, styles.blobB]} />
+    <LinearGradient colors={CARD_COLORS[slide.tone ?? 'neutral']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.kpi}>
       <View style={styles.kpiTop}>
-        <View style={styles.kpiChip}>
-          <Icon size={15} color={WHITE} strokeWidth={2.2} />
-          <AppText variant="label" numberOfLines={1} style={styles.onDark}>
+        <View style={styles.kpiName}>
+          <View style={styles.kpiIcon}>
+            <Icon size={18} color={WHITE} strokeWidth={1.9} />
+          </View>
+          <AppText variant="heading" numberOfLines={1} style={[styles.onDark, styles.flexShrink]}>
             {slide.label}
           </AppText>
         </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={slide.action.label}
-          hitSlop={8}
+          hitSlop={10}
           onPress={() => {
             haptics.tap();
             slide.action.onPress();
           }}
-          style={({ pressed }) => [styles.kpiAction, pressed && { opacity: 0.75 }]}>
-          <AppText variant="label" numberOfLines={1} style={styles.onDark}>
+          style={({ pressed }) => [styles.kpiAction, pressed && { opacity: 0.6 }]}>
+          <AppText variant="label" numberOfLines={1} style={[styles.onDark, styles.kpiActionText]}>
             {slide.action.label}
           </AppText>
-          <ChevronRight size={16} color={WHITE} strokeWidth={2.4} />
+          <ChevronRight size={18} color={WHITE} strokeWidth={2.2} />
         </Pressable>
       </View>
       <View style={styles.kpiMain}>
         <View style={styles.kpiValueRow}>
-          <AppText variant="largeTitle" numeric numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.onDark, styles.kpiValue]} accessibilityLabel={`${slide.label}: ${hidden ? 'oculto' : slide.value}`}>
+          <AppText
+            variant="largeTitle"
+            numeric
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            style={[styles.onDark, styles.kpiValue]}
+            accessibilityLabel={`${slide.label}: ${hidden ? 'oculto' : slide.value}`}>
             {hidden ? HIDDEN_MONEY : slide.value}
           </AppText>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={hidden ? 'Mostrar valores' : 'Esconder valores'}
-            hitSlop={10}
+            hitSlop={12}
             onPress={() => {
               haptics.tap();
               onToggleHidden();
             }}
-            style={({ pressed }) => [styles.eye, pressed && { opacity: 0.7 }]}>
-            {hidden ? <EyeOff size={17} color={WHITE} /> : <Eye size={17} color={WHITE} />}
+            style={({ pressed }) => [styles.eye, pressed && { opacity: 0.6 }]}>
+            {hidden ? <EyeOff size={22} color={WHITE} strokeWidth={1.75} /> : <Eye size={22} color={WHITE} strokeWidth={1.75} />}
           </Pressable>
         </View>
         {slide.caption ? (
-          <AppText variant="caption" numberOfLines={2} style={styles.onDarkMuted}>
+          <AppText variant="caption" numberOfLines={1} style={styles.onDarkMuted}>
             {slide.caption}
           </AppText>
         ) : null}
       </View>
-      {slide.extra ? <View>{slide.extra}</View> : <View />}
+      {slide.extra ? <View style={styles.kpiFoot}>{slide.extra}</View> : <View />}
     </LinearGradient>
   );
 }
@@ -213,29 +368,6 @@ export function KpiBars({ weeks }: { weeks: { label: string; inCents: number; ou
         ))}
       </View>
     </View>
-  );
-}
-
-// ─── Atalhos ───────────────────────────────────────────────────────────────────────────────
-
-export type Shortcut = { icon: LucideIcon; label: string; onPress: () => void; tone?: Tone };
-
-/** "Pro dia a dia": atalhos em círculos que rolam para o lado, como no PicPay. */
-export function ShortcutRow({ items }: { items: Shortcut[] }) {
-  const p = usePalette();
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shortcuts} style={styles.bleed}>
-      {items.map(({ icon: Icon, label, onPress, tone }) => (
-        <PressableScale key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} scaleTo={0.92} containerStyle={styles.shortcut} style={styles.shortcutInner}>
-          <View style={[styles.shortcutCircle, { backgroundColor: tone ? soft(toneColor(p, tone)) : p.fill }]}>
-            <Icon size={24} color={tone ? toneColor(p, tone) : p.text} strokeWidth={1.9} />
-          </View>
-          <AppText variant="label" numberOfLines={2} style={styles.center}>
-            {label}
-          </AppText>
-        </PressableScale>
-      ))}
-    </ScrollView>
   );
 }
 
@@ -345,42 +477,6 @@ export function SheetGroup({ title, children }: { title: string; children: React
   );
 }
 
-// ─── Gestão e cadastros ────────────────────────────────────────────────────────────────────
-
-export type Tool = { icon: LucideIcon; label: string; hint?: string; onPress: () => void };
-
-/** Atalhos de gestão e cadastros em grade de duas colunas, em vez de uma lista longa. */
-export function ToolGrid({ tools }: { tools: Tool[] }) {
-  const p = usePalette();
-  return (
-    <View style={styles.grid}>
-      {tools.map(({ icon: Icon, ...t }) => (
-        <PressableScale
-          key={t.label}
-          accessibilityRole="button"
-          accessibilityLabel={t.hint ? `${t.label}, ${t.hint}` : t.label}
-          onPress={t.onPress}
-          containerStyle={styles.toolCell}
-          style={[styles.tool, { backgroundColor: p.surface, borderColor: p.border }]}>
-          <View style={[styles.toolIcon, { backgroundColor: p.accentSoft }]}>
-            <Icon size={19} color={p.accent} strokeWidth={2} />
-          </View>
-          <View style={styles.toolText}>
-            <AppText variant="bodyStrong" numberOfLines={1} style={styles.toolLabel}>
-              {t.label}
-            </AppText>
-            {t.hint ? (
-              <AppText variant="caption" tone="muted" numberOfLines={1} style={styles.small}>
-                {t.hint}
-              </AppText>
-            ) : null}
-          </View>
-        </PressableScale>
-      ))}
-    </View>
-  );
-}
-
 /** Rodapé da seleção: total escolhido e as duas ações possíveis. */
 export function SelectionBar({ summary, children }: { summary: string; children: ReactNode }) {
   return (
@@ -410,20 +506,32 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   small: { fontSize: 12, lineHeight: 16 },
   badge: { alignItems: 'center', justifyContent: 'center' },
+  flexShrink: { flexShrink: 1 },
+  // Topo
+  hero: { paddingBottom: space.lg, gap: space.lg },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
+  heroTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 },
+  heroActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 0 },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  chipsBleed: { marginHorizontal: -(space.lg + 4), flexGrow: 0 },
+  chips: { paddingHorizontal: space.lg + 4, gap: space.sm },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 48, paddingLeft: 6, paddingRight: space.lg, borderRadius: radius.pill },
+  chipMark: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  chipInitials: { fontSize: 12, lineHeight: 16 },
+  chipLabel: { maxWidth: 200 },
   // Carrossel
   carouselBox: { gap: space.md },
-  // Borda bem leve: indica que o cartão arrasta para o lado, como no PicPay.
-  kpi: { flex: 1, borderRadius: radius.xl + 4, padding: space.lg + 2, overflow: 'hidden', justifyContent: 'space-between', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
-  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)' },
-  blobA: { width: 180, height: 180, top: -70, right: -50 },
-  blobB: { width: 120, height: 120, bottom: -60, right: 60, backgroundColor: 'rgba(255,255,255,0.05)' },
+  kpi: { flex: 1, borderRadius: radius.xxl, padding: space.lg + 4, overflow: 'hidden', justifyContent: 'space-between', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
   kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  kpiChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)', flexShrink: 1 },
-  eye: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
-  kpiValueRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  kpiName: { flexDirection: 'row', alignItems: 'center', gap: space.sm + 2, flexShrink: 1 },
+  kpiIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  kpiAction: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32, flexShrink: 0 },
+  kpiActionText: { fontSize: 14, lineHeight: 18 },
   kpiMain: { gap: 2 },
-  kpiValue: { fontSize: 32, lineHeight: 38, flexShrink: 1 },
-  kpiAction: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 10, paddingRight: 6, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)' },
+  kpiValueRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  kpiValue: { fontSize: 34, lineHeight: 40, flexShrink: 1 },
+  eye: { width: 40, height: 40, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center' },
+  kpiFoot: { paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.18)' },
   onDark: { color: WHITE },
   onDarkMuted: { color: 'rgba(255,255,255,0.78)' },
   dots: { gap: 6, alignSelf: 'center' },
@@ -433,12 +541,6 @@ const styles = StyleSheet.create({
   bars: { gap: 2, alignSelf: 'flex-start' },
   barLabels: { flexDirection: 'row' },
   barLabel: { width: 30, fontSize: 10, lineHeight: 12, textAlign: 'center' },
-  // Atalhos
-  bleed: { marginHorizontal: -(space.lg + 4) },
-  shortcuts: { paddingHorizontal: space.lg + 4, gap: space.sm },
-  shortcut: { width: 76 },
-  shortcutInner: { alignItems: 'center', gap: space.xs + 2 },
-  shortcutCircle: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
   // Situação
   tiles: { flexDirection: 'row', gap: space.sm },
   tile: { borderRadius: radius.lg, borderWidth: 1, padding: space.md - 2, gap: 3, minHeight: 112 },
@@ -449,13 +551,6 @@ const styles = StyleSheet.create({
   // Painel
   sheetGroup: { gap: space.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  // Grade
-  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space.xs },
-  toolCell: { width: '50%', padding: space.xs },
-  tool: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.md, gap: space.sm + 2, minHeight: 96 },
-  toolIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  toolText: { gap: 1 },
-  toolLabel: { fontSize: 15, lineHeight: 20 },
   selection: { flex: 1, gap: space.sm },
   selectionActions: { flexDirection: 'row', gap: space.sm },
   reveal: { gap: space.sm + 2 },
