@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import NetInfo from '@react-native-community/netinfo';
 import { useSQLiteContext } from 'expo-sqlite';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ReduceMotionContext } from '@/components/ui/motion';
@@ -11,17 +11,13 @@ import * as sample from '@/db/seed';
 import { approvalBlockReason, eligibleApprovers, requiresApproval } from '@/domain/approval';
 import { nowISO, todayISO } from '@/domain/dates';
 import { closeRing, isSimpleRing, isValidPosition, type Position } from '@/domain/geo';
-import { localActivity, type ActivityItem } from '@/domain/activity';
+import type { ActivityItem } from '@/domain/activity';
 import {
   accountBalance,
   accountErrors,
-  cardInvoices,
-  DEFAULT_CATEGORIES,
   installmentViews,
   lotHasPayments,
-  parseAlertDays,
   paymentConflict,
-  pendingLotPurchases,
   purchasePlanError,
   paymentErrors,
   REVENUE_NATURES,
@@ -31,7 +27,6 @@ import {
   type AlertOptions,
   type CardInvoice,
   type InstallmentView,
-  type ObligationExtras,
   type PaymentInput,
   type RecurrenceOccurrence,
 } from '@/domain/finance';
@@ -39,31 +34,26 @@ import type { FinanceBook } from '@/domain/reports';
 import type { SheetRow } from '@/domain/sheet-import';
 import {
   financingErrors,
-  invoiceView,
   movementErrors,
   recurrenceErrors,
-  recurrenceOccurrences,
   renegotiationErrors,
-  shiftMonth,
   undoRenegotiationBlock,
   type FinancingInput,
   type MovementInput,
   type RecurrenceInput,
   type RenegotiationInput,
 } from '@/domain/treasury';
-import { costEntries, purchaseItems, stockPositions, supplyErrors, type StockPosition, type SupplyInput } from '@/domain/stock';
+import { purchaseItems, stockPositions, supplyErrors, type StockPosition, type SupplyInput } from '@/domain/stock';
 import { lotEditLimits, type LotEditLimits } from '@/domain/lot-edit';
 import { prepareLotTransfer, type TransferLotInput } from '@/domain/lot-transfer';
-import { entryLotIds, summarizeLot, type LotSummary } from '@/domain/lot-metrics';
+import { entryLotIds, type LotSummary } from '@/domain/lot-metrics';
 import {
   buildPastureReports,
   lotGroups as groupsOf,
-  lotTimelines,
   pastureConflict,
   pastureErrors,
   pastureInUse,
   RESERVING,
-  UNKNOWN_PASTURE,
   type PastureFilter,
   type PastureInput,
   type PastureReportResult,
@@ -109,6 +99,7 @@ import { cloudTransaction, enqueue, queuedCommands, syncCloud, type CloudCommand
 import { cloudTask } from '@/services/cloud-task';
 import { authError, cloudEnabled, cloudToken, requireSupabase } from '@/services/supabase';
 import { authRedirect, useAuth } from '@/state/auth-state';
+import { selectWorkspace } from '@/state/workspace-selectors';
 import { usePalette } from '@/theme';
 
 export type EntryInput = EntryContent & {
@@ -433,7 +424,16 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     return () => { active = false; };
   }, [db, onReady, cloudUser, loadAttempt]);
 
-  if (!snapshot) {
+  const today = todayISO();
+  const workspace = useMemo(() => {
+    if (!snapshot) return null;
+    const { users, settings } = snapshot;
+    const account = users.find((u) => u.id === (cloudEnabled ? cloudUserId : settings.accountId)) ?? null;
+    const user = (cloudEnabled ? account : (account && users.find((u) => u.id === settings.currentUserId)) ?? account) ?? SIGNED_OUT;
+    return { account, user, ...selectWorkspace(snapshot, user.id, cloudEnabled, today) };
+  }, [snapshot, cloudUserId, today]);
+
+  if (!snapshot || !workspace) {
     if (loadError) return <View style={[styles.loading, { backgroundColor: p.background, justifyContent: 'center', padding: 24, gap: 16 }]}>
       <Text style={{ color: p.text }}>Não foi possível abrir os dados deste aparelho. Seus registros não foram apagados.</Text>
       <Pressable accessibilityRole="button" onPress={() => setLoadAttempt((attempt) => attempt + 1)}><Text style={{ color: p.accent }}>Tentar novamente</Text></Pressable>
@@ -442,99 +442,50 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   }
 
   const { users, operations, memberships, farms, pastures, lots, invites, settings } = snapshot;
-  // Custo do consumo e do ajuste vem do custo médio do estoque, derivado a cada leitura.
-  const entries = costEntries(snapshot.entries);
-  const today = todayISO();
-  const account = users.find((u) => u.id === (cloudEnabled ? cloudUser?.id : settings.accountId)) ?? null;
+  const { account, user } = workspace;
   const signedIn = account !== null;
-  const user = (cloudEnabled ? account : (account && users.find((u) => u.id === settings.currentUserId)) ?? account) ?? SIGNED_OUT;
   const online = cloudEnabled ? networkAvailable : settings.online !== '0';
 
-  const visibleOperationIds = new Set(memberships.filter((m) => m.userId === user.id).map((m) => m.operationId));
-  const visibleFarms = farms.filter((f) => visibleOperationIds.has(f.operationId));
-  // Com uma fazenda só, "visão geral" não faz sentido: o contexto é ela.
-  const contextFarm =
-    visibleFarms.find((f) => f.id === settings.contextFarmId) ?? (visibleFarms.length === 1 ? visibleFarms[0] : null);
-  const scopedFarms = contextFarm ? [contextFarm] : visibleFarms;
-  const scopedFarmIds = new Set(scopedFarms.map((f) => f.id));
-  const visibleEntries = entries.filter((e) => visibleOperationIds.has(e.operationId));
-  const visiblePastures = pastures.filter((p) => visibleOperationIds.has(p.operationId));
-  const pastureName = (id: string | null | undefined) =>
-    !id || id === UNKNOWN_PASTURE ? 'Pasto não informado' : (pastures.find((p) => p.id === id)?.name ?? 'Pasto indisponível');
-  const activity: ActivityItem[] = (cloudEnabled
-      ? snapshot.activity
-      : localActivity({
-          entries: visibleEntries,
-          pastures: visiblePastures,
-          users,
-          lotCode: (lotId) => lots.find((l) => l.id === lotId)?.code,
-          pastureName,
-          supply: (id) => snapshot.supplies.find((x) => x.id === id),
-        })
-    ).filter((a) => visibleOperationIds.has(a.operationId) && (a.farmId ? scopedFarmIds.has(a.farmId) : scopedFarms.some((f) => f.operationId === a.operationId)));
-  const visibleLots = lots.filter((l) => visibleOperationIds.has(l.operationId));
-  // Financeiro só para sócio: no protótipo os dados estão todos no aparelho, inclusive em "Ver como".
-  const financeOperationIds = new Set(
-    memberships.filter((m) => m.userId === user.id && m.role === 'socio').map((m) => m.operationId),
-  );
-  const categories = [...DEFAULT_CATEGORIES, ...snapshot.categories.filter((c) => c.operationId && visibleOperationIds.has(c.operationId))];
-  const accounts = snapshot.accounts.filter((a) => financeOperationIds.has(a.operationId));
-  const payments = snapshot.payments.filter((x) => financeOperationIds.has(x.operationId));
-  const counterparties = snapshot.counterparties.filter((c) => financeOperationIds.has(c.operationId));
-  const supplies = snapshot.supplies.filter((x) => visibleOperationIds.has(x.operationId));
-  const financeOnly = <T extends { operationId: string }>(rows: T[]) => rows.filter((x) => financeOperationIds.has(x.operationId));
-  const movements = financeOnly(snapshot.movements);
-  const financings = financeOnly(snapshot.financings);
-  const renegotiations = financeOnly(snapshot.renegotiations);
-  const recurrences = financeOnly(snapshot.recurrences);
-  const budgets = financeOnly(snapshot.budgets);
-  const titles = financeOnly(snapshot.titles);
-  const extras: ObligationExtras = { financings, renegotiations, payments, titles, users };
-  const obligationViews = installmentViews(
-    visibleEntries.filter((e) => financeOperationIds.has(e.operationId)),
-    payments,
-    today,
+  const {
+    entries,
+    visibleOperationIds,
+    visibleFarms,
+    contextFarm,
+    scopedFarms,
+    visibleEntries,
+    visiblePastures,
+    pastureName,
+    activity,
+    visibleLots,
+    financeOperationIds,
     categories,
-    lots.filter((l) => financeOperationIds.has(l.operationId)),
-    extras,
-  );
-  // Faturas do cartão entram na lista de contas a pagar (pagas por transferência para o cartão).
-  const invoices = accounts.flatMap((a) => cardInvoices(a, payments, movements, today));
-  const firstFarmOf = (operationId: string) => farms.find((f) => f.operationId === operationId)?.id ?? '';
-  const allInstallments = [
-    ...obligationViews,
-    ...invoices.filter((i) => i.chargesCents > 0).map((i) => invoiceView(i, accounts.find((a) => a.id === i.accountId)!, firstFarmOf(i.operationId), today)),
-  ];
-  const installments = allInstallments.filter((v) => scopedFarmIds.has(v.farmId));
-  const allOccurrences = recurrenceOccurrences(recurrences, entries, shiftMonth(today.slice(0, 7), 12), today);
-  const occurrences = allOccurrences.filter((o) => scopedFarmIds.has(o.farmId));
-  const partnersOf = (operationId: string) =>
-    memberships
-      .filter((m) => m.operationId === operationId && m.role === 'socio')
-      .map((m) => ({ id: m.userId, name: users.find((u) => u.id === m.userId)?.name ?? 'Sócio', sharePct: m.sharePct }));
-  const alertOptions: AlertOptions = {
-    days: parseAlertDays(settings[`alertDays:${user.id}`]),
-    overdueReminder: settings[`overdueReminder:${user.id}`] !== '0',
+    accounts,
+    payments,
+    counterparties,
+    supplies,
+    movements,
+    financings,
+    renegotiations,
+    recurrences,
+    budgets,
+    titles,
+    obligationViews,
     invoices,
-    occurrences: allOccurrences,
-  };
-  const pendingPurchases = pendingLotPurchases(visibleLots, scopedFarmIds, financeOperationIds);
-  const allPendingPurchases = pendingLotPurchases(visibleLots, new Set(visibleFarms.map((f) => f.id)), financeOperationIds);
-  const financeLots = lots.filter((l) => financeOperationIds.has(l.operationId));
-  const timelines = lotTimelines(visibleLots, visibleEntries, pastureName);
+    allInstallments,
+    installments,
+    allOccurrences,
+    occurrences,
+    partnersOf,
+    alertOptions,
+    pendingPurchases,
+    allPendingPurchases,
+    financeLots,
+    timelines,
+    summarize,
+    lotSummaries,
+  } = workspace;
   /** Status que já contam ou vão contar: o app valida antes do servidor, como no lote. */
   const binding: Entry['status'][] = [...RESERVING, 'aguardando_envio'];
-
-  const summarize = (lotId: string) => {
-    const lot = lots.find((l) => l.id === lotId);
-    if (!lot) return undefined;
-    const rent = farms.find((f) => f.id === lot.farmId)?.pastureRentCents ?? 0;
-    return summarizeLot(lot, entries, rent, today);
-  };
-  const lotSummaries = lots
-    .filter((l) => scopedFarmIds.has(l.farmId))
-    .map((l) => summarize(l.id))
-    .filter((s): s is LotSummary => s !== undefined);
 
   const blockReason = (e: EntryRef) => approvalBlockReason(user.id, e, memberships);
   const roleIn = (operationId: string, userId = user.id) =>

@@ -1,5 +1,5 @@
 import { saleGrossCents } from './cattle';
-import { addDays, daysBetween, formatDate } from './dates';
+import { addDays, daysBetween, formatDate, shiftMonth } from './dates';
 import { formatCents } from './format';
 import type {
   AccountKind,
@@ -392,15 +392,19 @@ function baseObligations(entries: Entry[], categories: LedgerCategory[], lots: L
   for (const lot of lots) {
     if (!lot.purchasePlan) continue;
     const list = planInstallments(lot.purchasePlan);
+    const counts = new Map<PurchasePartKind, number>();
+    const positions = new Map<PurchasePartKind, number>();
+    for (const item of list) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
     list.forEach((item, index) => {
-      const sameKind = list.filter((x) => x.kind === item.kind);
+      const position = (positions.get(item.kind) ?? 0) + 1;
+      positions.set(item.kind, position);
       result.push({
         id: installmentId(lot.id, index),
         entryId: lot.id,
         index,
         source: 'lote',
-        position: sameKind.indexOf(item) + 1,
-        count: sameKind.length,
+        position,
+        count: counts.get(item.kind)!,
         direction: 'pagar',
         operationId: lot.operationId,
         farmId: lot.farmId,
@@ -533,6 +537,16 @@ export function installmentViews(
 ): InstallmentView[] {
   const settled = settledByInstallment(payments);
   const renegotiations = extras.renegotiations ?? [];
+  // O histórico inclui estornos e conflitos; só o total quitado filtra por situação.
+  const paymentsByInstallment = new Map<string, Payment[]>();
+  for (const payment of payments) {
+    const ids = new Set(payment.items.map((item) => installmentId(item.entryId, item.index)));
+    for (const id of ids) {
+      const history = paymentsByInstallment.get(id) ?? [];
+      history.push(payment);
+      paymentsByInstallment.set(id, history);
+    }
+  }
   return obligations(entries, categories, lots, { ...extras, payments: extras.payments ?? payments }).map((o) => {
     const paidCents = Math.min(o.cents, settled.get(o.id) ?? 0);
     const closedBy = o.renegotiatedBy ? renegotiations.find((r) => r.id === o.renegotiatedBy) : undefined;
@@ -546,7 +560,7 @@ export function installmentViews(
           : 'renegociada'
         : installmentState(o.cents, paidCents, o.dueDate, today),
       daysToDue: daysBetween(today, o.dueDate),
-      payments: payments.filter((p) => p.items.some((i) => installmentId(i.entryId, i.index) === o.id)),
+      payments: paymentsByInstallment.get(o.id) ?? [],
     };
   });
 }
@@ -760,12 +774,6 @@ export function isCashAccount(account: Pick<FinancialAccount, 'kind'>): boolean 
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const monthOf = (iso: string) => iso.slice(0, 7);
-function shiftMonth(month: string, delta: number): string {
-  const [y, m] = month.split('-').map(Number);
-  const total = y * 12 + (m - 1) + delta;
-  return `${Math.floor(total / 12)}-${pad2((total % 12) + 1)}`;
-}
-
 /** Fatura em que cai uma compra no cartão: a do mês do fechamento seguinte (inclusive o do dia). */
 export function invoiceMonthOf(date: string, closingDay: number): string {
   return Number(date.slice(8, 10)) <= closingDay ? monthOf(date) : shiftMonth(monthOf(date), 1);

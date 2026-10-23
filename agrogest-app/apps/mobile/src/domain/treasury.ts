@@ -1,4 +1,4 @@
-import { addMonths, daysBetween, formatDate } from './dates';
+import { addMonths, daysBetween, formatDate, shiftMonth } from './dates';
 import {
   EXPENSE_NATURES,
   FINANCING_LINE_LABEL,
@@ -31,11 +31,7 @@ const isCents = (n: number) => Number.isInteger(n) && n >= 0 && n <= Number.MAX_
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export function shiftMonth(month: string, delta: number): string {
-  const [y, m] = month.split('-').map(Number);
-  const total = y * 12 + (m - 1) + delta;
-  return `${Math.floor(total / 12)}-${pad2((total % 12) + 1)}`;
-}
+export { shiftMonth } from './dates';
 
 /** Fatura do cartão na lista de contas a pagar e nos avisos. Paga por transferência, não por baixa. */
 export function invoiceView(invoice: CardInvoice, account: FinancialAccount, farmId: string, today: string): InstallmentView {

@@ -54,6 +54,13 @@ export function addMonths(iso: string, months: number): string {
   return toISODate(date);
 }
 
+/** Desloca um mês de calendário (AAAA-MM), sem depender do dia ou fuso horário. */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const total = y * 12 + (m - 1) + delta;
+  return `${Math.floor(total / 12)}-${pad((total % 12) + 1)}`;
+}
+
 export function formatDate(iso: string): string {
   const [y, m, d] = iso.slice(0, 10).split('-');
   return `${d}/${m}/${y}`;

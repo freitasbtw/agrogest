@@ -239,22 +239,34 @@ export function consumptionAllocations(cents: number, targets: { lotId: string; 
   return targets.map((t, i) => ({ lotId: t.lotId, cents: shares[i], basis: t.basis }));
 }
 
+function entriesBySupply(entries: Entry[]): Map<string, Entry[]> {
+  const grouped = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    for (const supplyId of entrySupplyIds(entry)) {
+      const related = grouped.get(supplyId) ?? [];
+      related.push(entry);
+      grouped.set(supplyId, related);
+    }
+  }
+  return grouped;
+}
+
 /**
  * Preenche o custo dos consumos e ajustes aprovados (`derivedCents` e `derivedAllocations`),
  * sem mudar o lançamento gravado. Lançamentos pendentes recebem uma prévia, pelo saldo atual.
  */
 export function costEntries(entries: Entry[]): Entry[] {
-  const supplyIds = new Set(entries.flatMap(entrySupplyIds));
-  if (supplyIds.size === 0) return entries;
+  const bySupply = entriesBySupply(entries);
+  if (bySupply.size === 0) return entries;
   const cost = new Map<string, number>();
-  for (const supplyId of supplyIds) {
-    for (const [id, cents] of stockLedger(entries, supplyId, 'confirmado').outflowCents) cost.set(id, cents);
+  for (const [supplyId, related] of bySupply) {
+    for (const [id, cents] of stockLedger(related, supplyId, 'confirmado').outflowCents) cost.set(id, cents);
   }
   return entries.map((entry) => {
     if (entry.kind !== 'consumo' && entry.kind !== 'ajuste_estoque') return entry;
     let cents = cost.get(entry.id);
     if (cents === undefined && entry.status !== 'aprovado' && entry.status !== 'rejeitado') {
-      cents = stockLedger(entries, entry.payload.supplyId, 'confirmado', undefined, entry).outflowCents.get(entry.id);
+      cents = stockLedger(bySupply.get(entry.payload.supplyId) ?? [], entry.payload.supplyId, 'confirmado', undefined, entry).outflowCents.get(entry.id);
     }
     if (cents === undefined) return entry;
     return entry.kind === 'consumo'
@@ -339,9 +351,11 @@ export const USE_WINDOW_DAYS = 30;
 export function stockPositions(supplies: Supply[], entries: Entry[], farmIds: string[], today: string): StockPosition[] {
   const result: StockPosition[] = [];
   const since = addDays(today, -USE_WINDOW_DAYS);
+  const bySupply = entriesBySupply(entries);
   for (const supply of supplies) {
-    const confirmed = stockLedger(entries, supply.id, 'confirmado');
-    const reserved = stockLedger(entries, supply.id, 'reserva');
+    const related = bySupply.get(supply.id) ?? [];
+    const confirmed = stockLedger(related, supply.id, 'confirmado');
+    const reserved = stockLedger(related, supply.id, 'reserva');
     for (const farmId of farmIds) {
       const s = confirmed.farms.get(farmId);
       const used = confirmed.movements

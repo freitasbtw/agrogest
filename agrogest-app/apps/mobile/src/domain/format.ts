@@ -1,4 +1,5 @@
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const numberFormats = new Map<number, Intl.NumberFormat>();
 
 export function formatCents(cents: number): string {
   return currency.format(cents / 100);
@@ -23,10 +24,15 @@ export function formatCentsShort(cents: number): string {
 }
 
 export function formatNumber(value: number, maxDecimals = 0): string {
-  return new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: maxDecimals,
-  }).format(value);
+  let formatter = numberFormats.get(maxDecimals);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('pt-BR', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: maxDecimals,
+    });
+    numberFormats.set(maxDecimals, formatter);
+  }
+  return formatter.format(value);
 }
 
 /** Lê "1.234,5" ou "1234.5"; retorna null se não for número. */

@@ -1,6 +1,6 @@
 import { carcassArrobas, saleGrossCents } from './cattle';
 import { daysBetween, monthLabel } from './dates';
-import type { Allocation, AllocationCriterion, Entry, Lot, WeightMethod } from './types';
+import type { Allocation, AllocationCriterion, Entry, Farm, Lot, WeightMethod } from './types';
 
 export interface WeighingPoint {
   date: string;
@@ -99,6 +99,31 @@ export function entryLotIds(entry: Entry): string[] {
 
 export function byOccurrence(a: Entry, b: Entry): number {
   return a.occurredAt.localeCompare(b.occurredAt) || a.createdAt.localeCompare(b.createdAt);
+}
+
+/** Índices e resumos pertencem a uma leitura dos dados; uma nova leitura cria outro cache. */
+export function createLotSummarizer(lots: Lot[], entries: Entry[], farms: Farm[], today: string) {
+  const byId = new Map(lots.map((lot) => [lot.id, lot]));
+  const rentByFarm = new Map(farms.map((farm) => [farm.id, farm.pastureRentCents]));
+  const byLot = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    for (const lotId of new Set(entryLotIds(entry))) {
+      const related = byLot.get(lotId) ?? [];
+      related.push(entry);
+      byLot.set(lotId, related);
+    }
+  }
+  const summaries = new Map<string, LotSummary>();
+  return (lotId: string): LotSummary | undefined => {
+    const lot = byId.get(lotId);
+    if (!lot) return undefined;
+    let summary = summaries.get(lotId);
+    if (!summary) {
+      summary = summarizeLot(lot, byLot.get(lotId) ?? [], rentByFarm.get(lot.farmId) ?? 0, today);
+      summaries.set(lotId, summary);
+    }
+    return summary;
+  };
 }
 
 /**
