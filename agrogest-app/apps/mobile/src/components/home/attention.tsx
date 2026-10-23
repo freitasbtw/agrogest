@@ -12,7 +12,7 @@ export function AttentionRows() {
   const app = useApp();
   const { toApprove, conflicts, drafts, unsent, intents } = app.counts;
   const rows: { key: string; title: string; count: number; tone: Tone; icon: 'checkbox-multiple-blank-outline' | 'alert-outline' | 'file-document-edit-outline' }[] = [
-    { key: 'aprovar', title: 'Para você aprovar', count: toApprove, tone: 'highlight', icon: 'checkbox-multiple-blank-outline' },
+    { key: 'aprovar', title: 'Para você aprovar', count: toApprove, tone: 'accent', icon: 'checkbox-multiple-blank-outline' },
     { key: 'conflitos', title: 'Conflitos para revisar', count: conflicts, tone: 'conflict', icon: 'alert-outline' },
     { key: 'rascunhos', title: 'Rascunhos', count: drafts, tone: 'neutral', icon: 'file-document-edit-outline' },
   ];

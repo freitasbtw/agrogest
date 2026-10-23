@@ -1,3 +1,11 @@
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/inter';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
@@ -19,7 +27,7 @@ import { AppStateProvider, useApp } from '@/state/app-state';
 import { AuthProvider, useAuth } from '@/state/auth-state';
 import { BrandPreferenceProvider } from '@/state/brand-preference';
 import { ThemePreferenceProvider } from '@/state/theme-preference';
-import { useIsDark, usePalette } from '@/theme';
+import { font, useIsDark, usePalette } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -43,6 +51,8 @@ function AppShell() {
   const auth = useAuth();
   const dark = useIsDark();
   const p = usePalette();
+  // Sem as fontes a interface piscaria com a fonte do sistema; a splash espera por elas.
+  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
   const [ready, setReady] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
   const base = dark ? DarkTheme : DefaultTheme;
@@ -69,7 +79,7 @@ function AppShell() {
     setSplashDone(false);
   }, []);
 
-  if (!auth.ready) return <AnimatedSplash ready={false} onDone={finishSplash} />;
+  if (!auth.ready || !fontsLoaded) return <AnimatedSplash ready={false} onDone={finishSplash} />;
   const databaseName = cloudEnabled ? `agrogest-cloud-${auth.session?.user.id ?? 'signed-out'}.db` : 'agrogest-prototipo.db';
 
   return (
@@ -101,7 +111,7 @@ function RootStack() {
     <Stack
       screenOptions={{
         headerTintColor: p.text,
-        headerTitleStyle: { color: p.text, fontWeight: '600' },
+        headerTitleStyle: { color: p.text, fontFamily: font.semibold },
         headerStyle: { backgroundColor: p.background },
         headerShadowVisible: false,
         headerBackButtonDisplayMode: 'minimal',

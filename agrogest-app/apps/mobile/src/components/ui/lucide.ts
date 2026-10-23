@@ -4,10 +4,28 @@
  */
 export type { LucideIcon } from 'lucide-react-native';
 
+export { default as Activity } from 'lucide-react-native/icons/activity';
 export { default as ArrowDownLeft } from 'lucide-react-native/icons/arrow-down-left';
 export { default as ArrowLeftRight } from 'lucide-react-native/icons/arrow-left-right';
+export { default as ArrowRight } from 'lucide-react-native/icons/arrow-right';
 export { default as ArrowUpRight } from 'lucide-react-native/icons/arrow-up-right';
+export { default as Beef } from 'lucide-react-native/icons/beef';
+export { default as Bell } from 'lucide-react-native/icons/bell';
 export { default as BadgeDollarSign } from 'lucide-react-native/icons/badge-dollar-sign';
+export { default as ClipboardList } from 'lucide-react-native/icons/clipboard-list';
+export { default as Ellipsis } from 'lucide-react-native/icons/ellipsis';
+export { default as House } from 'lucide-react-native/icons/house';
+export { default as Info } from 'lucide-react-native/icons/info';
+export { default as ListTodo } from 'lucide-react-native/icons/list-todo';
+export { default as Map } from 'lucide-react-native/icons/map';
+export { default as Menu } from 'lucide-react-native/icons/menu';
+export { default as NotebookPen } from 'lucide-react-native/icons/notebook-pen';
+export { default as Plus } from 'lucide-react-native/icons/plus';
+export { default as Scale } from 'lucide-react-native/icons/scale';
+export { default as Search } from 'lucide-react-native/icons/search';
+export { default as Sprout } from 'lucide-react-native/icons/sprout';
+export { default as Tractor } from 'lucide-react-native/icons/tractor';
+export { default as User } from 'lucide-react-native/icons/user';
 export { default as CalendarClock } from 'lucide-react-native/icons/calendar-clock';
 export { default as CalendarSync } from 'lucide-react-native/icons/calendar-sync';
 export { default as ChartColumn } from 'lucide-react-native/icons/chart-column';

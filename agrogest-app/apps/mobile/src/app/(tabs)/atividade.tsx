@@ -16,14 +16,14 @@ import { Button, Chip, ChipRow } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen, Section, SectionListScreen, type ListSection } from '@/components/ui/layout';
 import { FadeIn, haptics } from '@/components/ui/motion';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
-import { AppText, Avatar, Icon, type IconName } from '@/components/ui/text';
+import { AppText, Avatar } from '@/components/ui/text';
 import { activityDay, activityTime, describeActivity, type ActivityItem } from '@/domain/activity';
 import { formatDate, monthTitle } from '@/domain/dates';
 import { ALERT_DAYS, installmentId } from '@/domain/finance';
 import { formatCents } from '@/domain/format';
 import type { Entry, EntryKind } from '@/domain/types';
 import { firstName, useApp } from '@/state/app-state';
-import { space, toneColor, usePalette } from '@/theme';
+import { space, usePalette } from '@/theme';
 
 type Filter = 'tudo' | 'voce' | 'convites';
 /** `registros` é o Tudo visto como histórico (o que foi lançado, por mês). */
@@ -109,7 +109,6 @@ function Feed({ header }: { header: ReactNode }) {
     }
     return [...days.values()];
   }, [app.activity, app.today, selectedActor]);
-  const scope = app.contextFarm?.name ?? 'Todas as fazendas';
 
   return (
     <SectionListScreen
@@ -127,7 +126,6 @@ function Feed({ header }: { header: ReactNode }) {
       }
       header={<>
         {header}
-        <AppText tone="muted">{`${scope} · o que cada pessoa fez, com data e hora.`}</AppText>
         {actors.length > 1 ? (
           <ChipRow>
             <Chip label="Todos" selected={selectedActor === null} onPress={() => setActor(null)} />
@@ -392,7 +390,6 @@ function ActivityRow({ item }: { item: ActivityItem }) {
   const text = describeActivity(item);
   const mine = item.actorId === app.user.id;
   const who = mine ? 'Você' : item.actorName ? firstName(item.actorName) : 'Alguém da equipe';
-  const color = text.tone === 'neutral' ? p.textMuted : toneColor(p, text.tone);
   const time = activityTime(item.at);
   const s = item.subject;
   const target =
@@ -404,14 +401,10 @@ function ActivityRow({ item }: { item: ActivityItem }) {
           ? () => router.push({ pathname: '/lote/[id]', params: { id: s.lotId! } })
           : undefined;
 
+  // Sem selo extra por linha: quem fez e o que fez já dizem tudo; o tipo aparece no texto.
   const body = (pressed: boolean) => (
     <View style={[styles.row, pressed && { backgroundColor: p.fill }]}>
-      <View>
-        <Avatar name={item.actorName ?? '?'} size={40} tone={mine ? 'accent' : 'neutral'} />
-        <View style={[styles.kind, { backgroundColor: p.surface, borderColor: p.surface }]}>
-          <Icon name={text.icon as IconName} size={12} color={color} />
-        </View>
-      </View>
+      <Avatar name={item.actorName ?? '?'} size={40} tone={mine ? 'accent' : 'neutral'} />
       <View style={styles.text}>
         <Text style={[styles.sentence, { color: p.textMuted }]}>
           <Text style={[styles.strong, { color: p.text }]}>{who}</Text> {text.action}

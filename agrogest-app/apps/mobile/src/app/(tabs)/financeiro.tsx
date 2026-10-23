@@ -12,7 +12,6 @@ import {
   Reveal,
   SelectionBar,
   SheetGroup,
-  ShortcutRow,
   StatusTiles,
   ToolGrid,
   type KpiSlide,
@@ -49,6 +48,7 @@ import {
   X,
   type LucideIcon,
 } from '@/components/ui/lucide';
+import { QuickActions } from '@/components/ui/quick-actions';
 import { haptics } from '@/components/ui/motion';
 import { AppText } from '@/components/ui/text';
 import { formatDate, monthTitle } from '@/domain/dates';
@@ -94,12 +94,17 @@ const WEEKS: { label: string; test: (days: number) => boolean }[] = [
 ];
 
 /** Degradês dos cartões: escuros o bastante para texto branco nos dois temas. */
+/**
+ * Base neutra com uma cor de marca: o verde é só o saldo (a ação principal da aba). Vermelho fica
+ * apenas no negativo, que tem significado. Os demais indicadores são carvão neutro, sem competir.
+ */
+const CHARCOAL = ['#0B0F0C', '#161D19', '#222C26'] as const;
 const GRADIENT = {
   saldo: ['#0A3F25', '#0C502F', '#13814A'],
-  previsao: ['#0F172A', '#1E293B', '#334155'],
+  previsao: CHARCOAL,
   negativo: ['#4C0519', '#881337', '#BE123C'],
-  mes: ['#082F49', '#0C4A6E', '#0E7490'],
-  cartao: ['#7C2D12', '#C2410C', '#FF6F1E'],
+  mes: CHARCOAL,
+  cartao: CHARCOAL,
 } as const;
 
 /** Entra (+), sai (−) ou só troca de conta (transferência). */
@@ -368,13 +373,12 @@ export default function FinanceiroScreen() {
       <KpiCarousel slides={slides} hidden={hidden} onToggleHidden={() => setHidden(!hidden)} />
 
       <Section title="Pro dia a dia">
-        <ShortcutRow
-          items={[
-            { icon: ReceiptText, label: 'Lançar despesa', onPress: () => router.push('/novo/despesa') },
-            { icon: HandCoins, label: 'Lançar receita', onPress: () => router.push('/novo/receita') },
-            { icon: ArrowLeftRight, label: 'Movimentar', onPress: () => router.push({ pathname: '/financeiro/movimentar', params: { operacao: firstOperation } }) },
-            { icon: ChartLine, label: 'Fluxo de caixa', onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'fluxo' } }) },
-            { icon: ChartPie, label: 'Relatórios', onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'resultados' } }) },
+        <QuickActions
+          actions={[
+            { key: 'despesa', label: 'Lançar despesa', icon: ReceiptText, primary: true, onPress: () => router.push('/novo/despesa') },
+            { key: 'receita', label: 'Lançar receita', icon: HandCoins, onPress: () => router.push('/novo/receita') },
+            { key: 'movimentar', label: 'Movimentar', icon: ArrowLeftRight, onPress: () => router.push({ pathname: '/financeiro/movimentar', params: { operacao: firstOperation } }) },
+            { key: 'fluxo', label: 'Fluxo de caixa', icon: ChartLine, onPress: () => router.push({ pathname: '/financeiro/relatorios', params: { aba: 'fluxo' } }) },
           ]}
         />
       </Section>

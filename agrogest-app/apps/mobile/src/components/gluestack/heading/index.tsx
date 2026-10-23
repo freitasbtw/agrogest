@@ -10,6 +10,7 @@ import {
 import { headingStyle } from './styles';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 import { styled } from 'nativewind';
+import { gluestackFont } from '@/theme';
 
 type IHeadingProps = VariantProps<typeof headingStyle> &
   React.ComponentPropsWithoutRef<typeof H1Base> & {
@@ -36,10 +37,12 @@ const MappedHeading = memo(
         sub,
         italic,
         highlight,
-        ...props
+        ...rest
       },
       ref
     ) {
+      // Família Inter explícita, pelo peso da classe (ver gluestackFont).
+      const props = { ...rest, style: [{ fontFamily: gluestackFont(className, bold as boolean) }, rest.style] };
       switch (size) {
         case '5xl':
         case '4xl':

@@ -5,9 +5,10 @@ import { Group, ListRow, Section } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
 import { CRITERION_LABEL } from '@/domain/allocation';
 import { formatDateShort } from '@/domain/dates';
-import { formatCents, formatCentsCompact, formatNumber } from '@/domain/format';
+import { formatCents, formatCentsCompact, formatNumber, plural } from '@/domain/format';
 import { byOccurrence, lotAllocations, summarizeHerd, summarizePortfolio } from '@/domain/lot-metrics';
 import { productionIndicators } from '@/domain/reports';
+import { HeroCard } from '@/components/ui/hero-card';
 import { useApp } from '@/state/app-state';
 
 import { CompareLots, FarmMapCard, Metric, MetricGrid, MonthCard } from './blocks';
@@ -34,6 +35,25 @@ export function AnalyticHome() {
 
   return (
     <>
+      {/* O número que mais importa vem primeiro: o resultado real quando já há vendas; senão, o rebanho. */}
+      <FadeIn index={0}>
+        {hasFinance && finance.arrobasSold > 0 ? (
+          <HeroCard
+            caption="Resultado real"
+            value={formatCents(finance.realResultCents)}
+            detail={`${formatCents(finance.adjustedResultCents)} com aluguel de pastagem`}
+            action={{ title: 'Ver detalhamento', onPress: () => router.push('/financeiro/relatorios') }}
+          />
+        ) : (
+          <HeroCard
+            caption="Cabeças no rebanho"
+            value={formatNumber(herd.heads)}
+            detail={plural(herd.activeLots, 'lote ativo', 'lotes ativos')}
+            action={{ title: 'Ver lotes', onPress: () => router.push('/rebanho') }}
+          />
+        )}
+      </FadeIn>
+
       <FadeIn index={1}>
         <Section title="Indicadores">
           <MetricGrid>

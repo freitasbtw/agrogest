@@ -1,4 +1,5 @@
-import React, { forwardRef, memo } from 'react';
+import React, { forwardRef, memo, type CSSProperties } from 'react';
+import { gluestackFont } from '@/theme';
 import { headingStyle } from './styles';
 import { webTextProps, type NativeTextProps } from '../web-props';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
@@ -24,7 +25,9 @@ const MappedHeading = memo(
     },
     ref
   ) {
-    const { truncate, dom: props } = webTextProps(nativeProps);
+    const { truncate, dom } = webTextProps(nativeProps);
+    // Família Inter explícita, pelo peso da classe (ver gluestackFont).
+    const props = { ...dom, style: { fontFamily: gluestackFont(className, bold as boolean), ...(dom as { style?: CSSProperties }).style } };
     isTruncated = isTruncated || truncate;
     switch (size) {
       case '5xl':

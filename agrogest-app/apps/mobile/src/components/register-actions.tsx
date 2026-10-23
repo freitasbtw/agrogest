@@ -1,21 +1,22 @@
 import { router, type Href } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
 
-import { AppLottie } from '@/components/animation';
-import { Badge, Button } from '@/components/ui/controls';
-import { EmptyState, Group, ListRow, Section } from '@/components/ui/layout';
-import { FadeIn, PressableScale } from '@/components/ui/motion';
-import { AppText, Icon, type IconName } from '@/components/ui/text';
+import { Button, Chip, ChipRow } from '@/components/ui/controls';
+import { BadgeDollarSign, Map, Scale, TriangleAlert } from '@/components/ui/lucide';
+import { EmptyState, Group, ListRow } from '@/components/ui/layout';
+import { FadeIn } from '@/components/ui/motion';
+import { QuickActions, type QuickAction } from '@/components/ui/quick-actions';
+import type { IconName } from '@/components/ui/text';
 import { useApp } from '@/state/app-state';
-import { radius, space, usePalette } from '@/theme';
 
 /**
- * O que dá para registrar agora, do dia a dia à compra e venda. Usado na folha do "+" e na rota
- * `/registrar`; `onNavigate` fecha a folha antes de abrir o formulário.
+ * O que dá para registrar agora. A folha do "+" mostra o essencial do dia a dia em blocos (até 4);
+ * o resto fica em "Ver mais", para não empilhar oito linhas de cara. Usado na folha e em `/registrar`;
+ * `onNavigate` fecha a folha antes de abrir o formulário.
  */
 export function RegisterActions({ onNavigate }: { onNavigate?: () => void }) {
   const app = useApp();
-  const p = usePalette();
+  const [more, setMore] = useState(false);
   const hasLots = app.visibleFarms.some((f) => app.farmLotSummaries(f.id).some((s) => s.headsCurrent > 0));
   const finance = app.scopedFarms.some((farm) => app.canSeeFinance(farm.operationId));
   const canSell = !app.cloudMode || finance;
@@ -23,11 +24,6 @@ export function RegisterActions({ onNavigate }: { onNavigate?: () => void }) {
     onNavigate?.();
     router.push(href);
   };
-  const tile = (name: IconName) => (
-    <View style={[styles.tile, { backgroundColor: p.accentSoft }]}>
-      <Icon name={name} size={30} color={p.accent} />
-    </View>
-  );
 
   if (app.visibleFarms.length === 0) {
     return (
@@ -37,113 +33,63 @@ export function RegisterActions({ onNavigate }: { onNavigate?: () => void }) {
     );
   }
 
+  // Essencial: o que se faz no campo, em blocos. A pesagem é a principal quando há lote com animais.
+  const essentials: QuickAction[] = [
+    ...(hasLots ? [{ key: 'pesagem', label: 'Pesagem', icon: Scale, primary: true, onPress: () => go('/novo/pesagem') }] : []),
+    { key: 'despesa', label: 'Despesa', icon: BadgeDollarSign, onPress: () => go('/novo/despesa') },
+    ...(hasLots ? [{ key: 'pasto', label: 'Mudança de pasto', icon: Map, onPress: () => go('/novo/manejo') }] : []),
+    ...(hasLots ? [{ key: 'morte', label: 'Mortalidade', icon: TriangleAlert, onPress: () => go('/novo/mortalidade') }] : []),
+  ];
+
+  // Resto: compra e venda e o que é menos frequente. Só aparece ao tocar em "Ver mais".
+  const rest: { key: string; title: string; subtitle: string; icon: IconName; href: Href; show: boolean }[] = [
+    { key: 'consumo', title: 'Consumo de insumo', subtitle: 'Sal, proteinado ou ração que saiu do estoque', icon: 'silo', href: '/novo/consumo', show: hasLots && app.supplies.some((s) => s.active) },
+    { key: 'estoque', title: 'Compra para o estoque', subtitle: 'Vira conta a pagar', icon: 'truck-delivery-outline', href: { pathname: '/novo/despesa', params: { destino: 'estoque' } }, show: true },
+    { key: 'lote', title: 'Novo lote', subtitle: 'Entrada ou compra de animais', icon: 'cow', href: { pathname: '/lote/novo', params: app.contextFarm ? { fazenda: app.contextFarm.id } : {} }, show: true },
+    { key: 'venda', title: 'Venda', subtitle: 'Por arroba de carcaça', icon: 'cash-multiple', href: '/novo/venda', show: hasLots && canSell },
+    { key: 'receita', title: 'Outra receita', subtitle: 'Couro, arrendamento, serviços: vira conta a receber', icon: 'cash-plus', href: '/novo/receita', show: finance },
+  ];
+  const restShown = rest.filter((item) => item.show);
+
   return (
     <>
-      {!app.cloudMode ? <FadeIn index={0}>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel="Importar nota fiscal com IA"
-          onPress={() => go('/novo/nota-fiscal')}
-          style={[styles.hero, { backgroundColor: p.accentSoft }]}>
-          <View style={styles.heroCopy}>
-            <Badge label="IA" tone="highlight" icon="creation" />
-            <AppText variant="heading">Importar nota fiscal</AppText>
-            <AppText variant="caption" tone="muted">Fotografe ou escolha o PDF. A IA preenche e você só confere.</AppText>
-          </View>
-          <AppLottie name="invoice" size={112} />
-        </PressableScale>
-      </FadeIn> : null}
+      {!app.cloudMode ? (
+        <FadeIn index={0}>
+          <Group>
+            <ListRow
+              icon="file-document-outline"
+              title="Importar nota fiscal"
+              subtitle="Fotografe ou escolha o PDF. A IA preenche e você só confere."
+              onPress={() => go('/novo/nota-fiscal')}
+            />
+          </Group>
+        </FadeIn>
+      ) : null}
 
       <FadeIn index={1}>
-        <Section title="No dia a dia">
-          <Group>
-            {hasLots ? (
-              <ListRow
-                leading={<AppLottie name="weighing" size={68} animated={false} />}
-                title="Pesagem"
-                subtitle="Balança ou estimativa no olho"
-                onPress={() => go('/novo/pesagem')}
-              />
-            ) : null}
-            <ListRow
-              leading={<AppLottie name="expense" size={68} animated={false} />}
-              title="Despesa"
-              subtitle="Vacina, mão de obra, frete… com parcelas e rateio"
-              onPress={() => go('/novo/despesa')}
-            />
-            <ListRow
-              leading={tile('truck-delivery-outline')}
-              title="Compra para o estoque"
-              subtitle="Caminhão de sal, proteinado: entra no estoque e vira conta a pagar"
-              onPress={() => go({ pathname: '/novo/despesa', params: { destino: 'estoque' } })}
-            />
-            {hasLots ? (
-              <ListRow
-                leading={tile('swap-horizontal')}
-                title="Mudança de pasto"
-                subtitle="Mover todos ou parte dos animais na mesma fazenda"
-                onPress={() => go('/novo/manejo')}
-              />
-            ) : null}
-            {hasLots && app.supplies.some((s) => s.active) ? (
-              <ListRow
-                leading={tile('silo')}
-                title="Consumo de insumo"
-                subtitle="Sal, proteinado ou ração que saiu do estoque"
-                onPress={() => go('/novo/consumo')}
-              />
-            ) : null}
-            {hasLots ? (
-              <ListRow
-                leading={<AppLottie name="loss" size={68} animated={false} />}
-                title="Mortalidade"
-                subtitle="Baixa de animais do lote"
-                onPress={() => go('/novo/mortalidade')}
-              />
-            ) : null}
-          </Group>
-        </Section>
+        <QuickActions actions={essentials} />
       </FadeIn>
 
-      <FadeIn index={2}>
-        <Section title="Compra e venda">
-          <Group>
-            <ListRow
-              leading={<AppLottie name="herd" size={68} animated={false} />}
-              title="Novo lote"
-              subtitle="Entrada ou compra de animais"
-              onPress={() => go({ pathname: '/lote/novo', params: app.contextFarm ? { fazenda: app.contextFarm.id } : {} })}
-            />
-            {hasLots && canSell ? (
-              <ListRow
-                leading={<AppLottie name="sale" size={68} animated={false} />}
-                title="Venda"
-                subtitle="Por arroba de carcaça"
-                onPress={() => go('/novo/venda')}
-              />
-            ) : null}
-            {finance ? (
-              <ListRow
-                leading={tile('cash-plus')}
-                title="Outra receita"
-                subtitle="Couro, arrendamento recebido, serviços: vira conta a receber"
-                onPress={() => go('/novo/receita')}
-              />
-            ) : null}
-          </Group>
-          {!hasLots ? (
-            <AppText variant="caption" tone="muted">
-              Pesagem, mortalidade e venda aparecem quando houver um lote com animais.
-            </AppText>
+      {restShown.length > 0 ? (
+        <FadeIn index={2}>
+          <ChipRow>
+            <Chip label={more ? 'Ver menos' : 'Ver mais'} selected={more} onPress={() => setMore(!more)} />
+          </ChipRow>
+          {more ? (
+            <Group>
+              {restShown.map((item) => (
+                <ListRow
+                  key={item.key}
+                  icon={item.icon}
+                  title={item.title}
+                  subtitle={item.subtitle}
+                  onPress={() => go(item.href)}
+                />
+              ))}
+            </Group>
           ) : null}
-        </Section>
-      </FadeIn>
+        </FadeIn>
+      ) : null}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  hero: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.xl, padding: space.lg + 4, gap: space.sm },
-  heroCopy: { flex: 1, alignItems: 'flex-start', gap: space.sm },
-  tile: { width: 68, height: 68, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
-});

@@ -258,7 +258,7 @@ export function CompareLots() {
                       styles.barFill,
                       {
                         width: `${Math.max(4, (Math.abs(v) / max) * 100)}%`,
-                        backgroundColor: v < 0 ? p.danger : metric === 'custo' ? p.highlight : p.accent,
+                        backgroundColor: v < 0 ? p.danger : metric === 'custo' ? p.textFaint : p.accent,
                       },
                     ]}
                   />

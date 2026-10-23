@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
-import { radius, space, usePalette, type Tone } from '@/theme';
+import { elevation, radius, space, usePalette, type Tone } from '@/theme';
 import { useApp } from '@/state/app-state';
 
 import { AppLottie, type IllustrationName } from '../animation';
@@ -19,23 +19,29 @@ import { FormViewport } from './keyboard';
 import { haptics } from './motion';
 import { AppText, Icon, IconTile, type IconName } from './text';
 
-/** Tela rolável. `tab`: tela de aba (sem cabeçalho nativo, respeita o topo). */
+/**
+ * Tela rolável. `tab`: tela de aba (sem cabeçalho nativo, respeita o topo).
+ * `hero`: o cabeçalho é uma faixa escura que vai até o topo da tela; ele cuida da área de status.
+ */
 export function Screen({
   children,
   header,
   footer,
   tab = false,
+  hero = false,
   scrollRef,
 }: {
   children: ReactNode;
   header?: ReactNode;
   footer?: ReactNode;
   tab?: boolean;
+  hero?: boolean;
   scrollRef?: Ref<ScrollView>;
 }) {
   const p = usePalette();
+  const edges = hero ? [] : tab ? ['top'] : ['bottom'];
   return (
-    <SafeAreaView edges={tab ? ['top'] : ['bottom']} style={[styles.flex, { backgroundColor: p.background }]}>
+    <SafeAreaView edges={edges as ('top' | 'bottom')[]} style={[styles.flex, { backgroundColor: p.background }]}>
       <FormViewport
         scrollRef={scrollRef}
         contentContainerStyle={styles.content}
@@ -179,22 +185,25 @@ function SectionHeading({ title, action }: Pick<ListSection<never>, 'title' | 'a
 export function Group({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const p = usePalette();
   const items = Children.toArray(children).filter(isValidElement);
+  // Sombra no contêiner externo; o recorte (overflow) fica no interno, senão o iOS corta a sombra.
   return (
-    <View style={[styles.group, { backgroundColor: p.surface, borderColor: p.border }, style]}>
-      {items.map((child, i) => (
-        <Fragment key={child.key ?? i}>
-          {i > 0 ? <View style={[styles.separator, { backgroundColor: p.border }]} /> : null}
-          {child}
-        </Fragment>
-      ))}
+    <View style={[styles.group, { backgroundColor: p.surface }, elevation(p), style]}>
+      <View style={styles.clip}>
+        {items.map((child, i) => (
+          <Fragment key={child.key ?? i}>
+            {i > 0 ? <View style={[styles.separator, { backgroundColor: p.border }]} /> : null}
+            {child}
+          </Fragment>
+        ))}
+      </View>
     </View>
   );
 }
 
-/** Contêiner simples com borda fina, para conteúdo livre. */
+/** Contêiner simples para conteúdo livre: cartão branco com sombra leve (borda só no escuro). */
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const p = usePalette();
-  return <View style={[styles.card, { backgroundColor: p.surface, borderColor: p.border }, style]}>{children}</View>;
+  return <View style={[styles.card, { backgroundColor: p.surface }, elevation(p), style]}>{children}</View>;
 }
 
 export function ListRow({
@@ -359,9 +368,10 @@ const styles = StyleSheet.create({
   section: { gap: space.sm + 2 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, gap: space.sm },
   sectionTitle: { flexShrink: 1 },
-  group: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, overflow: 'hidden' },
+  group: { borderRadius: radius.xxl },
+  clip: { borderRadius: radius.xxl, overflow: 'hidden' },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: space.lg },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, padding: space.lg, gap: space.md },
+  card: { borderRadius: radius.xxl, padding: space.lg, gap: space.md },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

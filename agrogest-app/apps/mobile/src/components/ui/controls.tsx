@@ -172,7 +172,7 @@ export function StatusText({ label, tone = 'neutral' }: { label: string; tone?: 
   return (
     <View style={styles.status}>
       <View style={[styles.dot, { backgroundColor: color }]} />
-      <AppText variant="caption" style={{ color, fontWeight: '600' }}>
+      <AppText variant="label" style={{ color }}>
         {label}
       </AppText>
     </View>
@@ -186,7 +186,7 @@ export function Badge({ label, tone = 'neutral', icon }: { label: string; tone?:
   return (
     <View style={[styles.badge, { backgroundColor: tone === 'neutral' ? p.fill : soft(color) }]}>
       {icon ? <Icon name={icon} size={12} color={color} /> : null}
-      <AppText variant="caption" style={{ color, fontWeight: '600', fontSize: 12 }}>
+      <AppText variant="label" style={{ color, fontSize: 12, lineHeight: 16 }}>
         {label}
       </AppText>
     </View>

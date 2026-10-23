@@ -3,10 +3,10 @@ import { router } from 'expo-router';
 import { BarChart } from '@/components/bar-chart';
 import { Alert } from '@/components/gluestack/alert';
 import { Card } from '@/components/gluestack/card';
-import { Heading } from '@/components/gluestack/heading';
 import { Text } from '@/components/gluestack/text';
 import { VStack } from '@/components/gluestack/vstack';
 import { Group, ListRow, Section } from '@/components/ui/layout';
+import { HeroCard } from '@/components/ui/hero-card';
 import { FadeIn } from '@/components/ui/motion';
 import { Icon } from '@/components/ui/text';
 import { dueSummary } from '@/domain/finance';
@@ -35,18 +35,18 @@ export function ManagerHome() {
   return (
     <>
       {hasFinance ? (
-        <FadeIn index={1} style={{ gap: 2 }}>
-          <Text size="sm" className="text-muted-foreground">
-            {sold ? 'Resultado real das vendas' : 'Investido no rebanho'}
-          </Text>
-          <Heading size="3xl" className="tracking-tight tabular-nums">
-            {formatCents(sold ? finance.realResultCents : finance.remainingCostCents)}
-          </Heading>
-          <Text size="sm" className="text-muted-foreground">
-            {sold
-              ? `${formatCents(finance.adjustedResultCents)} com aluguel de pastagem`
-              : `${formatCents(finance.avgCostPerHeadCents)} por cabeça · o resultado aparece com a primeira venda`}
-          </Text>
+        <FadeIn index={1}>
+          {/* O número que importa, grande, com a ação de abrir o detalhe. */}
+          <HeroCard
+            caption={sold ? 'Resultado real das vendas' : 'Investido no rebanho'}
+            value={formatCents(sold ? finance.realResultCents : finance.remainingCostCents)}
+            detail={
+              sold
+                ? `${formatCents(finance.adjustedResultCents)} com aluguel de pastagem`
+                : `${formatCents(finance.avgCostPerHeadCents)} por cabeça · o resultado aparece com a primeira venda`
+            }
+            action={{ title: 'Ver detalhamento', onPress: () => router.push('/financeiro/relatorios') }}
+          />
         </FadeIn>
       ) : (
         <FadeIn index={1}>

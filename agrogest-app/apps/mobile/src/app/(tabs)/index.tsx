@@ -14,10 +14,10 @@ export default function HomeScreen() {
   const hasFarm = app.visibleFarms.length > 0;
 
   return (
-    <Screen tab header={<HomeHeader />}>
+    <Screen tab hero header={<HomeHeader />}>
       {!hasFarm ? <StartWithFarm /> : null}
       {hasFarm && firstSteps.visible ? <FirstSteps /> : null}
-      <PendingPurchases lots={app.pendingPurchases} />
+      {/* O número do modo vem primeiro; as compras por informar pagamento ficam logo abaixo. */}
       {hasFarm && firstSteps.hasLots ? (
         app.mode === 'essencial' ? (
           <EssentialHome />
@@ -27,6 +27,7 @@ export default function HomeScreen() {
           <AnalyticHome />
         )
       ) : null}
+      <PendingPurchases lots={app.pendingPurchases} />
     </Screen>
   );
 }

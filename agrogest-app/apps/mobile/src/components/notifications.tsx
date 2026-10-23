@@ -21,7 +21,7 @@ export function useNotifications() {
  * Sino do topo: o contador do que pede ação e um ponto para ações novas de outras pessoas. Abre a
  * Atividade em "Para você" (ou em "Convites", se só houver convite) quando há algo pendente; senão, em "Tudo".
  */
-export function NotificationBell() {
+export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) {
   const { count, invites } = useNotifications();
   const app = useApp();
   // Só convite pendente: abre direto em Convites.
@@ -33,14 +33,16 @@ export function NotificationBell() {
     : unseen
       ? `Atividade, ${unseen} novas ações da equipe`
       : 'Atividade, tudo em dia';
+  // Sobre a faixa escura: círculo translúcido e a borda do contador usa a cor da faixa.
+  const ring = onDark ? p.hero : p.background;
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={label}
       onPress={() => router.push({ pathname: '/atividade', params: filtro ? { filtro } : {} })}
-      style={[styles.bell, { backgroundColor: p.fill }]}>
-      <Icon name={count ? 'bell-ring-outline' : 'bell-outline'} size={24} color={p.text} />
-      {count > 0 ? <View style={[styles.badge, { backgroundColor: p.accent, borderColor: p.background }]}>
-        <AppText variant="label" style={{ color: p.onAccent, fontSize: 10, lineHeight: 14 }}>{count > 99 ? '99+' : count}</AppText>
-      </View> : unseen > 0 ? <View style={[styles.dot, { backgroundColor: p.highlight, borderColor: p.background }]} /> : null}
+      style={[styles.bell, { backgroundColor: onDark ? 'rgba(255,255,255,0.14)' : p.fill }]}>
+      <Icon name={count ? 'bell-ring-outline' : 'bell-outline'} size={24} color={onDark ? p.onHero : p.text} />
+      {count > 0 ? <View style={[styles.badge, { backgroundColor: onDark ? p.onHero : p.accent, borderColor: ring }]}>
+        <AppText variant="label" style={{ color: onDark ? p.hero : p.onAccent, fontSize: 10, lineHeight: 14 }}>{count > 99 ? '99+' : count}</AppText>
+      </View> : unseen > 0 ? <View style={[styles.dot, { backgroundColor: p.accent, borderColor: ring }]} /> : null}
     </PressableScale>
   );
 }

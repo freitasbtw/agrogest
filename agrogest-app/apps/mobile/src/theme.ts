@@ -1,61 +1,69 @@
 import { createContext, useContext } from 'react';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme, type ViewStyle } from 'react-native';
 
 /**
- * Base neutra (branco no claro, carvão no escuro). As cores da marca
- * (verde #0C502F / #00BF63 e laranja #FF6F1E) entram só como realce.
- * Textos secundários com contraste alto (uso ao sol): muted ≥ 6:1; faint só para o que é acessório.
+ * Base neutra: fundo cinza muito claro com cartões brancos (o cartão se separa pela sombra, não por borda).
+ * A marca (verde #0C502F) é a única cor de ação e de destaque; laranja só como acento pontual.
+ * Verde, vermelho e amarelo ficam reservados a sucesso, perigo e alerta.
+ * Contraste AA (≥ 4,5:1) para todo texto: muted ≥ 7:1 e faint ≥ 4,5:1 sobre o fundo.
  */
 const light = {
   scheme: 'light' as 'light' | 'dark',
-  background: '#FFFFFF',
+  background: '#F3F4F4',
   surface: '#FFFFFF',
-  fill: '#F4F4F5',
-  fillStrong: '#E9E9EC',
-  border: '#ECECEF',
-  text: '#0A0A0B',
-  textMuted: '#5E5E66',
-  textFaint: '#8C8C94',
+  fill: '#EEF0EF',
+  fillStrong: '#E1E5E3',
+  border: '#E3E7E5',
+  text: '#0B0F0C',
+  textMuted: '#4B5550',
+  textFaint: '#66706A',
   accent: '#0C502F',
   onAccent: '#FFFFFF',
-  accentSoft: '#EDF5F0',
+  accentSoft: '#E5F0E9',
   highlight: '#FF6F1E',
-  inverse: '#0A0A0B',
+  /** Faixa escura do topo (Início), com conteúdo claro por cima. */
+  hero: '#0C502F',
+  onHero: '#FFFFFF',
+  onHeroMuted: '#D3E6DB',
+  inverse: '#0B0F0C',
   onInverse: '#FFFFFF',
   success: '#15803D',
   warning: '#B45309',
-  info: '#2563EB',
-  danger: '#DC2626',
-  conflict: '#A21CAF',
-  disabledBackground: '#E9E9EC',
-  disabledText: '#66666F',
+  info: '#1D4ED8',
+  danger: '#B91C1C',
+  conflict: '#86198F',
+  disabledBackground: '#E1E5E3',
+  disabledText: '#66706A',
 };
 
 export type Palette = typeof light;
 
 const dark: Palette = {
   scheme: 'dark',
-  background: '#101512',
-  surface: '#19211C',
-  fill: '#232D26',
-  fillStrong: '#323E35',
-  border: '#344138',
-  text: '#F1F4F0',
-  textMuted: '#B3BEB5',
-  textFaint: '#8F9E93',
-  accent: '#61D28C',
-  onAccent: '#102B1A',
-  accentSoft: '#203C2B',
+  background: '#0B0F0C',
+  surface: '#151C17',
+  fill: '#1E2822',
+  fillStrong: '#2A352E',
+  border: '#2E3A32',
+  text: '#F2F5F3',
+  textMuted: '#B6C2BA',
+  textFaint: '#97A59B',
+  accent: '#5FD28B',
+  onAccent: '#06210F',
+  accentSoft: '#1B3A28',
   highlight: '#FF7A2E',
-  inverse: '#F4F4F5',
-  onInverse: '#0A0A0B',
+  hero: '#12301F',
+  onHero: '#FFFFFF',
+  onHeroMuted: '#B9D6C4',
+  inverse: '#F2F5F3',
+  onInverse: '#0B0F0C',
   success: '#4ADE80',
   warning: '#FBBF24',
   info: '#60A5FA',
   danger: '#F87171',
   conflict: '#E879F9',
-  disabledBackground: '#303B33',
-  disabledText: '#A6B3A9',
+  disabledBackground: '#2A352E',
+  disabledText: '#97A59B',
 };
 
 export const palettes = { light, dark };
@@ -103,5 +111,47 @@ export function soft(color: string): string {
   return `${color}1A`;
 }
 
+/**
+ * Inter (via @expo-google-fonts/inter, carregada em src/app/_layout.tsx). No RN a família carrega o peso,
+ * por isso não se usa fontWeight junto com estas chaves.
+ */
+export const font = {
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+  extrabold: 'Inter_800ExtraBold',
+} as const;
+
+/**
+ * Família Inter para Text/Heading do Gluestack, a partir das classes de peso (`font-semibold` etc.).
+ * Aplicada como estilo explícito: a família já carrega o peso, então o negrito sintético do Android
+ * (peso pedido sem o arquivo correspondente) não acontece.
+ */
+export function gluestackFont(className?: string, bold?: boolean): string {
+  const classes = className ?? '';
+  if (bold || /\bfont-(bold|extrabold|black)\b/.test(classes)) return font.bold;
+  if (/\bfont-semibold\b/.test(classes)) return font.semibold;
+  if (/\bfont-medium\b/.test(classes)) return font.medium;
+  return font.regular;
+}
+
+/** Grade de 8 (com os meios passos de 4 nos componentes pequenos). */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 8, md: 12, lg: 16, xl: 20, pill: 999 } as const;
+/** Cantos generosos: cartões 20–24, blocos de atalho 16, chips e botões em pílula. */
+export const radius = { sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, pill: 999 } as const;
+
+/**
+ * Elevação leve no lugar de borda por todo lado. No claro é uma sombra suave; no escuro a sombra
+ * não aparece, então o cartão ganha a borda de contraste.
+ */
+export function elevation(p: Palette): ViewStyle {
+  if (p.scheme === 'dark') return { borderWidth: StyleSheet.hairlineWidth, borderColor: p.border };
+  return {
+    shadowColor: '#0B0F0C',
+    shadowOpacity: 0.07,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  };
+}

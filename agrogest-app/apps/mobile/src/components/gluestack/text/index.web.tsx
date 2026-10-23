@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { type CSSProperties } from 'react';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
+import { gluestackFont } from '@/theme';
 import { textStyle } from './styles';
 import { webTextProps, type NativeTextProps } from '../web-props';
 
@@ -36,6 +37,7 @@ const Text = React.forwardRef<React.ComponentRef<'span'>, ITextProps>(
           class: className,
         })}
         {...dom}
+        style={{ fontFamily: gluestackFont(className, bold as boolean), ...(dom as { style?: CSSProperties }).style }}
         ref={ref}
       />
     );

@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppHeader } from '@/components/header';
+import { heroBand } from '@/components/header';
 import { Note } from '@/components/ui/controls';
 import { Group, ListRow, Screen } from '@/components/ui/layout';
 import { FadeIn } from '@/components/ui/motion';
@@ -10,10 +11,34 @@ import { plural } from '@/domain/format';
 import type { Mode } from '@/domain/types';
 import { firstName, useApp } from '@/state/app-state';
 import { useThemePreference } from '@/state/theme-preference';
-import { space } from '@/theme';
+import { space, usePalette } from '@/theme';
 
 const MODE_LABEL: Record<Mode, string> = { essencial: 'Essencial', gerencial: 'Gerencial', analitico: 'Analítico' };
 const THEME_LABEL = { system: 'tema automático', light: 'tema claro', dark: 'tema escuro' } as const;
+
+/** Faixa escura do topo, como no Início: o título, a conta e o e-mail (ou "Pessoa simulada"). */
+function MoreHero({ name, subtitle }: { name: string; subtitle: string }) {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[heroBand, { backgroundColor: p.hero, paddingTop: insets.top + space.md }]}>
+      <AppText variant="largeTitle" style={{ color: p.onHero }} accessibilityRole="header">
+        Mais
+      </AppText>
+      <View style={styles.account}>
+        <Avatar name={name} size={52} onDark />
+        <View style={styles.flex}>
+          <AppText variant="heading" style={{ color: p.onHero }} numberOfLines={1}>
+            {name}
+          </AppText>
+          <AppText variant="caption" numberOfLines={1} style={{ color: p.onHeroMuted }}>
+            {subtitle}
+          </AppText>
+        </View>
+      </View>
+    </View>
+  );
+}
 
 /**
  * A conta e o que não é do dia a dia: a Fazenda (fazendas, equipe e estoque), as preferências, a
@@ -31,23 +56,14 @@ export default function MaisScreen() {
       : `${plural(app.visibleFarms.length, 'fazenda', 'fazendas')} · ${mapped === 0 ? 'desenhe a área no mapa' : `${mapped} com mapa`} · equipe e estoque`;
 
   return (
-    <Screen tab header={<AppHeader title="Mais" />}>
-      <FadeIn index={0}>
-        <View style={styles.account}>
-          <Avatar name={app.user.name} size={52} tone="accent" />
-          <View style={styles.flex}>
-            <AppText variant="heading">{app.user.name}</AppText>
-            <AppText variant="caption" tone="muted" numberOfLines={1}>
-              {actingAsOther ? 'Pessoa simulada' : (account?.email ?? '')}
-            </AppText>
-          </View>
-        </View>
-        {actingAsOther && account ? (
+    <Screen tab hero header={<MoreHero name={app.user.name} subtitle={actingAsOther ? 'Pessoa simulada' : (account?.email ?? '')} />}>
+      {actingAsOther && account ? (
+        <FadeIn index={0}>
           <Note boxed tone="info" icon="account-switch-outline" title={`Vendo como ${firstName(app.user.name)}`}>
             {`Para testar aprovações. Volte para ${firstName(account.name)} em Preferências › Ferramentas do protótipo.`}
           </Note>
-        ) : null}
-      </FadeIn>
+        </FadeIn>
+      ) : null}
 
       <FadeIn index={1}>
         <Group>

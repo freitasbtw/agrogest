@@ -14,7 +14,7 @@ import { AppText } from '@/components/ui/text';
 import { formatNumber, plural } from '@/domain/format';
 import { staleLots, summarizeHerd, type LotSummary } from '@/domain/lot-metrics';
 import { useApp } from '@/state/app-state';
-import { radius, space, usePalette } from '@/theme';
+import { elevation, radius, space, usePalette } from '@/theme';
 
 type Area = 'lotes' | 'pastos' | 'mapa';
 type Grouping = 'origem' | 'manejo';
@@ -158,43 +158,30 @@ function HerdSummary({ lots }: { lots: LotSummary[] }) {
   const p = usePalette();
   const herd = summarizeHerd(lots);
   const stale = staleLots(lots, app.today, STALE_WEIGHING_DAYS).length;
+  // Um número grande (cabeças) e uma linha de apoio: peso médio e, se houver, o que pede pesagem.
   return (
-    <View style={[styles.summary, { backgroundColor: p.surface, borderColor: p.border }]}>
-      <View style={styles.summaryMain}>
-        <AppText variant="display" numeric>
-          {formatNumber(herd.heads)}
-        </AppText>
-        <AppText tone="muted">cabeças no rebanho</AppText>
-      </View>
-      <View style={styles.summarySide}>
+    <View style={[styles.summary, { backgroundColor: p.surface }, elevation(p)]}>
+      <AppText variant="label" tone="muted">
+        Cabeças no rebanho
+      </AppText>
+      <AppText variant="display" numeric>
+        {formatNumber(herd.heads)}
+      </AppText>
+      <View style={styles.summaryDetail}>
         <AppText variant="caption" tone="muted" numeric>
-          {herd.avgWeightKg === null ? '' : `${herd.estimated ? '≈' : ''}${formatNumber(herd.avgWeightKg)} kg em média`}
+          {herd.avgWeightKg === null ? 'Sem pesagem ainda' : `${herd.estimated ? '≈' : ''}${formatNumber(herd.avgWeightKg)} kg em média`}
         </AppText>
         {stale > 0 ? (
-          <AppText variant="caption" tone="warning">
+          <AppText variant="label" tone="warning">
             {plural(stale, 'lote para pesar', 'lotes para pesar')}
           </AppText>
-        ) : (
-          <AppText variant="caption" tone="success">
-            Pesagens em dia
-          </AppText>
-        )}
+        ) : null}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: space.md,
-    padding: space.lg,
-    borderRadius: radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  summaryMain: { gap: 0, flexGrow: 1 },
-  summarySide: { alignItems: 'flex-end', gap: 2, paddingBottom: 4, flexGrow: 1 },
+  summary: { padding: space.lg + 4, borderRadius: radius.xxl, gap: space.xs },
+  summaryDetail: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
 });

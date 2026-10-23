@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 import { Text as RNText } from 'react-native';
+import { gluestackFont } from '@/theme';
 import { textStyle } from './styles';
 
 type ITextProps = React.ComponentProps<typeof RNText> &
@@ -37,6 +38,7 @@ const Text = React.forwardRef<React.ComponentRef<typeof RNText>, ITextProps>(
           class: className,
         })}
         {...props}
+        style={[{ fontFamily: gluestackFont(className, bold as boolean) }, props.style]}
         ref={ref}
       />
     );

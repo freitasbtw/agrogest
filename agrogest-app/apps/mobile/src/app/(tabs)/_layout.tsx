@@ -9,10 +9,10 @@ import { useMenuTabs } from '@/components/navigation';
 import { useNotifications } from '@/components/notifications';
 import { RegisterActions } from '@/components/register-actions';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { Activity, Beef, House, Menu, Plus, Wallet, type LucideIcon } from '@/components/ui/lucide';
 import { haptics, useMotion } from '@/components/ui/motion';
-import { Icon, type IconName } from '@/components/ui/text';
 import { useApp } from '@/state/app-state';
-import { soft, usePalette } from '@/theme';
+import { elevation, font, soft, usePalette } from '@/theme';
 
 /** Mantém os eventos e links do navegador, com resposta visual desde o toque. */
 function TabButton({
@@ -52,14 +52,10 @@ function TabButton({
   );
 }
 
-function tabIcon(name: IconName, focusedName: IconName) {
+/** Traço fino (Lucide); a aba ativa ganha um traço um pouco mais forte, sem fundo. */
+function tabIcon(Glyph: LucideIcon) {
   function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
-    const p = usePalette();
-    return (
-      <View style={[styles.iconPill, { backgroundColor: focused ? p.accentSoft : 'transparent' }]}>
-        <Icon name={focused ? focusedName : name} color={color} size={23} />
-      </View>
-    );
+    return <Glyph color={color as string} size={24} strokeWidth={focused ? 2 : 1.6} />;
   }
   return TabIcon;
 }
@@ -78,7 +74,8 @@ export default function TabsLayout() {
   const { count: attention } = useNotifications();
   const [registering, setRegistering] = useState(false);
   const overdue = financeTab ? app.installments.filter((v) => v.openCents > 0 && v.daysToDue < 0).length : 0;
-  const badgeStyle = { backgroundColor: p.highlight, color: '#172016', fontSize: 10, fontWeight: '700' } as const;
+  // Badge discreto: verde da marca, sem laranja competindo com o menu.
+  const badgeStyle = { backgroundColor: p.accent, color: p.onAccent, fontSize: 10, fontFamily: font.bold, minWidth: 16, height: 16, lineHeight: 16 } as const;
   const badge = (n: number) => (n > 0 ? (n > 99 ? '99+' : n) : undefined);
 
   return (
@@ -96,19 +93,17 @@ export default function TabsLayout() {
           tabBarLabelPosition: 'below-icon',
           tabBarStyle: {
             backgroundColor: p.surface,
-            borderTopColor: p.border,
-            borderTopWidth: StyleSheet.hairlineWidth,
             height: 72 + insets.bottom,
-            paddingTop: 4,
-            paddingBottom: Math.max(insets.bottom, 4),
+            paddingTop: 6,
+            paddingBottom: Math.max(insets.bottom, 6),
             paddingHorizontal: 4,
-            elevation: 0,
+            ...elevation(p),
           },
-          tabBarIconStyle: { width: 48, height: 34 },
-          tabBarLabelStyle: { fontSize: 11, lineHeight: 16, fontWeight: '600', marginTop: 2 },
+          tabBarIconStyle: { width: 48, height: 30 },
+          tabBarLabelStyle: { fontSize: 11, lineHeight: 14, fontFamily: font.semibold, marginTop: 2 },
         }}>
-        <Tabs.Screen name="index" options={{ title: 'Início', tabBarIcon: tabIcon('home-outline', 'home') }} />
-        <Tabs.Screen name="rebanho" options={{ title: 'Rebanho', tabBarIcon: tabIcon('cow', 'cow') }} />
+        <Tabs.Screen name="index" options={{ title: 'Início', tabBarIcon: tabIcon(House) }} />
+        <Tabs.Screen name="rebanho" options={{ title: 'Rebanho', tabBarIcon: tabIcon(Beef) }} />
         <Tabs.Screen
           name="registrar"
           listeners={{
@@ -120,11 +115,9 @@ export default function TabsLayout() {
           options={{
             title: 'Registrar',
             tabBarAccessibilityLabel: 'Registrar novo lançamento',
-            tabBarIcon: ({ focused }) => (
-              <View style={[styles.iconPill, { backgroundColor: focused ? p.accentSoft : 'transparent' }]}>
-                <View style={[styles.plus, { backgroundColor: p.accent }]}>
-                  <Icon name="plus" color={p.onAccent} size={23} />
-                </View>
+            tabBarIcon: () => (
+              <View style={[styles.plus, { backgroundColor: p.accent }]}>
+                <Plus color={p.onAccent} size={24} strokeWidth={2} />
               </View>
             ),
           }}
@@ -137,7 +130,7 @@ export default function TabsLayout() {
             tabBarBadge: badge(overdue),
             tabBarBadgeStyle: badgeStyle,
             tabBarAccessibilityLabel: overdue > 0 ? `Financeiro, ${overdue} contas vencidas` : 'Financeiro',
-            tabBarIcon: tabIcon('wallet-outline', 'wallet'),
+            tabBarIcon: tabIcon(Wallet),
           }}
         />
         <Tabs.Screen
@@ -148,10 +141,10 @@ export default function TabsLayout() {
             tabBarBadge: badge(attention),
             tabBarBadgeStyle: badgeStyle,
             tabBarAccessibilityLabel: attention > 0 ? `Atividade, ${attention} para revisar` : 'Atividade',
-            tabBarIcon: tabIcon('history', 'history'),
+            tabBarIcon: tabIcon(Activity),
           }}
         />
-        <Tabs.Screen name="mais" options={{ title: 'Mais', tabBarIcon: tabIcon('menu', 'menu') }} />
+        <Tabs.Screen name="mais" options={{ title: 'Mais', tabBarIcon: tabIcon(Menu) }} />
       </Tabs>
       <BottomSheet visible={registering} title="Registrar" onClose={() => setRegistering(false)}>
         <RegisterActions onNavigate={() => setRegistering(false)} />
@@ -162,6 +155,6 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   tabButton: { minHeight: 56, paddingHorizontal: 0, borderRadius: 16, overflow: 'hidden' },
-  iconPill: { width: 48, height: 34, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  plus: { width: 36, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  // "+" em destaque: quadrado arredondado da marca, como o botão central do PicPay.
+  plus: { width: 48, height: 34, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });
