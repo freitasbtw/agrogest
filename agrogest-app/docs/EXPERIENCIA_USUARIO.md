@@ -1,7 +1,7 @@
 # AgroGest — Experiência do Usuário, Navegação e Telas
 
 > **Tipo:** proposta de UX/UI e arquitetura de informação. **Status:** proposta em validação; a navegação da seção 3 está implementada no app (o resto não implica implementação).  
-> **Versão:** 0.6.0  
+> **Versão:** 0.7.0  
 > **Atualizado em:** 23/10/2026 (America/Sao_Paulo, UTC−03:00)  
 > **Criado em:** 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00)  
 > **Relacionados:** [Requisitos do produto](./REQUISITOS_PRODUTO.md) — RF-19 e regras de negócio já confirmadas · [Identidade visual e diretrizes de marca](./branding/IDENTIDADE_VISUAL.md) · [Leitura de notas fiscais por IA](./IA_DOCUMENTOS_FISCAIS.md).
@@ -441,6 +441,7 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 | Data e hora (Brasília) | Versão | Alteração | Situação |
 | --- | --- | --- | --- |
+| 23/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.7.0 | Repaginação visual conforme [IDENTIDADE_VISUAL.md](./branding/IDENTIDADE_VISUAL.md) (seção 7.1): fonte Inter, tokens claro/escuro com uma cor de marca, faixa escura no Início e em Mais, cartão-herói com uma ação, atalhos quadrados em "Pro dia a dia", menu com ícones de traço fino e contador discreto, listas com no máximo um selo por linha, e a folha do "+" com o essencial e "Ver mais". Sem mudança de domínio, navegação ou sincronização | **Implementado** (Início, Financeiro, Rebanho, Atividade, folha do "+" e Mais) |
 | 23/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.6.0 | Navegação reorganizada em hubs: menu inferior por permissão (Financeiro para sócios, Atividade para quem não tem acesso financeiro), "+" como folha de baixo, Rebanho com Lotes · Pastos · Mapa, Atividade (Tudo · Para você · Convites) unindo Atividade, Pendências, Notificações e Histórico, Financeiro com Relatórios em abas e Cadastros, Fazenda em Mais e ferramentas do protótipo em Preferências. Endereços antigos redirecionam | **Implementado** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.5.0 | Ícone de histórico ao lado do sino (com ponto para ações novas de outras pessoas) e tela Atividade: avatar com a inicial, frase curta ("João registrou uma mudança de pasto"), detalhe e hora, agrupada por dia, com filtro por pessoa e seguindo a fazenda do contexto | **Implementado** |
 | 19/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.4.0 | Pastos com hierarquia visual: número principal em destaque, estado do pasto (ocupado/em descanso) como única cor da linha e filtros do relatório recolhidos. Desenho opcional do pasto no mapa, dentro da fazenda (pontos presos à borda e às cercas vizinhas), exclusão de pasto nunca usado e "Pessoas" seguindo a fazenda do contexto | **Implementado** |

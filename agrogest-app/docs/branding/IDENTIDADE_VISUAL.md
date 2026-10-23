@@ -1,8 +1,8 @@
 # AgroGest — Identidade Visual e Diretrizes de Marca
 
 > **Status:** inventário confirmado da marca legada + recomendações preliminares para o novo aplicativo; **não é um manual oficial aprovado**.  
-> **Versão:** 0.1.0  
-> **Registrado em:** 13/10/2026 às 21:51 (America/Sao_Paulo, UTC−03:00)  
+> **Versão:** 0.2.0  
+> **Registrado em:** 13/10/2026 às 21:51 (America/Sao_Paulo, UTC−03:00); atualizado em 23/10/2026 (seção 7.1)  
 > **Fontes:** arquivos reais em `old-agrogest/`; revisão inicial de código e assets.  
 > **Relacionados:** [Experiência do usuário](../EXPERIENCIA_USUARIO.md) · [Requisitos do produto](../REQUISITOS_PRODUTO.md)
 
@@ -115,6 +115,19 @@ A marca deve transmitir confiabilidade, clareza operacional e domínio gerencial
 - Animação de sucesso só depois da confirmação do estado correto: **salvo localmente não significa aprovado**.
 - Respeitar redução de movimento e manter alternativa textual acessível.
 
+## 7.1 Sistema visual aplicado no app móvel (23/10/2026)
+
+Decisões do redesenho aplicadas no protótipo em `apps/mobile`. Os tokens vivem em `src/theme.ts` e são espelhados em `src/global.css` (para Gluestack/NativeWind). Esta seção registra o que foi decidido; não substitui a aprovação formal de marca (seção 9).
+
+- **Tipografia:** Inter, via `@expo-google-fonts/inter`, carregada em `src/app/_layout.tsx` (a splash espera pelas fontes). Escala curta: **display** 34 (números grandes, peso extrabold, algarismos tabulares), **título** 20, **corpo** 16, **legenda** 13. Substitui a proposta de Geist, que não tinha pacote pronto para React Native neste projeto. Vale também para os componentes Gluestack (`Text` e `Heading`): a família é escolhida pela classe de peso (`gluestackFont` em `src/theme.ts`), sem depender de peso sintético.
+- **Cor:** base neutra (fundo cinza muito claro e cartão branco no claro; carvão no escuro). **Uma cor de marca** para ação e destaque: verde `#0C502F` no claro e `#5FD28B` no escuro. Verde, vermelho e amarelo ficam reservados a sucesso, perigo e alerta, e só onde há significado. O laranja da marca não é usado como cor de ação nem de selo. Contraste mínimo de 4,5:1 em todo texto (legendas de apoio chegam a 7:1 no claro).
+- **Faixa do topo (hero):** cor `hero` (verde escuro no claro; verde muito escuro no escuro) com conteúdo claro. Usada no Início e em Mais. O tema escuro tem fundo, cartão e borda em degraus distintos.
+- **Elevação em vez de borda:** cartões e listas recebem sombra leve no claro. No escuro a sombra não aparece, então o cartão ganha borda de contraste.
+- **Forma e grade:** espaçamento em grade de 8 (com meio passo de 4 em componentes pequenos); cantos de 16 (blocos de atalho), 20 e 24 (cartões e listas).
+- **Ícones:** Lucide de traço fino (1,6 em repouso, 2 na aba ativa) no menu inferior e nos atalhos.
+- **Componentes:** `HeroCard` (um número grande com uma ação) e `QuickActions` (blocos quadrados com ícone e rótulo de até 2 linhas; um bloco principal com fundo da marca).
+- **Selos:** no máximo um por linha de lista. O contador do menu usa o verde da marca, sem laranja.
+
 ## 8. Organização sugerida para ativos futuros
 
 ```text
@@ -154,5 +167,6 @@ old-agrogest/
 | Data e hora (Brasília) | Versão | Alteração | Status |
 | --- | --- | --- | --- |
 | 13/10/2026 às 21:51 (America/Sao_Paulo, UTC−03:00) | 0.1.0 | Inventário da identidade visual do AgroGest legado e proposta de aplicação na nova experiência mobile | **Legado confirmado / Diretrizes propostas** |
+| 23/10/2026 | 0.2.0 | Sistema visual aplicado no app móvel (seção 7.1): Inter, tokens claro/escuro com uma cor de marca, faixa do topo, elevação em vez de borda, Lucide no menu | **Aplicado no protótipo / pendente de aprovação formal** |
 
 > O timestamp representa o registro desta documentação; datas/horários históricos de criação dos logos não foram inferidos.
