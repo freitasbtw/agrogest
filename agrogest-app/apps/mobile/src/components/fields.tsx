@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
-import type { TextInput } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 
 import { Button, ButtonText } from '@/components/gluestack/button';
 import {
@@ -65,7 +65,7 @@ type FieldInputProps = Omit<ComponentProps<typeof InputField>, 'ref'> & {
   /** Unidade fixa à direita (ex.: "kg"). */
   suffix?: string;
   right?: ReactNode;
-  ref?: Ref<TextInput>;
+  ref?: Ref<TextInputInstance>;
 };
 
 /** A tipagem do Gluestack declara o ref do InputField como TextInputProps; em runtime é o TextInput. */

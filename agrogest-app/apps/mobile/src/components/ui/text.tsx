@@ -7,7 +7,7 @@ import { font, soft, toneColor, usePalette, type Tone } from '@/theme';
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 export function Icon({ name, size = 20, color }: { name: IconName; size?: number; color: ColorValue }) {
-  return <MaterialCommunityIcons name={name} size={size} color={color} />;
+  return <MaterialCommunityIcons name={name} size={size} style={{ color }} />;
 }
 
 /** Ícone num quadrado arredondado: neutro por padrão, cor só quando há significado. */

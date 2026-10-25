@@ -1,9 +1,14 @@
-import SegmentedControl from '@react-native-segmented-control/segmented-control';
+import NativeSegmentedControl, { type SegmentedControlProps } from '@react-native-segmented-control/segmented-control';
+import type { ComponentType } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 
 import { usePalette } from '@/theme';
 
 import { haptics } from './motion';
+
+// A declaração da biblioteca ainda estende NativeMethods, removido da API estrita do RN 0.88.
+// Preserve a tipagem pública das props sem depender dessa declaração antiga de instância.
+const SegmentedControl = NativeSegmentedControl as unknown as ComponentType<SegmentedControlProps>;
 
 /**
  * Abas do topo dos hubs (Financeiro, Rebanho, Atividade, Relatórios) sobre o controle segmentado

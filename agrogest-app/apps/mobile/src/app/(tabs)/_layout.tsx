@@ -2,7 +2,7 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { Tabs } from 'expo-router';
 import type { BottomTabBarButtonProps } from 'expo-router/tabs';
 import { useCallback, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, type ColorValue } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewInstance, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMenuTabs } from '@/components/navigation';
@@ -25,7 +25,7 @@ function TabButton({
   ...props
 }: BottomTabBarButtonProps) {
   const p = usePalette();
-  const buttonRef = useCallback((node: View | null) => {
+  const buttonRef = useCallback((node: ViewInstance | null) => {
     if (typeof ref === 'function') return ref(node);
     if (ref) ref.current = node;
   }, [ref]);
@@ -150,7 +150,9 @@ export default function TabsLayout() {
           name="atividade"
           options={{
             title: 'Atividade',
-            href: activityTab ? undefined : null,
+            // Fora do menu, só some o botão: o sino e o Início abrem a rota. `href: null` no
+            // expo-router 58 esconde a aba redirecionando para o Início.
+            tabBarItemStyle: activityTab ? undefined : { display: 'none' },
             tabBarBadge: badge(attention),
             tabBarBadgeStyle: badgeStyle,
             tabBarAccessibilityLabel: attention > 0 ? `Atividade, ${attention} para revisar` : 'Atividade',

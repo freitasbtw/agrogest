@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, AppState, Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   FadeInDown,
   useAnimatedStyle,
@@ -105,6 +105,8 @@ export function PressableScale({
 /** Entrada suave em cascata para blocos de tela (empilha os filhos com o mesmo espaçamento da tela). */
 export function FadeIn({ index = 0, children, style }: { index?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const motion = useMotion();
+  // O entering do Reanimated 4.7 pode manter o conteúdo oculto na web após navegar.
+  if (Platform.OS === 'web') return <View style={[{ gap: 24 }, style]}>{children}</View>;
   return (
     <Animated.View
       style={[{ gap: 24 }, style]}

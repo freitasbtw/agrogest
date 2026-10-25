@@ -1,6 +1,6 @@
 import { useIsFocused } from 'expo-router';
 import { useCallback, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Keyboard, Pressable, StyleSheet, View, useWindowDimensions, type ScrollView, type ScrollViewProps } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View, useWindowDimensions, type ViewInstance, type ScrollViewInstance, type ScrollViewProps } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardProvider, KeyboardStickyView, useKeyboardState, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 
 import { space, usePalette } from '@/theme';
@@ -14,7 +14,7 @@ export function KeyboardEnvironment({ children }: { children: ReactNode }) {
 export interface FormViewportProps {
   children: ReactNode;
   footer?: ReactNode;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ScrollViewInstance>;
   contentContainerStyle: ScrollViewProps['contentContainerStyle'];
 }
 
@@ -23,7 +23,7 @@ export function FormViewport({ children, footer, scrollRef, contentContainerStyl
   const p = usePalette();
   const focused = useIsFocused();
   const keyboardVisible = useKeyboardState((state) => state.isVisible) && focused;
-  const container = useRef<View>(null);
+  const container = useRef<ViewInstance>(null);
   const scroll = useRef<KeyboardAwareScrollViewRef>(null);
   useImperativeHandle(scrollRef, () => scroll.current!, []);
   const [footerHeight, setFooterHeight] = useState(0);

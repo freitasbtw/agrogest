@@ -865,8 +865,14 @@ export const ALERT_DAYS = [3, 0];
 /** Hora local dos avisos. */
 export const ALERT_HOUR = 8;
 
+export type DueAlertTarget =
+  | { kind: 'installment'; id: string; operationId: string }
+  | { kind: 'recurrence'; id: string; operationId: string }
+  | { kind: 'finance' };
+
 export interface DueAlert {
   id: string;
+  target?: DueAlertTarget;
   /** Dia do aviso (AAAA-MM-DD), às `ALERT_HOUR`. */
   date: string;
   title: string;
@@ -922,6 +928,7 @@ export function dueAlerts(views: InstallmentView[], today: string, limit = 60, o
       if (date < today) continue;
       alerts.push({
         id: `${invoice.id}:${days}`,
+        target: { kind: 'installment', id: invoice.id, operationId: invoice.operationId },
         date,
         title: days === 0 ? `Fatura vence hoje: ${formatCents(invoice.openCents)}` : `Fatura vence em ${days} dias: ${formatCents(invoice.openCents)}`,
         body: `Cartão · fatura de ${invoice.month.slice(5, 7)}/${invoice.month.slice(0, 4)} · vence ${formatDate(invoice.dueDate)}`,
@@ -935,6 +942,7 @@ export function dueAlerts(views: InstallmentView[], today: string, limit = 60, o
       if (date < today) continue;
       alerts.push({
         id: `recorrente:${o.recurrenceId}:${o.month}:${days}`,
+        target: { kind: 'recurrence', id: o.recurrenceId, operationId: o.operationId },
         date,
         title: `Despesa prevista: ${formatCents(o.cents)}`,
         body: `${o.title} · vence ${formatDate(o.dueDate)} · lance para virar conta a pagar`,
@@ -948,6 +956,7 @@ export function dueAlerts(views: InstallmentView[], today: string, limit = 60, o
       for (let d = 1; d <= 7; d++) {
         alerts.push({
           id: `vencidas:${addDays(today, d)}`,
+          target: { kind: 'finance' },
           date: addDays(today, d),
           title: `${overdue.length === 1 ? '1 conta vencida' : `${overdue.length} contas vencidas`}: ${formatCents(cents)}`,
           body: 'Pague ou renegocie para manter o financeiro em dia.',
@@ -963,6 +972,7 @@ export function dueAlerts(views: InstallmentView[], today: string, limit = 60, o
       const verb = v.direction === 'pagar' ? 'Pagar' : 'Receber';
       alerts.push({
         id: `${v.id}:${days}`,
+        target: { kind: 'installment', id: v.id, operationId: v.operationId },
         date,
         title: days === 0 ? `${verb} hoje: ${formatCents(v.openCents)}` : `${verb} em ${days} dias: ${formatCents(v.openCents)}`,
         body: `${v.title}${v.count > 1 ? ` · parcela ${v.position}/${v.count}` : ''}${v.counterparty ? ` · ${v.counterparty}` : ''} · vence ${formatDate(v.dueDate)}`,

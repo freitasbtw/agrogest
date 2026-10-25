@@ -1,15 +1,16 @@
-import { Children, Fragment, isValidElement, useEffect, useRef, type ReactNode, type Ref } from 'react';
+import { Children, Fragment, isValidElement, useCallback, useEffect, useRef, type ReactNode, type Ref } from 'react';
 import {
   Pressable,
   SectionList,
-  type ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, useFocusEffect } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
 
 import { elevation, radius, space, usePalette, type Tone } from '@/theme';
 import { useApp } from '@/state/app-state';
@@ -36,9 +37,10 @@ export function Screen({
   footer?: ReactNode;
   tab?: boolean;
   hero?: boolean;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ScrollViewInstance>;
 }) {
   const p = usePalette();
+  useStatusBarStyle(hero);
   const edges = hero ? [] : tab ? ['top'] : ['bottom'];
   return (
     <SafeAreaView edges={edges as ('top' | 'bottom')[]} style={[styles.flex, { backgroundColor: p.background }]}>
@@ -54,8 +56,32 @@ export function Screen({
         <CloudNotice />
         {children}
       </FormViewport>
+      {hero ? <HeroStatusBar /> : null}
     </SafeAreaView>
   );
+}
+
+/**
+ * Cor dos ícones da barra de status por tela: quem ganha o foco decide (claros sobre a faixa escura,
+ * do tema nas demais). Sem limpeza no blur, para a ordem dos eventos entre abas não deixar o errado.
+ */
+export function useStatusBarStyle(hero: boolean) {
+  const dark = usePalette().scheme === 'dark';
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle(hero || dark ? 'light' : 'dark', true);
+    }, [hero, dark]),
+  );
+}
+
+/**
+ * Telas com faixa escura no topo: a área do relógio fica sempre na cor da faixa, com ícones claros.
+ * Sem isso, ao rolar, o conteúdo passa por baixo do relógio e os ícones escuros somem no verde.
+ */
+function HeroStatusBar() {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  return <View pointerEvents="none" style={[styles.statusScrim, { height: insets.top, backgroundColor: p.hero }]} />;
 }
 
 export interface ListSection<Item> {
@@ -85,6 +111,7 @@ export function SectionListScreen<Item>({
   resetKey?: string;
 }) {
   const p = usePalette();
+  useStatusBarStyle(false);
   const list = useRef<SectionList<Item, ListSection<Item>>>(null);
   useEffect(() => {
     list.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
@@ -108,7 +135,7 @@ export function SectionListScreen<Item>({
             <CloudNotice list />
           </>
         }
-        ListEmptyComponent={empty ? <>{empty}</> : null}
+        ListEmptyComponent={empty ? <>{empty}</> : undefined}
         renderSectionHeader={({ section }) => section.title || section.action ? (
           <View style={styles.listSectionTitle}>
             <SectionHeading title={section.title} action={section.action} />
@@ -367,6 +394,7 @@ export function EmptyState({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  statusScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
   content: {
     paddingHorizontal: space.lg + 4,
     paddingTop: space.md,

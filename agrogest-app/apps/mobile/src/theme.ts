@@ -2,24 +2,25 @@ import { createContext, useContext } from 'react';
 import { StyleSheet, useColorScheme, type ViewStyle } from 'react-native';
 
 /**
- * Base neutra: fundo cinza muito claro com cartões brancos (o cartão se separa pela sombra, não por borda).
+ * Base neutra e fria: fundo cinza muito claro com cartões brancos separados por um fio de borda (sem
+ * sombra: no Android a sombra é cortada em retângulo durante as animações e o cartão parece papel amassado).
  * A marca (verde #0C502F) é a única cor de ação e de destaque; laranja só como acento pontual.
  * Verde, vermelho e amarelo ficam reservados a sucesso, perigo e alerta.
  * Contraste AA (≥ 4,5:1) para todo texto: muted ≥ 7:1 e faint ≥ 4,5:1 sobre o fundo.
  */
 const light = {
   scheme: 'light' as 'light' | 'dark',
-  background: '#F3F4F4',
+  background: '#F4F5F7',
   surface: '#FFFFFF',
-  fill: '#EEF0EF',
-  fillStrong: '#E1E5E3',
-  border: '#E3E7E5',
+  fill: '#EFF1F4',
+  fillStrong: '#E3E6EB',
+  border: '#E2E5EA',
   text: '#0B0F0C',
-  textMuted: '#4B5550',
-  textFaint: '#66706A',
+  textMuted: '#4A5160',
+  textFaint: '#626A77',
   accent: '#0C502F',
   onAccent: '#FFFFFF',
-  accentSoft: '#E5F0E9',
+  accentSoft: '#E6F2EA',
   highlight: '#FF6F1E',
   /** Faixa escura do topo (Início), com conteúdo claro por cima. */
   hero: '#0C502F',
@@ -32,8 +33,8 @@ const light = {
   info: '#1D4ED8',
   danger: '#B91C1C',
   conflict: '#86198F',
-  disabledBackground: '#E1E5E3',
-  disabledText: '#66706A',
+  disabledBackground: '#E3E6EB',
+  disabledText: '#626A77',
 };
 
 export type Palette = typeof light;
@@ -142,16 +143,10 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, pill: 999 } as const;
 
 /**
- * Elevação leve no lugar de borda por todo lado. No claro é uma sombra suave; no escuro a sombra
- * não aparece, então o cartão ganha a borda de contraste.
+ * Separação do cartão: um fio de borda nos dois temas, plano como no PicPay. Sombra (`elevation`)
+ * foi abandonada: dentro de uma tela ou bloco que entra com fade, o Android desenha a sombra numa
+ * camada recortada em retângulo e o canto arredondado ganha manchas cinzas.
  */
 export function elevation(p: Palette): ViewStyle {
-  if (p.scheme === 'dark') return { borderWidth: StyleSheet.hairlineWidth, borderColor: p.border };
-  return {
-    shadowColor: '#0B0F0C',
-    shadowOpacity: 0.07,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
-  };
+  return { borderWidth: StyleSheet.hairlineWidth, borderColor: p.border };
 }

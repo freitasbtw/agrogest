@@ -1,5 +1,5 @@
 import { useState, type ReactNode, type Ref } from 'react';
-import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
 import { addDays, todayISO } from '@/domain/dates';
 import { formatCents } from '@/domain/format';
@@ -54,7 +54,7 @@ export function TextField({
   onBlur,
   ref,
   ...props
-}: TextInputProps & { suffix?: string; right?: ReactNode; invalid?: boolean; ref?: Ref<TextInput> }) {
+}: TextInputProps & { suffix?: string; right?: ReactNode; invalid?: boolean; ref?: Ref<TextInputInstance> }) {
   const p = usePalette();
   const isDark = useIsDark();
   const [focused, setFocused] = useState(false);
@@ -88,7 +88,7 @@ export function TextField({
 }
 
 /** Senha com botão de mostrar/ocultar (em vez de pedir para digitar duas vezes). */
-export function PasswordField(props: Omit<TextInputProps, 'secureTextEntry'> & { invalid?: boolean; ref?: Ref<TextInput> }) {
+export function PasswordField(props: Omit<TextInputProps, 'secureTextEntry'> & { invalid?: boolean; ref?: Ref<TextInputInstance> }) {
   const p = usePalette();
   const [visible, setVisible] = useState(false);
   return (

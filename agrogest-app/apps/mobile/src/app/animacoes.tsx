@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type ScrollView } from 'react-native';
+import { Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { AppLottie, type IllustrationName } from '@/components/animation';
 import { Button } from '@/components/ui/controls';
@@ -25,7 +25,7 @@ export default function AnimacoesScreen() {
   const motion = useMotion();
   const [selected, setSelected] = useState(SCENES[0]);
   const [replay, setReplay] = useState(0);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
 
   return (
     <Screen scrollRef={scroll}>

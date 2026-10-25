@@ -291,11 +291,11 @@ export function LotForm({
 
   const documentsSummary =
     allGta.length + allInvoices.length === 0
-      ? 'GTA e nota fiscal, se tiver'
+      ? editing ? 'GTA e nota fiscal, se tiver' : 'Opcional · GTA e nota fiscal, se tiver'
       : [allGta.length ? plural(allGta.length, 'GTA', 'GTAs') : null, allInvoices.length ? plural(allInvoices.length, 'nota', 'notas') : null]
           .filter(Boolean)
           .join(' · ');
-  const costSummary = totalCents > 0 ? formatCents(totalCents) : 'Animais, comissão e frete';
+  const costSummary = totalCents > 0 ? formatCents(totalCents) : editing ? 'Animais, comissão e frete' : 'Opcional · Animais, comissão e frete';
 
   const save = async () => {
     setTouched(true);
@@ -344,7 +344,10 @@ export function LotForm({
           <FieldInput keyboardType="number-pad" suffix="cab." placeholder="Ex.: 40" value={headsText} onChangeText={setHeadsText} />
           {editing ? null : <QuantityStepper value={heads} onChange={(next) => setHeadsText(String(next))} />}
         </FormField>
-        <FormField label="Peso médio na entrada" error={shown('weight')}>
+        <FormField
+          label="Peso médio na entrada"
+          error={shown('weight')}
+          hint={editing ? undefined : 'Pode ser o peso da compra ou uma estimativa. Não precisa pesar de novo.'}>
           <FieldInput keyboardType="decimal-pad" suffix="kg" placeholder="Ex.: 220" value={weightText} onChangeText={setWeightText} />
         </FormField>
         <DateField label="Data de entrada" value={date} onChange={setDate} error={shown('date')} />
@@ -422,6 +425,11 @@ export function LotForm({
                 <Text className="tabular-nums">{formatCents(Math.round(totalCents / heads))}</Text>
               </HStack>
             </VStack>
+          ) : null}
+          {!editing && totalCents > 0 ? (
+            <Note icon="arrow-right-circle-outline">
+              Próxima etapa: depois de salvar, você informa como a compra foi paga, para ela entrar nas contas a pagar.
+            </Note>
           ) : null}
         </FormSection>
       ) : null}

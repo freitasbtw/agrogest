@@ -1,22 +1,102 @@
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator } from 'react-native';
 
-import { Button } from '@/components/ui/controls';
+import { Button, Note } from '@/components/ui/controls';
 import { Screen } from '@/components/ui/layout';
 import { AppText } from '@/components/ui/text';
+import { callbackStage } from '@/domain/auth-callback';
+import { useApp } from '@/state/app-state';
 import { useAuth } from '@/state/auth-state';
+import { usePalette } from '@/theme';
 
+/**
+ * Volta do link do e-mail. O provider troca o código e confere a conta no servidor; esta tela só
+ * espera, mostra o resultado e segue para o Início quando a verificação dá certo.
+ */
 export default function AuthCallbackScreen() {
   const auth = useAuth();
+  const app = useApp();
+  const p = usePalette();
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const stage = callbackStage({ recovering: auth.recovering, callbackStatus: auth.callbackStatus, hasSession: !!auth.session });
+
   useEffect(() => {
-    if (auth.recovering) router.replace('/recuperar-senha');
-    else if (auth.session) router.replace('/');
-  }, [auth.recovering, auth.session]);
+    if (stage === 'recovery') router.replace('/recuperar-senha');
+    else if (stage === 'done') router.replace('/');
+  }, [stage]);
+
+  // Com erro, a sessão deste aparelho pode ser a do link não verificado: sair antes de entrar de novo.
+  const signInAgain = async () => {
+    setLeaveError(null);
+    if (auth.session) {
+      setLeaving(true);
+      try {
+        await app.signOut();
+      } catch {
+        setLeaveError('Não foi possível sair desta sessão. Confira a conexão e tente de novo.');
+        setLeaving(false);
+        return;
+      }
+      setLeaving(false);
+    }
+    router.replace('/entrar');
+  };
+
+  if (stage === 'checking' || stage === 'recovery' || stage === 'done') {
+    return (
+      <Screen>
+        <AppText variant="heading" accessibilityRole="header">Confirmando seu acesso…</AppText>
+        <ActivityIndicator color={p.accent} accessibilityLabel="Verificando o link" />
+        <AppText tone="muted" accessibilityLiveRegion="polite">Estamos conferindo o link com o servidor. Leva só alguns segundos.</AppText>
+      </Screen>
+    );
+  }
+
+  // Link recusado sem trocar a sessão (ex.: tocou de novo num link já usado): quem já estava
+  // dentro continua com a própria conta e não precisa sair.
+  if (stage === 'error' && auth.callbackStatus === 'rejected' && app.signedIn) {
+    return (
+      <Screen>
+        <AppText variant="heading" accessibilityRole="header">Link não aceito</AppText>
+        <Note boxed tone="warning" icon="link-variant-off" title="Este link não vale mais">
+          {auth.error ?? 'O link expirou, já foi usado ou foi aberto em outro aparelho.'}
+        </Note>
+        <AppText tone="muted">Sua conta continua conectada neste aparelho.</AppText>
+        <Button title="Ir para o Início" onPress={() => router.replace('/')} />
+      </Screen>
+    );
+  }
+
+  if (stage === 'error') {
+    return (
+      <Screen>
+        <AppText variant="heading" accessibilityRole="header">Não foi possível confirmar</AppText>
+        <Note boxed tone="danger" icon="link-variant-off" title="O link não foi aceito">
+          {auth.error ?? 'O link expirou, já foi usado ou foi aberto em outro aparelho.'}
+        </Note>
+        <AppText tone="muted">
+          Se você já confirmou o e-mail, entre com seu e-mail e senha. Se não, peça um novo link na tela de cadastro, neste mesmo aparelho.
+        </AppText>
+        {leaveError ? <Note tone="danger" icon="alert-circle-outline">{leaveError}</Note> : null}
+        <Button title={leaving ? 'Saindo…' : 'Entrar com e-mail e senha'} icon="login" disabled={leaving} onPress={signInAgain} />
+      </Screen>
+    );
+  }
+
+  // Sem link em verificação (aberto sem código, ou antes do provider começar): nada avança sozinho.
   return (
     <Screen>
-      <AppText variant="heading">{auth.error ? 'Não foi possível confirmar' : 'Confirmando seu acesso…'}</AppText>
-      {auth.error ? <AppText tone="danger">{auth.error}</AppText> : <AppText>Se o e-mail já foi confirmado, volte e entre com sua senha.</AppText>}
-      <Button title="Voltar para entrar" variant="secondary" onPress={() => router.replace('/entrar')} />
+      <AppText variant="heading" accessibilityRole="header">Confirmar acesso</AppText>
+      <AppText tone="muted">
+        Abra o link do e-mail neste aparelho para confirmar a conta. Se já confirmou, siga por aqui.
+      </AppText>
+      {auth.session && app.signedIn ? (
+        <Button title="Ir para o Início" onPress={() => router.replace('/')} />
+      ) : (
+        <Button title="Entrar com e-mail e senha" icon="login" variant="secondary" onPress={() => router.replace('/entrar')} />
+      )}
     </Screen>
   );
 }

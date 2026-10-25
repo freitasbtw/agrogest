@@ -4,8 +4,8 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
   Inter_800ExtraBold,
-  useFonts,
 } from '@expo-google-fonts/inter';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
@@ -18,12 +18,13 @@ import { ContextTransition } from '@/components/context-transition';
 import { DatabaseBoundary } from '@/components/database-boundary';
 import { DueAlertsScheduler } from '@/components/due-alerts-scheduler';
 import { GluestackUIProvider } from '@/components/gluestack/gluestack-ui-provider';
-import { AnimatedSplash } from '@/components/splash';
+import { StartupSplash } from '@/components/startup-splash';
 import { KeyboardEnvironment } from '@/components/ui/keyboard';
 import { MotionEnvironmentProvider, useMotion } from '@/components/ui/motion';
 import { initializeDatabase } from '@/services/database-recovery';
 import { cloudEnabled } from '@/services/supabase';
 import { AppStateProvider, useApp } from '@/state/app-state';
+import { appAccessAllowed } from '@/domain/auth-callback';
 import { AuthProvider, useAuth } from '@/state/auth-state';
 import { BrandPreferenceProvider } from '@/state/brand-preference';
 import { ThemePreferenceProvider } from '@/state/theme-preference';
@@ -51,8 +52,8 @@ function AppShell() {
   const auth = useAuth();
   const dark = useIsDark();
   const p = usePalette();
-  // Sem as fontes a interface piscaria com a fonte do sistema; a splash espera por elas.
-  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
+  // Aguarde as fontes enquanto carregam; uma falha visual não deve impedir o acesso aos dados.
+  const [fontsLoaded, fontsError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
   const [ready, setReady] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
   const base = dark ? DarkTheme : DefaultTheme;
@@ -79,7 +80,7 @@ function AppShell() {
     setSplashDone(false);
   }, []);
 
-  if (!auth.ready || !fontsLoaded) return <AnimatedSplash ready={false} onDone={finishSplash} />;
+  if (!auth.ready || (!fontsLoaded && !fontsError)) return <StartupSplash ready={false} stage={!auth.ready ? 'session' : 'fonts'} onDone={finishSplash} />;
   const databaseName = cloudEnabled ? `agrogest-cloud-${auth.session?.user.id ?? 'signed-out'}.db` : 'agrogest-prototipo.db';
 
   return (
@@ -95,16 +96,21 @@ function AppShell() {
             </AppStateProvider>
           </SQLiteProvider>
         </DatabaseBoundary>
-        {splashDone ? null : <AnimatedSplash ready={ready} onDone={finishSplash} />}
+        {splashDone ? null : <StartupSplash ready={ready} stage="data" onDone={finishSplash} />}
       </ThemeProvider>
     </GluestackUIProvider>
   );
 }
 
-/** Sem sessão, só as telas de entrada; com sessão, o app. A troca acontece sob a transição. */
+/**
+ * Sem sessão, só as telas de entrada; com sessão, o app. A troca acontece sob a transição. Com
+ * link de confirmação em verificação ou recusado, o app espera: a sessão PKCE chega antes da
+ * conferência final e só o sucesso libera (a tela auth/callback fica fora dos dois grupos).
+ */
 function RootStack() {
   const { signedIn } = useApp();
-  const { recovering } = useAuth();
+  const { recovering, callbackStatus } = useAuth();
+  const appOpen = appAccessAllowed({ signedIn, recovering, callbackStatus });
   const p = usePalette();
   const motion = useMotion();
   return (
@@ -124,9 +130,12 @@ function RootStack() {
         <Stack.Screen name="entrar" options={{ title: '' }} />
         <Stack.Screen name="cadastro" options={{ title: '' }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && !recovering}>
+      {/* Sem conta, a primeira tela é a de boas-vindas. Sem `redirectTo`, o expo-router 58 manda para a
+          primeira rota livre na ordem dos arquivos (/entrar). Com conta e link em verificação, segue o padrão. */}
+      <Stack.Protected guard={appOpen} redirectTo={signedIn ? undefined : '/boas-vindas'}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: motion ? 'fade' : 'none' }} />
-        <Stack.Screen name="contexto" options={{ presentation: 'card', animation: motion ? 'fade' : 'none', animationDuration: 160, title: 'Onde você está' }} />
+        <Stack.Screen name="comecar" options={{ headerShown: false, gestureEnabled: false, animation: motion ? 'fade' : 'none' }} />
+        <Stack.Screen name="contexto"options={{ presentation: 'card', animation: motion ? 'fade' : 'none', animationDuration: 160, title: 'Onde você está' }} />
         <Stack.Screen name="fazenda/index" options={{ title: 'Fazenda' }} />
         <Stack.Screen name="fazenda/nova" options={{ presentation: 'modal', title: 'Fazenda' }} />
         <Stack.Screen name="fazenda/mapa/[id]" options={{ title: 'Mapa da fazenda' }} />

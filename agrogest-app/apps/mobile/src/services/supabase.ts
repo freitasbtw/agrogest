@@ -1,4 +1,4 @@
-import { createClient, processLock } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 
 import { authStorage } from './auth-storage';
 import type { Database } from './database.types';
@@ -27,7 +27,8 @@ export const supabase = cloudEnabled ? createClient<Database>(url!, key!, {
     autoRefreshToken: true,
     detectSessionInUrl: false,
     flowType: 'pkce',
-    lock: processLock,
+    // auth-js 2.118 coordinates refreshes internally; the legacy process lock
+    // can hold startup behind another auth operation and is deprecated.
   },
 }) : null;
 

@@ -177,6 +177,8 @@ interface AppContextValue {
   user: User;
   users: User[];
   mode: Mode;
+  /** A pessoa já escolheu como usar o app (primeiro acesso ou Preferências). */
+  modeChosen: boolean;
   online: boolean;
   syncing: boolean;
   lastSyncAt: string | null;
@@ -641,6 +643,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     user,
     users,
     mode: (settings[`mode:${user.id}`] as Mode | undefined) ?? 'essencial',
+    modeChosen: settings[`mode:${user.id}`] !== undefined,
     online,
     syncing,
     lastSyncAt: settings.lastSyncAt ?? null,
@@ -993,6 +996,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         const { data, error } = await requireSupabase().auth.signUp({ email: email.trim().toLowerCase(), password,
           options: { data: { name: name.trim() }, emailRedirectTo: authRedirect() } });
         if (error) throw authError(error);
+        if (!data.session) auth.beginConfirmation(email);
         return { confirmationRequired: !data.session };
       }
       const normalized = email.trim().toLowerCase();

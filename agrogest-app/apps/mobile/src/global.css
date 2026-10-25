@@ -15,23 +15,23 @@
  */
 @layer theme {
   :root {
-    --background: 243 244 244;
+    --background: 244 245 247;
     --foreground: 11 15 12;
     --card: 255 255 255;
     --popover: 255 255 255;
     --popover-foreground: 11 15 12;
     --primary: 12 80 47;
     --primary-foreground: 255 255 255;
-    --secondary: 238 240 239;
+    --secondary: 239 241 244;
     --secondary-foreground: 11 15 12;
-    --muted: 238 240 239;
-    --muted-foreground: 75 85 80;
-    --faint: 102 112 106;
-    --accent: 229 240 233;
+    --muted: 239 241 244;
+    --muted-foreground: 74 81 96;
+    --faint: 98 106 119;
+    --accent: 230 242 234;
     --accent-foreground: 12 80 47;
-    --fill-strong: 225 229 227;
-    --border: 227 231 229;
-    --input: 225 229 227;
+    --fill-strong: 227 230 235;
+    --border: 226 229 234;
+    --input: 227 230 235;
     --ring: 12 80 47;
     --destructive: 185 28 28;
     --highlight: 255 111 30;
@@ -73,23 +73,23 @@
   }
 
   .light {
-    --background: 243 244 244;
+    --background: 244 245 247;
     --foreground: 11 15 12;
     --card: 255 255 255;
     --popover: 255 255 255;
     --popover-foreground: 11 15 12;
     --primary: 12 80 47;
     --primary-foreground: 255 255 255;
-    --secondary: 238 240 239;
+    --secondary: 239 241 244;
     --secondary-foreground: 11 15 12;
-    --muted: 238 240 239;
-    --muted-foreground: 75 85 80;
-    --faint: 102 112 106;
-    --accent: 229 240 233;
+    --muted: 239 241 244;
+    --muted-foreground: 74 81 96;
+    --faint: 98 106 119;
+    --accent: 230 242 234;
     --accent-foreground: 12 80 47;
-    --fill-strong: 225 229 227;
-    --border: 227 231 229;
-    --input: 225 229 227;
+    --fill-strong: 227 230 235;
+    --border: 226 229 234;
+    --input: 227 230 235;
     --ring: 12 80 47;
     --destructive: 185 28 28;
     --highlight: 255 111 30;

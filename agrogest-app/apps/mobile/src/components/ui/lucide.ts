@@ -64,3 +64,10 @@ export { default as TriangleAlert } from 'lucide-react-native/icons/triangle-ale
 export { default as Users } from 'lucide-react-native/icons/users';
 export { default as Wallet } from 'lucide-react-native/icons/wallet';
 export { default as X } from 'lucide-react-native/icons/x';
+export { default as Check } from 'lucide-react-native/icons/check';
+export { default as CircleCheckBig } from 'lucide-react-native/icons/circle-check-big';
+export { default as Clock } from 'lucide-react-native/icons/clock';
+export { default as CloudUpload } from 'lucide-react-native/icons/cloud-upload';
+export { default as UserCheck } from 'lucide-react-native/icons/user-check';
+export { default as Wifi } from 'lucide-react-native/icons/wifi';
+export { default as WifiOff } from 'lucide-react-native/icons/wifi-off';

@@ -14,6 +14,12 @@ globalThis.__agrogestSyncTest = { native, cloud };
 const moduleURL = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
 registerHooks({
   resolve(specifier, context, next) {
+    if (specifier === 'expo') return { shortCircuit: true, url: moduleURL(`
+      export function requireOptionalNativeModule(name) {
+        if (name !== 'ExpoTopicSubscriptionModule') throw new Error('Unexpected module');
+        return globalThis.__agrogestSyncTest.native.topicAvailable === false ? null : {};
+      }
+    `) };
     if (specifier === 'react-native') return { shortCircuit: true, url: moduleURL(`
       const n = globalThis.__agrogestSyncTest.native;
       export const Platform = { OS: 'android' };
@@ -179,6 +185,27 @@ test('an account mismatch never sends queued data and a later retry keeps its co
   assert.ok((await queuedCommands(db))[0].error);
   assert.deepEqual(await syncCloud(db, 'account'), { pending: 0, error: null });
   assert.deepEqual(cloud.calls.filter((call) => call.kind === 'agrogest_command').map((call) => call.payload.command_id), [id, id]);
+});
+
+test('missing native topic support never evaluates the notifications entry point', async (t) => {
+  native.topicAvailable = false;
+  let imports = 0;
+  const previousRequire = Object.getOwnPropertyDescriptor(globalThis, 'require');
+  Object.defineProperty(globalThis, 'require', { configurable: true, value: () => {
+    imports++;
+    throw new Error("Cannot find native module 'ExpoTopicSubscriptionModule'");
+  } });
+  t.after(() => {
+    native.topicAvailable = true;
+    if (previousRequire) Object.defineProperty(globalThis, 'require', previousRequire);
+    else delete globalThis.require;
+  });
+  const alerts = await import('../apps/mobile/src/services/due-alerts.ts?missing-native');
+  assert.equal(await alerts.requestDueAlertPermission(), false);
+  await alerts.syncDueAlerts([]);
+  const unsubscribe = alerts.onDueAlertOpened(() => assert.fail('no native events are available'));
+  assert.doesNotThrow(unsubscribe);
+  assert.equal(imports, 0, 'a caught import still reaches Metro; avoid evaluating it entirely');
 });
 
 test('logout reconciles after a slow native schedule so the previous account leaves no alerts', async (t) => {

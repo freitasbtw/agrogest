@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { formatNumber } from '@/domain/format';
@@ -66,8 +66,13 @@ export function LotPicker({
 }) {
   const app = useApp();
   const p = usePalette();
-  const [open, setOpen] = useState(!value);
   const lots = app.farmLotSummaries(farmId).filter((s) => s.headsCurrent > 0);
+  // Com um lote só, não há o que escolher (como a fazenda única): já vem marcado e recolhido.
+  const onlyLot = lots.length === 1 ? lots[0].lot.id : null;
+  const [open, setOpen] = useState(!value && !onlyLot);
+  useEffect(() => {
+    if (onlyLot && !value) onChange(onlyLot);
+  }, [onlyLot, value, onChange]);
   if (lots.length === 0) {
     return (
       <EmptyState icon="cow" title="Nenhum lote com animais" message="Cadastre o lote antes de registrar no rebanho.">

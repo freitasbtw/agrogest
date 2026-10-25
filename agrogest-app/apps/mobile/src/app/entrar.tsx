@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import type { TextInput } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 
 import { AuthLayout } from '@/components/auth';
 import { FieldInput, FormField, PasswordInput } from '@/components/fields';
@@ -24,7 +24,7 @@ export default function EntrarScreen() {
   const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const errors = { email: emailError(email), password: password ? null : 'Informe a senha.' };
   const shown = (field: 'email' | 'password') => (touched[field] ? errors[field] : null);

@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppLottie } from '@/components/animation';
 import { IllustrationHeader } from '@/components/illustration-header';
+import { goBack } from '@/components/navigation';
 import { FarmPicker } from '@/components/pickers';
 import { Button, Note } from '@/components/ui/controls';
 import { Field, TextField } from '@/components/ui/form';
@@ -37,7 +37,7 @@ export default function ConvidarPessoaScreen() {
 
   if (sent) {
     return (
-      <Screen footer={<Button title="Concluir" size="lg" onPress={() => router.back()} />}>
+      <Screen footer={<Button title="Concluir" size="lg" onPress={goBack} />}>
         <View style={styles.done}>
           <AppLottie name="success" size={140} />
           <AppText variant="title" style={styles.center} accessibilityRole="header">

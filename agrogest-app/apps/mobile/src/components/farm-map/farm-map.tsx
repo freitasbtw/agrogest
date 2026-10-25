@@ -6,7 +6,7 @@ import { ARCGIS_API_KEY, dispatchMapMessage, type FarmMapHandle, type FarmMapPro
 
 /** Mapa de satélite no WebView (Android/iOS). */
 export function FarmMap({ ref, ...props }: FarmMapProps & { ref?: Ref<FarmMapHandle> }) {
-  const view = useRef<WebView>(null);
+  const view = useRef<WebView<object>>(null);
   const [ready, setReady] = useState(false);
   const html = useMemo(() => farmMapHtml(ARCGIS_API_KEY), []);
   // Handlers sempre atuais para as mensagens do mapa, sem reenviar a página.
@@ -33,7 +33,7 @@ export function FarmMap({ ref, ...props }: FarmMapProps & { ref?: Ref<FarmMapHan
   }, [ready, boundary, pins, mode, accent, areas, outline, outlineColor, drawKey]);
 
   return (
-    <WebView
+    <WebView<object>
       ref={view}
       style={[{ flex: 1, backgroundColor: '#10140f' }, props.style]}
       originWhitelist={['*']}

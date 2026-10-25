@@ -10,7 +10,7 @@ export async function shareTextFile(fileName: string, content: string, mimeType:
   const file = new File(Paths.cache, fileName);
   if (file.exists) file.delete();
   file.create();
-  file.write(content);
+  await file.write(content);
   if (!(await Sharing.isAvailableAsync())) throw new Error('Este aparelho não permite compartilhar arquivos.');
   await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: fileName });
 }

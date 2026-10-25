@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { InstallmentRow } from '@/components/finance-ui';
+import { goBack } from '@/components/navigation';
 import { buildPurchase, initialDrafts, PurchasePaymentEditor, type PartDraft } from '@/components/purchase-payment';
 import { Button, Note } from '@/components/ui/controls';
 import { Card, EmptyState, Group, KV, Screen, Section } from '@/components/ui/layout';
@@ -75,7 +76,9 @@ export default function PagamentoCompraScreen() {
     try {
       await app.setLotPurchasePlan(lot.id, result.plan, result.paid);
       haptics.success();
-      goToLot();
+      // Logo após o cadastro, segue para o lote; aberto do Início ou de uma lista, volta para lá.
+      if (params.novo) goToLot();
+      else goBack();
     } catch (e) {
       setFailure(e instanceof Error ? e.message : 'Não foi possível salvar o pagamento.');
       setBusy(false);

@@ -41,7 +41,7 @@ function QuickTile({ action }: { action: QuickAction }) {
       style={styles.inner}
       scaleTo={0.94}
       onPress={action.onPress}>
-      <View style={[styles.tile, { backgroundColor: action.primary ? p.accent : p.surface }, elevation(p)]}>
+      <View style={[styles.tile, { backgroundColor: action.primary ? p.accent : p.surface }, elevation(p), action.primary && { borderColor: p.accent }]}>
         <Glyph color={action.primary ? p.onAccent : p.text} size={26} strokeWidth={1.75} />
       </View>
       <AppText variant="caption" numberOfLines={2} style={[styles.label, { color: p.text }]}>

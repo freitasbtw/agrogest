@@ -139,7 +139,7 @@ export default function PesagemScreen() {
               </Group>
             </Section>
             <Field label="Peso médio por cabeça" error={weightError}>
-              <TextField keyboardType="decimal-pad" suffix="kg" placeholder="305" value={weightText} onChangeText={setWeightText} />
+              <TextField keyboardType="decimal-pad" suffix="kg" placeholder="Ex.: 305" value={weightText} onChangeText={setWeightText} />
             </Field>
             <Field
               label={method === 'estimado' ? 'Cabeças avaliadas' : 'Cabeças pesadas'}

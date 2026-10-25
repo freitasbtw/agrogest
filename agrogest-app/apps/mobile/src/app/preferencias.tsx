@@ -1,35 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { MODES } from '@/components/modes';
 import { Chip, ChipWrap, Segmented, SwitchRow } from '@/components/ui/controls';
 import { Card, Group, ListRow, Screen, Section } from '@/components/ui/layout';
-import { AppText, type IconName } from '@/components/ui/text';
+import { AppText } from '@/components/ui/text';
 import { ALERT_DAY_OPTIONS } from '@/domain/finance';
-import type { Mode } from '@/domain/types';
 import { useApp } from '@/state/app-state';
 import { useThemePreference } from '@/state/theme-preference';
 import type { ThemePreference } from '@/theme';
-
-const MODES: { value: Mode; label: string; description: string; icon: IconName }[] = [
-  {
-    value: 'essencial',
-    label: 'Essencial',
-    description: 'Para quem está no campo: rebanho de hoje, mapa e lotes para pesar. Sem valores em reais.',
-    icon: 'cow',
-  },
-  {
-    value: 'gerencial',
-    label: 'Gerencial',
-    description: 'Para quem acompanha o negócio: resultado, o mês, custos por mês e aprovações.',
-    icon: 'chart-box-outline',
-  },
-  {
-    value: 'analitico',
-    label: 'Analítico',
-    description: 'Para comparar: indicadores do rebanho e do dinheiro e lotes lado a lado.',
-    icon: 'chart-bar',
-  },
-];
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'Automático' },

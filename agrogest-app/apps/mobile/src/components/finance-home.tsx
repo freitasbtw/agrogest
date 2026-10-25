@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance, type LayoutChangeEvent } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useSharedValue } from 'react-native-reanimated';
 import { Carousel, Pagination, type CarouselRef } from 'react-native-reanimated-carousel';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -120,7 +120,7 @@ function initials(label: string): string {
 function FarmChips({ farms, selected, onSelect }: { farms: FarmChip[]; selected: string | null; onSelect: (id: string | null) => void }) {
   const p = usePalette();
   const motion = useMotion();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const offsets = useRef(new Map<string, number>());
   const key = (id: string | null) => id ?? 'todas';
   // A fazenda escolhida fica à vista mesmo quando é a última da fila.
@@ -492,6 +492,7 @@ export function SelectionBar({ summary, children }: { summary: string; children:
 /** Bloco que entra deslizando quando a lista muda (filtros, abas). */
 export function Reveal({ children, index = 0 }: { children: ReactNode; index?: number }) {
   const motion = useMotion();
+  if (Platform.OS === 'web') return <View style={styles.reveal}>{children}</View>;
   return (
     <Animated.View
       entering={motion ? FadeInDown.duration(220).delay(index * 40).withInitialValues({ transform: [{ translateY: 10 }] }) : undefined}

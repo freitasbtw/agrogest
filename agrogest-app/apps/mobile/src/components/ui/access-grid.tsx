@@ -42,7 +42,7 @@ function AccessTile({ item }: { item: AccessItem }) {
       onPress={item.onPress}
       scaleTo={0.97}
       containerStyle={styles.cell}
-      style={[styles.tile, { backgroundColor: item.primary ? p.accent : p.surface }, elevation(p)]}>
+      style={[styles.tile, { backgroundColor: item.primary ? p.accent : p.surface }, elevation(p), item.primary && { borderColor: p.accent }]}>
       <Glyph color={fg} size={26} strokeWidth={1.75} />
       <View style={styles.text}>
         <AppText variant="bodyStrong" numberOfLines={1} style={[styles.label, { color: fg }]}>

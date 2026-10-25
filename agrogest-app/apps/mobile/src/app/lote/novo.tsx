@@ -34,6 +34,9 @@ export default function NovoLoteScreen() {
     invoiceNumbers: [],
   }));
 
+  // Fixado na montagem: o texto não troca quando o lote acaba de ser criado.
+  const [firstLot] = useState(() => !app.visibleFarms.some((f) => app.farmLotSummaries(f.id).length > 0));
+
   const farm = app.farm(farmId);
   if (!farm) {
     return (
@@ -59,7 +62,15 @@ export default function NovoLoteScreen() {
       submitLabel="Cadastrar lote"
       top={
         <>
-          <IllustrationHeader name="herd" title="Seu rebanho começa aqui" description="Reúna os animais que entraram juntos para acompanhar peso e custos." />
+          <IllustrationHeader
+            name="herd"
+            title="Seu rebanho começa aqui"
+            description={
+              firstLot
+                ? 'Reúna os animais que entraram juntos. Animais e identificação são obrigatórios; documentos e custo podem ficar para depois.'
+                : 'Reúna os animais que entraram juntos para acompanhar peso e custos.'
+            }
+          />
           <FarmPicker value={farmId} onChange={setFarmId} />
         </>
       }

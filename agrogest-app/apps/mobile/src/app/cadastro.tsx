@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import type { TextInput } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 
 import { AuthLayout } from '@/components/auth';
+import { EmailConfirmationStep } from '@/components/email-confirmation-step';
 import { FieldInput, FormField, PasswordInput } from '@/components/fields';
 import { Alert, AlertText } from '@/components/gluestack/alert';
 import { Button, ButtonSpinner, ButtonText } from '@/components/gluestack/button';
@@ -22,9 +23,10 @@ export default function CadastroScreen() {
   const [touched, setTouched] = useState<Record<FieldName, boolean>>({ name: false, email: false, password: false });
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmation, setConfirmation] = useState(false);
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
+  // Para onde o link foi pedido; fica separado do campo, que pode mudar depois do envio.
+  const [requestedEmail, setRequestedEmail] = useState<string | null>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const errors = { name: nameError(name), email: emailError(email), password: passwordError(password) };
   const shown = (field: FieldName) => (touched[field] ? errors[field] : null);
@@ -37,11 +39,27 @@ export default function CadastroScreen() {
     setFormError(null);
     try {
       const result = await app.signUp({ name, email, password });
-      setConfirmation(result.confirmationRequired);
+      if (result.confirmationRequired) {
+        setPassword('');
+        setRequestedEmail(email.trim());
+      }
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Não deu para criar a conta.');
     } finally { setBusy(false); }
   };
+
+  if (requestedEmail) {
+    return (
+      <AuthLayout
+        title="Confirme seu e-mail"
+        subtitle="Falta um passo para ativar a conta."
+        switchPrompt="Já confirmou em outro aparelho?"
+        switchLabel="Entrar"
+        onSwitch={() => router.replace({ pathname: '/entrar', params: { email: requestedEmail } })}>
+        <EmailConfirmationStep email={requestedEmail} />
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
@@ -97,9 +115,6 @@ export default function CadastroScreen() {
         <Alert variant="destructive">
           <AlertText accessibilityLiveRegion="polite">{formError}</AlertText>
         </Alert>
-      ) : null}
-      {confirmation ? (
-        <Alert><AlertText accessibilityLiveRegion="polite">Confira seu e-mail para confirmar a conta. Abra o link no mesmo aparelho em que fez o cadastro e depois entre.</AlertText></Alert>
       ) : null}
       <Button size="lg" isDisabled={busy} onPress={submit}>
         {busy ? <ButtonSpinner color={p.onAccent} /> : null}

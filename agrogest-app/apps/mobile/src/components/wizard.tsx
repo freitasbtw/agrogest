@@ -9,6 +9,7 @@ import { useApp } from '@/state/app-state';
 import { space, usePalette } from '@/theme';
 
 import { AppLottie } from './animation';
+import { goBack } from './navigation';
 import { statusMeta } from './status';
 import { Button } from './ui/controls';
 import { haptics, useMotion } from './ui/motion';
@@ -183,7 +184,7 @@ export function DoneState({
         ) : null}
       </Animated.View>
       <Animated.View entering={enter(380)} style={styles.actions}>
-        <Button title="Concluir" onPress={() => router.back()} />
+        <Button title="Concluir" onPress={goBack} />
         <View style={styles.row}>
           <Button
             title="Ver lançamento"

@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { ScrollView, type ScrollViewProps } from 'react-native';
+import { ScrollView, type ScrollViewInstance, type ScrollViewProps } from 'react-native';
 
 export function KeyboardEnvironment({ children }: { children: ReactNode }) {
   return children;
@@ -8,7 +8,7 @@ export function KeyboardEnvironment({ children }: { children: ReactNode }) {
 interface FormViewportProps {
   children: ReactNode;
   footer?: ReactNode;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ScrollViewInstance>;
   contentContainerStyle: ScrollViewProps['contentContainerStyle'];
 }
 
