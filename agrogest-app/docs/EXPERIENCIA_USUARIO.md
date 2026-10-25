@@ -401,6 +401,12 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 6. Explicar o indicador offline, o que fica somente no celular e quando passa a estar consolidado.
 7. Permitir pular tutorial e reabri-lo em Ajuda.
 
+**Implementado em 25/10/2026 (0.8.0):**
+
+- **Boas-vindas com proposta de valor:** quatro cenas que passam sozinhas, cada uma com o próprio app em miniatura no lugar de ilustração: rebanho com o peso subindo, registros sem sinal sendo enviados quando a internet volta, resultado do lote e aprovação da equipe. Os valores são de exemplo. Com "Reduzir animações" as cenas ficam paradas no estado final e o carrossel não passa sozinho. "Criar conta" e "Já tenho conta" ficam sempre visíveis no rodapé.
+- **Primeiro acesso (`/comecar`):** conta sem fazenda e sem modo escolhido passa por duas telas antes do Início. A primeira pergunta o que a pessoa mais vai fazer (registrar o dia a dia, acompanhar custos e resultado, analisar e comparar), pela tarefa e não pelo cargo, e sugere o modo correspondente. A segunda mostra o que aparece primeiro no Início desse modo e os próximos passos (ou o convite, quando houver). Dá para pular e trocar depois em Mais › Preferências. Não pergunta nada que o app não use.
+- Referências: apps de consumo que mais faturam (Cal AI e Duolingo, via Noctral) e de gestão pecuária (Aegro, Herdwatch, CattleMax, JetBov). Ficaram para depois: demonstração com dados de exemplo na versão com conta, confirmação de e-mail por código em vez de link e importação do rebanho por planilha.
+
 ## 9. Critérios de aceite de UX e testes
 
 - [ ] Um usuário Essencial cadastra pesagem/estimativa e submete em sequência guiada sem abrir tela analítica.
@@ -442,6 +448,7 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 | Data e hora (Brasília) | Versão | Alteração | Situação |
 | --- | --- | --- | --- |
+| 25/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.8.0 | Onboarding (seção 8): boas-vindas com quatro cenas animadas do próprio app como proposta de valor, primeiro acesso que pergunta o que a pessoa mais vai fazer e sugere o modo do Início, com prévia e próximos passos. Sem conta, a primeira tela volta a ser a de boas-vindas (o expo-router 58 mandava para Entrar) | **Implementado** |
 | 23/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.7.1 | Financeiro, menu inferior e Mais inspirados no PicPay: faixa escura no topo do Financeiro com as fazendas em pílulas (trocar de fazenda sem sair da tela) e indicadores em cartões translúcidos (nome e atalho em texto no alto, número com o olho, detalhe no pé); "Pro dia a dia" com o ícone no bloco e o rótulo embaixo; títulos de bloco maiores ("Pro dia a dia", "Suas contas", "Acesso rápido"); gestão em blocos grandes de duas colunas; menu inferior com cantos arredondados e pílula na aba ativa; Mais com busca e Acesso rápido. Sem mudança de domínio ou sincronização | **Implementado** |
 | 23/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.7.0 | Repaginação visual conforme [IDENTIDADE_VISUAL.md](./branding/IDENTIDADE_VISUAL.md) (seção 7.1): fonte Inter, tokens claro/escuro com uma cor de marca, faixa escura no Início e em Mais, cartão-herói com uma ação, atalhos quadrados em "Pro dia a dia", menu com ícones de traço fino e contador discreto, listas com no máximo um selo por linha, e a folha do "+" com o essencial e "Ver mais". Sem mudança de domínio, navegação ou sincronização | **Implementado** (Início, Financeiro, Rebanho, Atividade, folha do "+" e Mais) |
 | 23/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.6.0 | Navegação reorganizada em hubs: menu inferior por permissão (Financeiro para sócios, Atividade para quem não tem acesso financeiro), "+" como folha de baixo, Rebanho com Lotes · Pastos · Mapa, Atividade (Tudo · Para você · Convites) unindo Atividade, Pendências, Notificações e Histórico, Financeiro com Relatórios em abas e Cadastros, Fazenda em Mais e ferramentas do protótipo em Preferências. Endereços antigos redirecionam | **Implementado** |
