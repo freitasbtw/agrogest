@@ -1,10 +1,134 @@
-# Desempenho do domínio
+# Desempenho
+
+Duas revisões: a fluidez da interface (25/10/2026), logo abaixo, e o desempenho do domínio
+(22/10/2026), mais adiante.
+
+## Fluidez da interface (25/10/2026)
+
+Medição no protótipo web (`agrogest-mobile-web-prototipo`, modo de desenvolvimento, dados de exemplo,
+tela de 375×812, painel do navegador visível), com o mesmo roteiro no código anterior (`842cbf5` mais
+o medidor) e no novo. São três repetições de cada lado, sempre depois de recarregar a página, e a
+tabela mostra a mediana. É um ambiente de desenvolvimento web: os números servem para comparar as
+duas versões entre si, não para dizer quanto tempo leva num Android.
+As capturas de antes e depois das telas principais estão em
+[capturas/fluidez-2026-10-25](capturas/fluidez-2026-10-25/). As `usos-*` mostram as cenas novas onde
+o app as usa, nos dois temas: cabeçalho de formulário (fazenda nova, nota fiscal, convite), estado
+vazio (Início sem fazenda, rebanho sem lote), conclusão do wizard (enviado e aguardando envio),
+leitura da nota e convite criado. Com "Reduzir animações" ligado, todos esses usos (cabeçalhos de
+fazenda, convite, nota fiscal, pesagem, venda e mortalidade; rebanho vazio; leitura da nota;
+convite criado; wizard enviado e aguardando envio, que normalmente repete) foram abertos e contados:
+nenhum player montado e um pôster SVG em cada (`usos-aguardando-reduzir-animacoes.jpg`).
+
+Nesta máquina não há emulador Android nem aparelho conectado (sem Android SDK nem `adb`). Por isso
+os itens abaixo continuam pendentes de verdade, não só "a confirmar".
+
+### Como medir
+
+`src/state/perf-probe.tsx` só existe no desenvolvimento web: no app instalado o `PerfBoundary`
+devolve os filhos direto e `countAppRead` não faz nada. Ele expõe `globalThis.__agrogestPerf` com:
+
+- `useApp`: quantos componentes renderizaram lendo o estado do app;
+- `commits` e `renderMs`: commits do React e a soma do `actualDuration` (Profiler);
+- `firstScreenMs`: o primeiro commit das abas.
+
+O roteiro chama `reset()`, executa a ação, espera 1,2 s e lê os contadores. Um `PerformanceObserver`
+soma as tarefas longas (mais de 50 ms) do período. A sequência é: 1ª visita a Rebanho, Financeiro e
+Mais; voltar ao Início; revisitar Rebanho e Início; esconder e mostrar valores; abrir e fechar a folha
+do Registrar.
+
+| Ação | Antes (render · commits · tarefa longa) | Depois (render · commits · tarefa longa) |
+| --- | ---: | ---: |
+| Primeira tela (desde o início da página) | 648 ms | 649 ms |
+| 1ª visita ao Financeiro | 167 ms · 60 · **64 ms** | 172 ms · 80 · **0 ms** (54 ms em 1 de 3) |
+| 1ª visita ao Rebanho | 87 ms · 64 · 0 ms (52 ms em 1 de 3) | 89 ms · 66 · 0 ms |
+| 1ª visita ao Mais | 76 ms · 28 · 0 ms | 78 ms · 28 · 0 ms |
+| Revisitar uma aba | 34–38 ms · 28 | 35–37 ms · 28 |
+| Esconder valores (olho) | 71 ms · 6 · **51 leitores** | **45 ms · 4 · 11 leitores** |
+| Mostrar valores | 67 ms · 6 · 51 leitores | **45 ms · 4 · 11 leitores** |
+| Abrir a folha do Registrar | 13 ms · 6 | 12 ms · 6 |
+| Sincronizar (toque em "Sincronizar", nada novo; 5 toques) | 14 ms · 4 · 54 leitores | **6 ms · 6 · 15 leitores** |
+
+"Leitores" são componentes que renderizaram lendo `useApp`.
+
+O que mudou:
+
+- **Preferências sem reler o banco.** Antes, cada `setSetting` (olho dos valores, modo do Início,
+  reduzir animações, atividade vista, avisos) gravava e relia o banco inteiro: 16 consultas de
+  `loadSnapshot` e o recálculo de todas as projeções de `selectWorkspace` (lotes, parcelas,
+  ocorrências, linha do tempo). Agora a gravação vai para uma camada local
+  (`settingsPatch` em `app-state.tsx`) e o workspace só é refeito quando muda uma preferência que ele
+  lê (pessoa, fazenda do contexto, avisos). Uma leitura nova do banco descarta só o que ela já
+  contém (`keepWritesAfter`), então gravações diretas não são sobrescritas. No olho, os commits caem
+  de 6 para 4. No aparelho, o ganho maior deve ser não fazer as 16 consultas ao SQLite a cada toque,
+  e isso o web não mede.
+- **Sincronização fora do valor do contexto.** `syncing`, a mensagem de erro, a fila de envio e a
+  transição de contexto saíram do `useApp` para um store (`src/state/sync-status.tsx`, lido com
+  `useSyncExternalStore` em `useSyncStatus()`). O provedor grava nele sem renderizar a si mesmo, e
+  só o sino, a barra de sincronização, o aviso de fila e as telas que mostram a fila renderizam
+  quando "sincronizando" liga e desliga. As ações que precisam do valor atual (descartar a fila,
+  gerenciar acessos) leem `status.get()` na hora do toque. A hora da última sincronização também
+  vive ali.
+- **Releitura sem novidade não renderiza.** `reload()` passa por `shareSnapshot`
+  (`src/state/share-snapshot.ts`, com teste em `tests/share-snapshot.test.mjs`): cada tabela igual à
+  anterior mantém a referência e, se nada mudou, a leitura inteira é a anterior. O React então não
+  renderiza o provedor. A única diferença ignorada é `lastSyncAt`, que já está no store da
+  sincronização. Por sincronização: de 54 para 15 leitores (os 15 são os componentes que mostram a
+  sincronização) e de 14 para 6 ms.
+- **Preferências de interface num contexto próprio.** Modo do Início, valores escondidos, reduzir
+  animações e atividade vista saíram do `useApp` para `usePreferences()` (`src/state/preferences.tsx`).
+  O `PreferencesProvider` fica dentro do `AppStateProvider`. Quando só uma preferência muda, ele
+  renderiza sozinho e o React reaproveita o resto da árvore (o `children` é o mesmo). O
+  `AppStateProvider` não passa pelo React Compiler (os consumidores passam), então cada
+  renderização dele criava um valor novo e acordava todos os leitores. No olho dos valores, os
+  leitores de `useApp` caíram de 51 para 11 (só as telas que leem as duas coisas), e a renderização
+  caiu 37%. O cartão-herói e o sino nem leem mais o `useApp`.
+- **1ª visita sem travar o toque.** Financeiro, Atividade e Rebanho mostram o esqueleto no mesmo
+  quadro do toque e montam a tela no quadro seguinte (`FirstVisit`). O trabalho total continua o
+  mesmo, mas deixa de ser um bloco único: a tarefa longa do Financeiro (63–69 ms nas três medições
+  de antes) sumiu em duas das três de depois. A aba ativa e o esqueleto respondem na hora.
+- **Cenas Lottie mais leves no carregamento.** Os pôsteres ficam um arquivo por cena e só carregam
+  quando a cena aparece. Antes era um JSON de 40 KB importado com o app. Cada cena tem menos de
+  15 KB (mediana de 11,8 KB, a maior com 14,1 KB); o gerador (`node scripts/scenes.mjs`) falha se alguma passar do limite.
+
+O que não mudou e por quê:
+
+- **Dados novos do banco.** Quando os dados mudam de fato, os leitores de `useApp` renderizam de
+  novo, como devem: é o conteúdo que eles mostram. A comparação de `shareSnapshot` percorre os dados
+  lidos; com milhares de lançamentos ela tem custo próprio, a medir no aparelho.
+- **Listas.** Atividade e Rebanho já usam `SectionList` virtualizada (`initialNumToRender` 12,
+  `windowSize` 9), e o Financeiro pagina o extrato de 30 em 30. Com os dados de exemplo, nenhuma lista
+  apareceu como gargalo, então não trocamos para FlashList sem evidência.
+- **Primeira tela.** Igual nas duas versões (dentro da variação). Nenhuma mudança mirava a abertura.
+- **Folha de baixo (testada).** Abrir e fechar a folha do Registrar três vezes, contando os quadros
+  com `requestAnimationFrame` por 700 ms: 44–47 quadros, com no máximo 17 ms entre dois quadros
+  (22 ms só na primeira abertura, um quadro perdido). Isso é 60 qps. A folha já usa
+  `@gorhom/bottom-sheet` com Reanimated e respeita "Reduzir animações"; não precisou mudar.
+- **Teclado (testado na web, falta o aparelho).** Com a tela reduzida a 375×420, como se o teclado
+  ocupasse metade, focar campos do meio e do fim de *Novo lote* e de *Convidar pessoa* deixa o campo
+  inteiro visível acima do botão do rodapé (captura `teclado-campo-visivel.jpg`). No aparelho, o
+  `FormViewport` usa `KeyboardAwareScrollView` e `KeyboardStickyView` do
+  `react-native-keyboard-controller`, com o rodapé descontado. Esse caminho nativo não roda no
+  preview web.
+
+### Falta validar em aparelho real
+
+- Android intermediário com release build: tempo de abertura, 1ª visita ao Financeiro, olho dos
+  valores e quadros perdidos (Perf Monitor ou `adb shell dumpsys gfxinfo`).
+- Teclado do sistema sobre os formulários (o caminho nativo do `FormViewport`).
+- Lottie nativo (`lottie-react-native`): as cenas usam só formas, traços, aparar caminho e
+  transformações, mas não foram vistas tocando no Android/iOS, só no player web (dotLottie).
+- Transição lateral `ios_from_right` no Android, voltar arrastando da tela inteira no iPhone e as
+  folhas de baixo com o teclado aberto.
+- Base grande (milhares de lançamentos) para confirmar que as listas virtualizadas bastam e que a
+  comparação de `shareSnapshot` na releitura continua barata.
+
+## Desempenho do domínio
 
 Registro da revisão de 22/10/2026. As medições abaixo são sintéticas, locais e executadas no
 Node.js 24.10.0, Windows x64. Elas ajudam a comparar os algoritmos com a mesma entrada;
 não medem FPS, inicialização, rede ou tempo de resposta em um aparelho Android/iOS.
 
-## Melhorias desta revisão
+### Melhorias desta revisão
 
 - **Rateio de consumo:** `stock.ts` calcula cabeça-dia pelos intervalos entre vendas e
   mortalidades aprovadas. Antes, reconstruía o resumo completo do lote para cada dia do
@@ -21,7 +145,7 @@ Os índices pertencem à chamada atual e não guardam dados entre snapshots. Nã
 de valores persistidos, plano de compra, custo médio do estoque, centavos distribuídos ou
 histórico financeiro.
 
-## Reprodução
+### Reprodução
 
 Na raiz `agrogest-app`, com Node.js 24.10 ou superior:
 
@@ -52,7 +176,7 @@ o mesmo valor e direção, o grupo de candidatas cresce e o ganho tende a ser me
 As demais linhas da saída medem funções que já estavam otimizadas no baseline, ou o uso
 de APIs existentes. Oscilações nelas não comprovam ganho ou regressão desta revisão.
 
-## Regras verificadas
+### Regras verificadas
 
 O rateio é comparado à reconstrução cronológica independente de `summarizeLot` em várias
 datas, incluindo compra tardia, venda, mortalidade, transferência, lançamento futuro,
@@ -74,7 +198,7 @@ Para a validação completa do projeto, use também os comandos de lint, typeche
 e exportação web documentados no README. A revisão geral e a evidência de interface estão em
 [REVISAO_PROJETO.md](REVISAO_PROJETO.md).
 
-## Limites e próximos sinais
+### Limites e próximos sinais
 
 Esta revisão tratou os pontos de varredura repetida em estoque, rateio, caixa, DRE,
 conciliação e exportação. Não é uma prova de ausência de gargalos em todos os módulos,

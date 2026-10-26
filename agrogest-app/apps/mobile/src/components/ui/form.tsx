@@ -106,7 +106,7 @@ export function PasswordField(props: Omit<TextInputProps, 'secureTextEntry'> & {
             haptics.tap();
             setVisible((v) => !v);
           }}
-          style={styles.eye}>
+          style={({ pressed }) => [styles.eye, pressed && { opacity: 0.5 }]}>
           <Icon name={visible ? 'eye-off-outline' : 'eye-outline'} size={22} color={p.textMuted} />
         </Pressable>
       }

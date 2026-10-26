@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { useApp } from '@/state/app-state';
+import { usePreferences } from '@/state/preferences';
 import { usePalette } from '@/theme';
 import { PressableScale } from './ui/motion';
 import { AppText, Icon } from './ui/text';
@@ -31,11 +32,11 @@ export function useNotifications() {
  */
 export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) {
   const { count, invites } = useNotifications();
-  const app = useApp();
+  const prefs = usePreferences();
   // Só convite pendente: abre direto em Convites.
   const filtro = count === 0 ? undefined : count === invites.length ? 'convites' : 'voce';
   const p = usePalette();
-  const unseen = app.unseenActivity;
+  const unseen = prefs.unseenActivity;
   const label = count
     ? `Atividade, ${count} itens para revisar`
     : unseen

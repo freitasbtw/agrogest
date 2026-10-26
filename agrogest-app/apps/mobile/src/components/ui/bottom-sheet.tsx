@@ -98,7 +98,7 @@ export function BottomSheet({
             accessibilityLabel="Fechar"
             hitSlop={10}
             onPress={() => ref.current?.dismiss()}
-            style={[styles.close, { backgroundColor: p.fill }]}>
+            style={({ pressed }) => [styles.close, { backgroundColor: pressed ? p.fillStrong : p.fill }]}>
             <X size={20} color={p.text} />
           </Pressable>
         </View>

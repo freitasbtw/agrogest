@@ -49,6 +49,7 @@ import {
 } from '@/components/ui/lucide';
 import { QuickActions } from '@/components/ui/quick-actions';
 import { haptics } from '@/components/ui/motion';
+import { FirstVisit, TabSkeleton } from '@/components/ui/skeletons';
 import { AppText } from '@/components/ui/text';
 import { formatDate, monthTitle } from '@/domain/dates';
 import { dueSummary, installmentId, isCashAccount, METHOD_LABEL, paymentTotal, SETTLING, type InstallmentView } from '@/domain/finance';
@@ -57,6 +58,7 @@ import { MOVEMENT_LABEL } from '@/domain/treasury';
 import type { MovementKind, PaymentDirection, PaymentStatus } from '@/domain/types';
 import { requestDueAlertPermission } from '@/services/due-alerts';
 import { useApp } from '@/state/app-state';
+import { usePreferences } from '@/state/preferences';
 import { space, usePalette, type Tone } from '@/theme';
 
 type Tab = PaymentDirection | 'baixas';
@@ -123,8 +125,18 @@ const sum = (list: InstallmentView[]) => list.reduce((acc, v) => acc + v.openCen
  * vencimento, e o acesso rápido à gestão no fim. Filtros finos ficam num painel. A seleção junta
  * parcelas da mesma operação para uma baixa só (ex.: um Pix que quita duas notas).
  */
-export default function FinanceiroScreen() {
+/** Primeira visita: o esqueleto responde ao toque e a tela monta no quadro seguinte. */
+export default function FinanceiroTab() {
+  return (
+    <FirstVisit skeleton={<TabSkeleton variant="finance" />}>
+      <FinanceiroScreen />
+    </FirstVisit>
+  );
+}
+
+function FinanceiroScreen() {
   const app = useApp();
+  const prefs = usePreferences();
   const p = usePalette();
   const [tab, setTab] = useState<Tab>('pagar');
   const [period, setPeriod] = useState<Period>('todas');
@@ -135,7 +147,7 @@ export default function FinanceiroScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [feedLimit, setFeedLimit] = useState(30);
   // Os cartões principais compartilham a preferência com o Início.
-  const hidden = app.hideValues;
+  const hidden = prefs.hideValues;
   const { financeTab } = useMenuTabs();
   const financeFarms = app.scopedFarms.filter((f) => app.canSeeFinance(f.operationId));
   // Pílulas: "Todas" (com mais de uma fazenda) e cada fazenda em que a pessoa vê o financeiro.
@@ -153,7 +165,7 @@ export default function FinanceiroScreen() {
     onSelectFarm: (id: string | null) => void app.enterFarm(id).catch(() => undefined),
     subtitle: app.contextFarm?.name ?? (app.visibleFarms.length > 1 ? 'Todas as fazendas' : undefined),
     hidden,
-    onToggleHidden: () => void app.setHideValues(!hidden),
+    onToggleHidden: () => void prefs.setHideValues(!hidden),
   };
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useApp } from '@/state/app-state';
+import { usePreferences } from '@/state/preferences';
 import { elevation, radius, space, usePalette } from '@/theme';
 
 import { Button } from './controls';
@@ -33,8 +33,8 @@ export function HeroCard({
   money?: boolean;
 }) {
   const p = usePalette();
-  const app = useApp();
-  const hidden = money && app.hideValues;
+  const prefs = usePreferences();
+  const hidden = money && prefs.hideValues;
   const shown = hidden ? 'R$ •••••' : value;
 
   // O olho fica por cima do cartão, como irmão: botão dentro de botão não vale (e na web nem é HTML válido).
@@ -45,9 +45,9 @@ export function HeroCard({
       hitSlop={10}
       onPress={() => {
         haptics.tap();
-        void app.setHideValues(!hidden);
+        void prefs.setHideValues(!hidden);
       }}
-      style={styles.eye}>
+      style={({ pressed }) => [styles.eye, pressed && { opacity: 0.5 }]}>
       <Icon name={hidden ? 'eye-off-outline' : 'eye-outline'} size={22} color={p.textMuted} />
     </Pressable>
   ) : null;

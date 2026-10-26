@@ -4,7 +4,6 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ReduceMotionContext } from '@/components/ui/motion';
 import * as repo from '@/db/repo';
 import { wipeDatabase } from '@/db/schema';
 import * as sample from '@/db/seed';
@@ -74,7 +73,6 @@ import type {
   Lot,
   MemberRole,
   Membership,
-  Mode,
   Movement,
   Operation,
   Pasture,
@@ -100,6 +98,10 @@ import { cloudTask } from '@/services/cloud-task';
 import { watchCloudSync } from '@/services/sync-lifecycle';
 import { authError, cloudEnabled, cloudToken, requireSupabase } from '@/services/supabase';
 import { authRedirect, useAuth } from '@/state/auth-state';
+import { countAppRead } from '@/state/perf-probe';
+import { PreferencesProvider } from '@/state/preferences';
+import { shareSnapshot } from '@/state/share-snapshot';
+import { createSyncStatusStore, SyncStatusProvider, type ContextTransition } from '@/state/sync-status';
 import { selectWorkspace } from '@/state/workspace-selectors';
 import { usePalette } from '@/theme';
 
@@ -134,15 +136,6 @@ export interface Person {
   sharePct: number | null;
 }
 
-/** Feedback enquanto uma operação de conta ou dados está em andamento. */
-export interface ContextTransition {
-  id: number;
-  kind: 'farm' | 'overview' | 'user' | 'data';
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-}
-
 const MASCULINE_PLACES = ['sítio', 'sitio', 'rancho', 'haras', 'retiro'];
 
 function enteringPhrase(place: string): string {
@@ -167,8 +160,6 @@ const SIGNED_OUT: User = { id: '', name: '', email: null };
 
 interface AppContextValue {
   cloudMode: boolean;
-  pendingCommands: number;
-  syncError: string | null;
   signedIn: boolean;
   /** Conta logada neste aparelho. */
   account: User | null;
@@ -176,15 +167,7 @@ interface AppContextValue {
   /** Pessoa em uso: a conta, ou outra pessoa simulada em "Ver como". */
   user: User;
   users: User[];
-  mode: Mode;
-  /** A pessoa já escolheu como usar o app (primeiro acesso ou Preferências). */
-  modeChosen: boolean;
   online: boolean;
-  syncing: boolean;
-  lastSyncAt: string | null;
-  reduceMotion: boolean;
-  /** Valores em reais escondidos (o olho do Início e do Financeiro), por pessoa. */
-  hideValues: boolean;
   hasSampleData: boolean;
   /** Fazendas das operações em que o usuário tem vínculo. */
   visibleFarms: Farm[];
@@ -197,9 +180,6 @@ interface AppContextValue {
   visibleEntries: Entry[];
   /** Quem fez o quê, mais recente primeiro, nas fazendas do contexto. */
   activity: ActivityItem[];
-  /** Ações de outras pessoas desde a última vez que a atividade foi aberta. */
-  unseenActivity: number;
-  markActivitySeen: () => Promise<void>;
   /** Pastos das fazendas visíveis, ativos e inativos. */
   pastures: Pasture[];
   /** Pastos da fazenda; por padrão só os ativos. */
@@ -283,12 +263,10 @@ interface AppContextValue {
   approversFor: (entry: EntryRef) => User[];
   /** Há outra pessoa que precisa aprovar? Sem ninguém, o lançamento entra direto. */
   needsApproval: (entry: EntryRef) => boolean;
-  transition: ContextTransition | null;
 
   signUp: (input: { name: string; email: string; password: string }) => Promise<{ confirmationRequired: boolean }>;
   signIn: (input: { email: string; password: string }) => Promise<void>;
   signOut: () => Promise<void>;
-  setMode: (mode: Mode) => Promise<void>;
   switchUser: (userId: string) => Promise<void>;
   /** Troca de fazenda (ou visão geral, com null), sem espera de apresentação. */
   enterFarm: (farmId: string | null) => Promise<void>;
@@ -335,8 +313,6 @@ interface AppContextValue {
   /** A compra do lote já tem baixa (efetivada ou na fila)? Então valores e parcelas ficam travados. */
   lotPurchasePaid: (lotId: string) => boolean;
   setOnline: (online: boolean) => Promise<void>;
-  setReduceMotion: (value: boolean) => Promise<void>;
-  setHideValues: (value: boolean) => Promise<void>;
   sync: () => Promise<void>;
   discardPendingChanges: () => Promise<void>;
   saveEntry: (input: EntryInput, options: { submit: boolean; existingId?: string }) => Promise<Entry>;
@@ -350,8 +326,17 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+/** Preferências lidas por `selectWorkspace`. */
+const WORKSPACE_SETTING = /^(accountId|currentUserId|contextFarmId|alertDays:|overdueReminder:)/;
+
+function keepWritesAfter<T extends { write: number }>(patch: Record<string, T>, since: number): Record<string, T> {
+  const kept = Object.entries(patch).filter(([, entry]) => entry.write > since);
+  return kept.length === Object.keys(patch).length ? patch : Object.fromEntries(kept);
+}
+
 export function useApp(): AppContextValue {
   const value = useContext(AppContext);
+  countAppRead();
   if (!value) throw new Error('useApp precisa estar dentro de AppStateProvider');
   return value;
 }
@@ -361,16 +346,22 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   const auth = useAuth();
   const p = usePalette();
   const [snapshot, setSnapshot] = useState<repo.Snapshot | null>(null);
-  const [syncing, setSyncing] = useState(false);
-  const [transition, setTransition] = useState<ContextTransition | null>(null);
+  /**
+   * Preferências gravadas depois da última leitura. Trocar um ajuste não relê o banco inteiro nem
+   * refaz as projeções do workspace; uma leitura nova descarta o que já estava nela.
+   */
+  const [settingsPatch, setSettingsPatch] = useState<Record<string, { value: string; write: number }>>({});
+  const settingWrites = useRef(0);
+  /** Gravações de preferência anteriores à última leitura: o que está em `snapshot.settings` vale. */
+  const [loadedSince, setLoadedSince] = useState(0);
+  /** Sincronização e transição: fora do valor do contexto (ver `sync-status.tsx`). */
+  const [status] = useState(createSyncStatusStore);
   const transitionSequence = useRef(0);
   const reloadSequence = useRef(0);
   const mounted = useRef(true);
   const runningSync = useRef<Promise<void> | null>(null);
   const networkAvailableRef = useRef(true);
   const [networkAvailable, setNetworkAvailable] = useState(true);
-  const [syncError, setSyncError] = useState<string | null>(null);
-  const [pendingCommands, setPendingCommands] = useState(0);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadError, setLoadError] = useState(false);
 
@@ -385,30 +376,36 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   }, []);
   const reload = useCallback(async () => {
     const sequence = ++reloadSequence.current;
+    const since = settingWrites.current;
     const next = cloudEnabled ? await cloudTransaction(db, () => repo.loadSnapshot(db)) : await repo.loadSnapshot(db);
-    if (mounted.current && sequence === reloadSequence.current) setSnapshot(next);
-  }, [db]);
+    if (mounted.current && sequence === reloadSequence.current) {
+      status.update({ lastSyncAt: next.settings.lastSyncAt ?? null });
+      // Tabelas iguais mantêm a referência; sem novidade, nada renderiza (ver share-snapshot.ts).
+      setSnapshot((current) => shareSnapshot(current, next));
+      setLoadedSince(since);
+      setSettingsPatch((patch) => keepWritesAfter(patch, since));
+    }
+  }, [db, status]);
   const syncConnected = useCallback((): Promise<void> => {
     if (runningSync.current) return runningSync.current;
     if (!mounted.current || !cloudUserId || !networkAvailableRef.current) return Promise.resolve();
     const work = (async () => {
-      setSyncing(true);
+      status.update({ syncing: true });
       try {
         const result = await syncCloud(db, cloudUserId);
         if (!mounted.current) return;
-        setPendingCommands(result.pending);
-        setSyncError(result.error);
+        status.update({ pendingCommands: result.pending, syncError: result.error });
         await reload();
       } catch {
-        if (mounted.current) setSyncError('Não foi possível sincronizar. Seus registros continuam salvos neste aparelho.');
+        if (mounted.current) status.update({ syncError: 'Não foi possível sincronizar. Seus registros continuam salvos neste aparelho.' });
       } finally {
         runningSync.current = null;
-        if (mounted.current) setSyncing(false);
+        if (mounted.current) status.update({ syncing: false });
       }
     })();
     runningSync.current = work;
     return work;
-  }, [cloudUserId, db, reload]);
+  }, [cloudUserId, db, reload, status]);
 
   useEffect(() => {
     if (!cloudEnabled || !cloudUserId || !ready) return;
@@ -435,32 +432,42 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     void load().then((loaded) => {
       if (!active) return;
       setSnapshot(loaded.snapshot);
-      setPendingCommands(loaded.pending);
+      status.update({ lastSyncAt: loaded.snapshot.settings.lastSyncAt ?? null, pendingCommands: loaded.pending });
       onReady?.();
     }).catch(() => {
       if (active) { setLoadError(true); onReady?.(); }
     });
     return () => { active = false; };
-  }, [db, onReady, cloudUserId, cloudEmail, cloudName, loadAttempt]);
+  }, [db, onReady, cloudUserId, cloudEmail, cloudName, loadAttempt, status]);
 
   const today = todayISO();
+  const mergedSettings = useMemo(() => {
+    if (!snapshot) return null;
+    const merged = { ...snapshot.settings };
+    for (const [key, { value }] of Object.entries(settingsPatch)) merged[key] = value;
+    return merged;
+  }, [snapshot, settingsPatch]);
+  // Só as preferências que mudam as projeções (pessoa, fazenda do contexto e avisos) refazem o workspace.
+  const workspaceSettings = mergedSettings ? JSON.stringify(Object.entries(mergedSettings).filter(([key]) => WORKSPACE_SETTING.test(key)).sort()) : '[]';
   const workspace = useMemo(() => {
     if (!snapshot) return null;
-    const { users, settings } = snapshot;
+    const settings: Record<string, string> = Object.fromEntries(JSON.parse(workspaceSettings) as [string, string][]);
+    const { users } = snapshot;
     const account = users.find((u) => u.id === (cloudEnabled ? cloudUserId : settings.accountId)) ?? null;
     const user = (cloudEnabled ? account : (account && users.find((u) => u.id === settings.currentUserId)) ?? account) ?? SIGNED_OUT;
-    return { account, user, ...selectWorkspace(snapshot, user.id, cloudEnabled, today) };
-  }, [snapshot, cloudUserId, today]);
+    return { account, user, ...selectWorkspace({ ...snapshot, settings }, user.id, cloudEnabled, today) };
+  }, [snapshot, workspaceSettings, cloudUserId, today]);
 
-  if (!snapshot || !workspace) {
+  if (!snapshot || !workspace || !mergedSettings) {
     if (loadError) return <View style={[styles.loading, { backgroundColor: p.background, justifyContent: 'center', padding: 24, gap: 16 }]}>
       <Text style={{ color: p.text }}>Não foi possível abrir os dados deste aparelho. Seus registros não foram apagados.</Text>
-      <Pressable accessibilityRole="button" onPress={() => setLoadAttempt((attempt) => attempt + 1)}><Text style={{ color: p.accent }}>Tentar novamente</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => setLoadAttempt((attempt) => attempt + 1)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}><Text style={{ color: p.accent }}>Tentar novamente</Text></Pressable>
     </View>;
     return <View style={[styles.loading, { backgroundColor: p.background }]} />;
   }
 
-  const { users, operations, memberships, farms, pastures, lots, invites, settings } = snapshot;
+  const { users, operations, memberships, farms, pastures, lots, invites } = snapshot;
+  const settings = mergedSettings;
   const { account, user } = workspace;
   const signedIn = account !== null;
   const online = cloudEnabled ? networkAvailable : settings.online !== '0';
@@ -540,17 +547,18 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
 
   const setSetting = async (key: string, value: string) => {
     await repo.setSetting(db, key, value);
-    await reload();
+    const write = ++settingWrites.current;
+    if (mounted.current) setSettingsPatch((patch) => ({ ...patch, [key]: { value, write } }));
   };
 
   /** Mostra feedback só durante o trabalho real, sem atrasar o início nem a conclusão. */
   const runTransition = async (info: Omit<ContextTransition, 'id'>, change: () => Promise<void>) => {
     const id = ++transitionSequence.current;
-    setTransition({ ...info, id });
+    status.update({ transition: { ...info, id } });
     try {
       await change();
     } finally {
-      setTransition((current) => current?.id === id ? null : current);
+      status.update((current) => ({ transition: current.transition?.id === id ? null : current.transition }));
     }
   };
 
@@ -568,13 +576,13 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await syncConnected();
       return;
     }
-    setSyncing(true);
+    status.update({ syncing: true });
     try {
       const changed = syncAll(workflowContext(), () => SAMPLE_EXTRACTION);
       for (const entry of changed) await repo.saveEntry(db, entry);
       await repo.setSetting(db, 'lastSyncAt', nowISO());
       await reload();
-    } finally { setSyncing(false); }
+    } finally { status.update({ syncing: false }); }
   };
 
   const persistCloud = async (kind: CloudCommandKind, payload: Record<string, unknown>, write?: () => Promise<void>) => {
@@ -582,7 +590,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await write?.();
       await enqueue(db, kind, payload);
     });
-    setPendingCommands(await queuedCommandCount(db));
+    status.update({ pendingCommands: await queuedCommandCount(db) });
     await reload();
     await runSync();
   };
@@ -620,7 +628,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     const member = memberships.find((m) => m.operationId === operationId && m.userId === targetId)!;
     if (member.role !== previous.role || member.sharePct !== previous.sharePct) throw new Error('O acesso mudou. Volte para Pessoas e abra a edição novamente.');
     if (cloudEnabled) {
-      if (!online || pendingCommands > 0) throw new Error('Conecte-se e sincronize os registros pendentes antes de gerenciar acessos.');
+      if (!online || status.get().pendingCommands > 0) throw new Error('Conecte-se e sincronize os registros pendentes antes de gerenciar acessos.');
       await cloudTask(db, async () => {
         const token = await cloudToken(account!.id);
         const { error } = await requireSupabase().rpc('agrogest_command', { command_id: randomUUID(), kind,
@@ -638,20 +646,12 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
 
   const value: AppContextValue = {
     cloudMode: cloudEnabled,
-    pendingCommands,
-    syncError,
     signedIn,
     account,
     today,
     user,
     users,
-    mode: (settings[`mode:${user.id}`] as Mode | undefined) ?? 'essencial',
-    modeChosen: settings[`mode:${user.id}`] !== undefined,
     online,
-    syncing,
-    lastSyncAt: settings.lastSyncAt ?? null,
-    reduceMotion: settings.reduceMotion === '1',
-    hideValues: settings[`hideValues:${user.id}`] === '1',
     hasSampleData: operations.some((o) => sample.SAMPLE_OPERATION_IDS.includes(o.id)),
     visibleFarms,
     contextFarm,
@@ -725,7 +725,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       };
     },
     setAlertPreferences: async (days, overdueReminder) => {
-      await repo.setSetting(db, `alertDays:${user.id}`, days.join(','));
+      await setSetting(`alertDays:${user.id}`, days.join(','));
       await setSetting(`overdueReminder:${user.id}`, overdueReminder ? '1' : '0');
     },
     registerMovement: async (input) => {
@@ -804,7 +804,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
             await enqueue(db, 'register_movement', payload);
           }
         });
-        setPendingCommands(await queuedCommandCount(db));
+        status.update({ pendingCommands: await queuedCommandCount(db) });
         await reload();
         await runSync();
         return financing;
@@ -930,7 +930,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
               counterparty: t.counterparty, categoryId: t.categoryId, occurredAt: t.occurredAt, installments: t.installments, importKey: t.importKey })) });
           }
         });
-        setPendingCommands(await queuedCommandCount(db));
+        status.update({ pendingCommands: await queuedCommandCount(db) });
         await reload();
         await runSync();
       } else {
@@ -993,7 +993,6 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     blockReason,
     approversFor: (e) => eligibleApprovers(e, memberships, users),
     needsApproval: (e) => requiresApproval(e, memberships),
-    transition,
 
     signUp: async ({ name, email, password }) => {
       if (cloudEnabled) {
@@ -1038,7 +1037,6 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         await reload();
       });
     },
-    setMode: (mode) => setSetting(`mode:${user.id}`, mode),
     switchUser: async (userId) => {
       if (cloudEnabled) throw new Error('Para trocar de pessoa, saia e entre com a conta dela.');
       const next = users.find((u) => u.id === userId);
@@ -1056,7 +1054,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
           const stillVisible = farms.some((f) => f.id === settings.contextFarmId && opIds.has(f.operationId));
           if (!stillVisible) {
             const first = farms.find((f) => opIds.has(f.operationId));
-            if (first) await repo.setSetting(db, 'contextFarmId', first.id);
+            if (first) await setSetting('contextFarmId', first.id);
           }
           await setSetting('currentUserId', userId);
         },
@@ -1066,12 +1064,8 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       if (farmId === (contextFarm?.id ?? null)) return;
       if (farmId !== null && !visibleFarms.some((farm) => farm.id === farmId)) return;
       const next = farmId ?? 'todas';
-      await repo.setSetting(db, 'contextFarmId', next);
       // Só mudou o filtro: preserve os dados já carregados, sem oito novas consultas.
-      setSnapshot((current) => current ? {
-        ...current,
-        settings: { ...current.settings, contextFarmId: next },
-      } : current);
+      await setSetting('contextFarmId', next);
     },
     createFarm: async (input) => {
       const operation: Operation = { id: randomUUID(), name: input.name, ownerId: user.id };
@@ -1642,7 +1636,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
             await enqueue(db, 'register_payment', payload);
           }
         });
-        setPendingCommands(await queuedCommandCount(db));
+        status.update({ pendingCommands: await queuedCommandCount(db) });
         await reload();
         await runSync();
         return;
@@ -1658,16 +1652,12 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await setSetting('online', next ? '1' : '0');
       if (next) await runSync();
     },
-    setReduceMotion: (next) => setSetting('reduceMotion', next ? '1' : '0'),
-    setHideValues: (next) => setSetting(`hideValues:${user.id}`, next ? '1' : '0'),
-    unseenActivity: activity.filter((a) => a.actorId !== user.id && a.at > (settings[`activitySeenAt:${user.id}`] ?? '')).length,
-    markActivitySeen: () => setSetting(`activitySeenAt:${user.id}`, nowISO()),
     sync: async () => {
       if (online) await runSync();
     },
     discardPendingChanges: async () => {
       if (!cloudEnabled || !online) throw new Error('Conecte-se para conferir os registros confirmados antes de descartar a fila.');
-      if (syncing) throw new Error('Aguarde a sincronização terminar.');
+      if (status.get().syncing) throw new Error('Aguarde a sincronização terminar.');
       const token = await cloudToken(user.id);
       const { data, error } = await requireSupabase().rpc('agrogest_workspace').setHeader('Authorization', `Bearer ${token}`);
       if (error) throw new Error('Não foi possível conferir o servidor. Sua fila foi preservada.');
@@ -1675,7 +1665,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         await db.runAsync('DELETE FROM cloud_outbox');
         await repo.replaceCloudSnapshot(db, data as unknown as repo.CloudWorkspace);
       });
-      setPendingCommands(0); setSyncError(null);
+      status.update({ pendingCommands: 0, syncError: null });
       await reload();
     },
 
@@ -1848,9 +1838,19 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
   };
 
   return (
-    <ReduceMotionContext.Provider value={value.reduceMotion}>
-      <AppContext.Provider value={value}>{children}</AppContext.Provider>
-    </ReduceMotionContext.Provider>
+    <AppContext.Provider value={value}>
+      <SyncStatusProvider store={status}>
+        <PreferencesProvider
+          db={db}
+          userId={user.id}
+          saved={snapshot.settings}
+          activity={activity}
+          writesRef={settingWrites}
+          loadedSince={loadedSince}>
+          {children}
+        </PreferencesProvider>
+      </SyncStatusProvider>
+    </AppContext.Provider>
   );
 }
 

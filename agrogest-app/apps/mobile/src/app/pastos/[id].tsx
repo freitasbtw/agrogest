@@ -95,7 +95,7 @@ export default function PastoScreen() {
           accessibilityLabel={`Ver ${pasture.name} no mapa da fazenda`}
           onPress={() => router.push({ pathname: '/fazenda/mapa/[id]', params: { id: farm.id } })}
           onLayout={(e) => setMapWidth(e.nativeEvent.layout.width)}
-          style={[styles.map, { borderColor: p.border }]}>
+          style={({ pressed }) => [styles.map, { borderColor: p.border, opacity: pressed ? 0.85 : 1 }]}>
           {mapWidth > 0 ? <SatellitePreview boundary={pasture.boundary} outline={farm.boundary} color={heads > 0 ? '#FACC15' : '#93C5FD'} pins={[]} width={mapWidth} height={160} /> : null}
           <View style={styles.mapLabel}>
             <AppText variant="label" style={styles.mapText}>

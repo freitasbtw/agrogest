@@ -16,6 +16,7 @@ import { Button, Chip, ChipRow } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen, Section, SectionListScreen, type ListSection } from '@/components/ui/layout';
 import { FadeIn, haptics } from '@/components/ui/motion';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { FirstVisit, TabSkeleton } from '@/components/ui/skeletons';
 import { AppText, Avatar, Icon } from '@/components/ui/text';
 import { activityDay, activityTime, describeActivity, type ActivityItem } from '@/domain/activity';
 import { formatDate, monthTitle } from '@/domain/dates';
@@ -23,6 +24,7 @@ import { ALERT_DAYS, installmentId } from '@/domain/finance';
 import { formatCents } from '@/domain/format';
 import type { Entry, EntryKind } from '@/domain/types';
 import { firstName, useApp } from '@/state/app-state';
+import { usePreferences } from '@/state/preferences';
 import { space, usePalette } from '@/theme';
 
 type Filter = 'tudo' | 'voce' | 'convites';
@@ -39,7 +41,16 @@ function parseView(value: string | undefined): Recorte | null {
  * estoque baixo, compras sem pagamento) e **Convites** (os recebidos e os enviados que aguardam
  * aceite). Substitui as antigas Pendências, Notificações e Histórico.
  */
-export default function AtividadeScreen() {
+/** Primeira visita: o esqueleto responde ao toque e a tela monta no quadro seguinte. */
+export default function AtividadeTab() {
+  return (
+    <FirstVisit skeleton={<TabSkeleton variant="list" />}>
+      <AtividadeScreen />
+    </FirstVisit>
+  );
+}
+
+function AtividadeScreen() {
   const params = useLocalSearchParams<{ filtro?: string }>();
   const { activityTab } = useMenuTabs();
   const { count, invites } = useNotifications();
@@ -140,8 +151,9 @@ function FilterBar({
 /** Quem fez o quê nas fazendas do contexto, do mais recente para o mais antigo, agrupado por dia. */
 function Feed({ header, onView }: { header: ReactNode; onView: (next: Recorte) => void }) {
   const app = useApp();
+  const prefs = usePreferences();
   const [actor, setActor] = useState<string | null>(null);
-  const { markActivitySeen } = app;
+  const { markActivitySeen } = prefs;
 
   // Ver a linha do tempo marca tudo como visto (o ponto do sino some).
   useEffect(() => {

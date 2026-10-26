@@ -1,25 +1,28 @@
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
-import { AppLottie, type IllustrationName } from '@/components/animation';
+import { AppLottie, type AnimationName } from '@/components/animation';
 import { Button } from '@/components/ui/controls';
 import { Card, Screen, Section } from '@/components/ui/layout';
 import { useMotion } from '@/components/ui/motion';
 import { AppText } from '@/components/ui/text';
 import { radius, space, usePalette } from '@/theme';
 
-const SCENES: { name: IllustrationName; label: string; description: string }[] = [
-  { name: 'farm', label: 'Fazenda', description: 'O ponto de partida da sua operação.' },
-  { name: 'herd', label: 'Rebanho', description: 'Animais reunidos em um lote para acompanhar a evolução.' },
-  { name: 'sale', label: 'Venda', description: 'A saída dos animais e a entrada de receita.' },
-  { name: 'expense', label: 'Despesa', description: 'Custos organizados, com parcelas e rateio.' },
-  { name: 'weighing', label: 'Pesagem', description: 'O peso do rebanho e o ganho ao longo do tempo.' },
-  { name: 'invoice', label: 'Nota fiscal', description: 'A leitura do documento, seguida da sua conferência.' },
-  { name: 'team', label: 'Equipe', description: 'As pessoas que trabalham com você na fazenda.' },
-  { name: 'loss', label: 'Mortalidade', description: 'Um registro cuidadoso para manter o saldo correto.' },
+const SCENES: { name: AnimationName; label: string; description: string; loop?: boolean }[] = [
+  { name: 'farm', label: 'Fazenda', description: 'O mapa com os pastos: o ponto de partida da sua operação.' },
+  { name: 'herd', label: 'Rebanho', description: 'Os lotes da fazenda, com as cabeças de cada um.' },
+  { name: 'sale', label: 'Venda', description: 'Venda, custos do lote e o resultado que sobra.' },
+  { name: 'expense', label: 'Despesa', description: 'O valor da despesa e as parcelas, uma a uma.' },
+  { name: 'weighing', label: 'Pesagem', description: 'O peso médio e o ganho ao longo do tempo.' },
+  { name: 'invoice', label: 'Nota fiscal', description: 'A leitura do documento e os campos para você conferir.' },
+  { name: 'team', label: 'Equipe', description: 'As pessoas da fazenda e o convite para quem chega.' },
+  { name: 'loss', label: 'Mortalidade', description: 'Um registro cuidadoso que mantém o saldo do lote correto.' },
+  { name: 'success', label: 'Concluído', description: 'Confirma um registro aprovado ou que já conta.' },
+  { name: 'pending', label: 'Aguardando envio', description: 'Salvo no aparelho; repete até a internet voltar.', loop: true },
+  { name: 'scan', label: 'Lendo a nota', description: 'Enquanto a leitura da nota acontece; repete até terminar.', loop: true },
 ];
 
-/** Galeria do protótipo: só a cena selecionada anima; todas as miniaturas são estáticas. */
+/** Galeria do protótipo: só a cena selecionada anima; as miniaturas são os pôsteres estáticos. */
 export default function AnimacoesScreen() {
   const p = usePalette();
   const motion = useMotion();
@@ -30,13 +33,13 @@ export default function AnimacoesScreen() {
   return (
     <Screen scrollRef={scroll}>
       <Card style={styles.preview}>
-        <AppLottie key={`${selected.name}:${replay}`} name={selected.name} size={200} />
+        <AppLottie key={`${selected.name}:${replay}`} name={selected.name} size={200} loop={selected.loop} />
         <AppText variant="heading" accessibilityRole="header">{selected.label}</AppText>
         <AppText tone="muted" style={styles.center}>{selected.description}</AppText>
         <Button title="Reproduzir de novo" variant="secondary" icon="replay" disabled={!motion} onPress={() => setReplay((value) => value + 1)} />
         {!motion ? <AppText variant="caption" tone="muted" style={styles.center}>As animações estão reduzidas nas preferências ou no sistema.</AppText> : null}
       </Card>
-      <Section title="Escolha uma ilustração">
+      <Section title="Escolha uma cena">
         <View style={styles.grid}>
           {SCENES.map((scene) => (
             <Pressable

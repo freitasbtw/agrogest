@@ -62,7 +62,7 @@ export function FormViewport({ children, footer, scrollRef, contentContainerStyl
               accessibilityRole="button"
               accessibilityLabel="Fechar teclado"
               onPress={Keyboard.dismiss}
-              style={[styles.dismiss, { borderTopColor: p.border }]}>
+              style={({ pressed }) => [styles.dismiss, { borderTopColor: p.border, opacity: pressed ? 0.6 : 1 }]}>
               <Icon name="keyboard-close" size={20} color={p.accent} />
               <AppText variant="label" style={{ color: p.accent }}>Fechar teclado</AppText>
             </Pressable>

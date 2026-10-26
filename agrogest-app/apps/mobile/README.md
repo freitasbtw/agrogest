@@ -164,22 +164,24 @@ fazenda.
 
 - **Base neutra:** branco no tema claro, carvão com superfícies verdes suaves no escuro. O verde e o laranja da marca são só realce.
 - **Marca:** `assets/branding/` tem o logo, a vaca e o nome em versão clara e escura, derivados do logo
-  horizontal do legado por `scripts/brand.py` (que também gera ícone e splash). As animações saem de
-  `scripts/lottie_gen.py`. Se a arte oficial mudar, vale ter uma versão vetorial.
+  horizontal do legado por `scripts/brand.py` (que também gera ícone e splash). Se a arte oficial mudar,
+  vale ter uma versão vetorial.
 - **Marca V2:** `assets/branding/v2/` e `assets/images/v2/` contêm os 13 assets finalizados por
   `scripts/brand_v2.py`. A preferência padrão é V2. O seletor muda as imagens dentro do aplicativo;
   o ícone instalado e o splash nativo são definidos no build (`app.json`, atualmente V2).
 - **Splash:** o nativo mostra só a vaca; `src/components/splash.tsx` completa com o nome e uma linha de
   carregamento. No Expo Go aparece o ícone do app no lugar do splash nativo.
-- **Animações:** Lottie locais em `assets/animations/` (envio, aguardando, leitura da nota) e Reanimated nas
-  entradas de tela e nos toques. *Mais › Preferências › Reduzir animações* e a configuração do sistema desligam tudo.
-- **Ilustrações por atividade:** fazenda, rebanho, venda, despesa, pesagem, nota fiscal, equipe e mortalidade,
-  com o mesmo traço e cores nos temas claro e escuro. Cada introdução toca uma vez, por 2,5 segundos a 24 fps;
-  os atalhos de *Registrar* usam o quadro final em SVG, sem montar o player. As cenas pausam ao sair da tela
-  ou colocar o app em segundo plano. Só esperas reais, como a leitura da nota, usam repetição.
-  Os oito Lotties e seus quadros estáticos somam aproximadamente 132 KiB, sem fotos, GIFs ou fontes.
-  Gere novamente com `python scripts/illustrations_gen.py`; `scripts/lottie_gen.py` continua gerando os estados.
-  Veja todas em *Mais › Preferências › Ferramentas do protótipo › Ver animações*: só a cena escolhida se move.
+- **Animações:** Lottie locais em `assets/animations/` e Reanimated nas entradas de tela e nos toques.
+  *Mais › Preferências › Reduzir animações* e a configuração do sistema desligam tudo.
+- **Cenas Lottie:** o próprio app em miniatura (cartões, chips, barras e números), no lugar de ilustração:
+  fazenda, rebanho, venda, despesa, pesagem, nota fiscal, equipe e mortalidade (4:3), mais sucesso,
+  aguardando envio e leitura da nota (quadradas). Ícones do Lucide e números com os contornos da Inter,
+  cores dos tokens de `src/theme.ts` nos dois temas. Cada cena toca uma vez, de 1,5 a 2,5 s a 60 fps, com
+  entradas escalonadas; só aguardando envio e leitura da nota repetem. Miniaturas e movimento reduzido usam o
+  quadro final em SVG (`assets/animations/posters/`), sem montar o player. As cenas pausam fora da tela ou com o
+  app em segundo plano. Cada JSON fica abaixo de 15 KB, sem fotos, GIFs ou fontes.
+  Gere de novo com `node scripts/scenes.mjs` (sem dependências): o script também confere o tamanho e o contraste
+  das cores nos temas claro e escuro. Veja todas em *Mais › Preferências › Ferramentas do protótipo › Ver animações*.
   Na web, o player existente usa WebAssembly; se ele não carregar, a cena usa o SVG local como alternativa.
 
 ## O que é simulado no protótipo local
@@ -217,8 +219,8 @@ fazenda.
 - **Datas:** `@react-native-community/datetimepicker` abre o calendário do Android e o seletor em português
   no iOS, com confirmação e cancelamento. Na web, usa o calendário do navegador. Hoje/Ontem continuam
   disponíveis; datas são armazenadas como `aaaa-mm-dd` local, sem conversão para UTC.
-- **Tema escuro:** as ilustrações preservam papel claro, traços e cores naturais; campos, seleções e botões
-  desabilitados usam cores próprias com contraste, sem inverter a arte.
+- **Tema escuro:** as cenas usam as cores do tema (cartões escuros, verde claro da marca); campos, seleções e
+  botões desabilitados usam cores próprias com contraste.
 - **Troca de fazenda:** salva só a seleção e reutiliza os dados carregados, mantendo a aba atual. Não há
   espera artificial nem tela de carregamento para mudar esse filtro; o cabeçalho faz uma transição de 160 ms.
 - **Navegação:** as abas têm resposta visual imediata ao toque, indicação de seleção e transição de 140 ms.

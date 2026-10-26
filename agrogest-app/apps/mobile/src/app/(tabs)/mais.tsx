@@ -26,6 +26,8 @@ import { plural } from '@/domain/format';
 import type { Mode } from '@/domain/types';
 import { SUPPORT_WHATSAPP } from '@/services/support';
 import { firstName, useApp } from '@/state/app-state';
+import { useSyncStatus } from '@/state/sync-status';
+import { usePreferences } from '@/state/preferences';
 import { useThemePreference } from '@/state/theme-preference';
 import { useIsDark, usePalette } from '@/theme';
 
@@ -42,6 +44,8 @@ const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, ''
  */
 export default function MaisScreen() {
   const app = useApp();
+  const sync = useSyncStatus();
+  const prefs = usePreferences();
   const p = usePalette();
   const isDark = useIsDark();
   const theme = useThemePreference();
@@ -86,7 +90,7 @@ export default function MaisScreen() {
       key: 'preferencias',
       icon: 'tune-variant' as const,
       title: 'Preferências',
-      subtitle: `Modo ${MODE_LABEL[app.mode]} · ${THEME_LABEL[theme.preference]}${app.cloudMode ? '' : ' · ferramentas do protótipo'}`,
+      subtitle: `Modo ${MODE_LABEL[prefs.mode]} · ${THEME_LABEL[theme.preference]}${app.cloudMode ? '' : ' · ferramentas do protótipo'}`,
       onPress: () => router.push('/preferencias'),
     },
     {
@@ -102,7 +106,7 @@ export default function MaisScreen() {
             key: 'sincronizacao',
             icon: 'cloud-sync-outline' as const,
             title: 'Sincronização',
-            subtitle: app.pendingCommands > 0 ? `${app.pendingCommands} registros aguardando envio` : 'Tudo enviado · conferir conexão',
+            subtitle: sync.pendingCommands > 0 ? `${sync.pendingCommands} registros aguardando envio` : 'Tudo enviado · conferir conexão',
             onPress: () => router.push('/sincronizacao'),
           },
         ]

@@ -6,36 +6,36 @@ export interface LottiePlayerProps {
   width: number;
   height: number;
   playing: boolean;
-  still: boolean;
   loop: boolean;
-  posterProgress: number;
   onFailure: () => void;
 }
 
-/** Player nativo: pausa ao sair da tela ou colocar o app em segundo plano. */
-export function LottiePlayer({ source, width, height, playing, still, loop, posterProgress, onFailure }: LottiePlayerProps) {
+/**
+ * Player nativo: pausa ao sair da tela ou colocar o app em segundo plano. O quadro parado (miniaturas
+ * e movimento reduzido) é o pôster SVG, desenhado sem o player.
+ */
+export function LottiePlayer({ source, width, height, playing, loop, onFailure }: LottiePlayerProps) {
   const player = useRef<LottieView>(null);
   const loaded = useRef(false);
   const completed = useRef(false);
 
   useEffect(() => {
-    if (!loaded.current || still) return;
+    if (!loaded.current) return;
     if (playing && !completed.current) player.current?.resume();
     else player.current?.pause();
-  }, [playing, still]);
+  }, [playing]);
 
   return (
     <LottieView
       ref={player}
       source={source}
       autoPlay={false}
-      loop={loop && !still}
-      progress={still ? posterProgress : undefined}
+      loop={loop}
       resizeMode="contain"
       style={{ width, height }}
       onAnimationLoaded={() => {
         loaded.current = true;
-        if (playing && !still) player.current?.play();
+        if (playing) player.current?.play();
       }}
       onAnimationFinish={(cancelled) => {
         if (!cancelled) completed.current = true;

@@ -12,6 +12,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Activity, Beef, House, Menu, Plus, Wallet, type LucideIcon } from '@/components/ui/lucide';
 import { haptics, useMotion } from '@/components/ui/motion';
 import { useApp } from '@/state/app-state';
+import { PerfBoundary } from '@/state/perf-probe';
 import { font, radius, soft, usePalette } from '@/theme';
 
 /** Mantém os eventos e links do navegador, com resposta visual desde o toque. */
@@ -88,6 +89,7 @@ export default function TabsLayout() {
 
   return (
     <BottomSheetModalProvider>
+      <PerfBoundary id="tabs">
       <Tabs
         backBehavior="history"
         screenListeners={{ tabPress: () => haptics.tap() }}
@@ -161,6 +163,7 @@ export default function TabsLayout() {
         />
         <Tabs.Screen name="mais" options={{ title: 'Mais', tabBarIcon: tabIcon(Menu) }} />
       </Tabs>
+      </PerfBoundary>
       <BottomSheet visible={registering} title="Registrar" onClose={() => setRegistering(false)}>
         <RegisterActions onNavigate={() => setRegistering(false)} />
       </BottomSheet>

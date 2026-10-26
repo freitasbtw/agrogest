@@ -66,6 +66,11 @@ atual. Essas alternativas continuam registradas no ADR; a entrega usa comandos R
   índices locais à leitura e ordenação explícita quando o histórico importa. Não altere os argumentos.
 - **Estado:** coordena ações e persistência. `workspace-selectors.ts` calcula a projeção autorizada;
   mudanças transitórias de rede não devem reconstruir regras de negócio sem necessidade.
+  Preferências de interface (modo, valores escondidos, reduzir animações, atividade vista) ficam em
+  `usePreferences()` (`preferences.tsx`), fora do `useApp`: trocar uma delas não renderiza o app
+  inteiro. Sincronização, fila de envio e transição de contexto ficam em `useSyncStatus()`
+  (`sync-status.tsx`), um store que o provedor atualiza sem renderizar o app. Outras preferências gravam com `setSetting` sem reler o banco; o workspace só é refeito
+  quando muda uma chave que ele lê.
 - **Repositório:** lê/grava SQLite. Preserve dados e outbox nas migrations locais e use transação
   para substituições de snapshot. O SQLite conectado pertence a uma conta específica.
 - **Serviço:** integra uma capacidade externa. Libere listeners/timers, trate cancelamento e mantenha

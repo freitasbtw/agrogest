@@ -1,8 +1,8 @@
 # AgroGest — Experiência do Usuário, Navegação e Telas
 
 > **Tipo:** proposta de UX/UI e arquitetura de informação. **Status:** proposta em validação; a navegação da seção 3 está implementada no app (o resto não implica implementação).  
-> **Versão:** 0.7.0  
-> **Atualizado em:** 23/10/2026 (America/Sao_Paulo, UTC−03:00)  
+> **Versão:** 0.10.0\
+> **Atualizado em:** 25/10/2026 (America/Sao_Paulo, UTC−03:00)\
 > **Criado em:** 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00)  
 > **Relacionados:** [Requisitos do produto](./REQUISITOS_PRODUTO.md) — RF-19 e regras de negócio já confirmadas · [Identidade visual e diretrizes de marca](./branding/IDENTIDADE_VISUAL.md) · [Leitura de notas fiscais por IA](./IA_DOCUMENTOS_FISCAIS.md).
 
@@ -357,6 +357,40 @@ Passo 5/5: Revisão
 - Respeitar configuração de **movimento reduzido**, modo economia de bateria e desempenho do aparelho.
 - Não depender de streaming de animações ou imagens remotas em telas offline essenciais.
 
+### Implementado no app (25/10/2026)
+
+- **Cenas Lottie refeitas do zero, no lugar das ilustrações desenhadas à mão.** Cada cena é o próprio
+  app em miniatura, como nas boas-vindas: cartão com borda fina, ícone do Lucide em quadrado suave,
+  linhas de texto em esqueleto, chips e um número em destaque com os contornos da Inter.
+  - Fazenda: mapa com os pastos se desenhando e o alfinete.
+  - Rebanho: lotes entrando um a um e o total de cabeças.
+  - Venda: venda, custos e a barra que mostra o lucro.
+  - Despesa: valor e parcelas.
+  - Pesagem: peso médio, curva e ganho.
+  - Nota fiscal: leitura e os campos conferidos, com o selo da IA.
+  - Equipe: pessoas e o convite enviado.
+  - Mortalidade: saldo de 40 para 39, em tom neutro e sem celebração.
+  - Estados: sucesso, aguardando envio e leitura da nota.
+- **Movimento das cenas.** Entradas escalonadas com desaceleração (curvas de easing, não lineares),
+  de 1,5 a 2,5 s a 60 fps, terminando num quadro que se entende sozinho. Só "aguardando envio" e
+  "lendo a nota" repetem, porque são esperas reais.
+- **Cores e acessibilidade das cenas.** As cores vêm dos tokens do tema (claro e escuro), com
+  contraste conferido pelo gerador: números a 4,5:1 e ícones a 3:1. Miniaturas e "Reduzir animações"
+  usam o quadro final em SVG, sem montar o player.
+- **Fluidez.**
+  - Preferências (olho dos valores, modo, reduzir animações) mudam sem reler o banco e sem
+    renderizar o app inteiro: 11 componentes em vez de 51 no olho dos valores.
+  - Ligar e desligar "sincronizando" atualiza só o sino, a barra e os avisos de fila, não o app todo,
+    e uma sincronização sem novidade não renderiza nada além deles.
+  - Na primeira visita, Financeiro, Atividade e Rebanho mostram um esqueleto no toque e montam no
+    quadro seguinte.
+  - A troca de conta ou fazenda e a confirmação do link mostram esqueleto no lugar do spinner.
+  - Telas novas entram pela lateral, iguais no Android e no iPhone; no iPhone dá para voltar
+    arrastando de qualquer ponto. Formulários em modal sobem de baixo.
+  - Os toques que não tinham resposta visual passaram a ter: olho dos valores, mostrar senha,
+    fechar teclado, fechar folha, opções de alternância, mapa do pasto e "Ver todas" das categorias.
+  - Medições em [PERFORMANCE.md](./PERFORMANCE.md).
+
 ## 6. Sistema de componentes de interface
 
 **Componentes reutilizáveis prioritários:**
@@ -448,6 +482,7 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 | Data e hora (Brasília) | Versão | Alteração | Situação |
 | --- | --- | --- | --- |
+| 25/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.10.0 | Seção 5: cenas Lottie refeitas do zero como o app em miniatura (gerador `scripts/scenes.mjs`, ícones Lucide, números em Inter, cores do tema com contraste conferido, pôster SVG por cena) e fluidez (preferências sem reler o banco, esqueleto na primeira visita das abas pesadas e no lugar dos spinners, transição lateral igual nos dois sistemas, retorno ao toque onde faltava). Sem mudança de regra, permissão ou texto | **Implementado** (falta validar em aparelho) |
 | 25/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.9.1 | Melhorias de esforço baixo da mesma análise. **Rebanho:** selo "Sem pesar há N dias", sem o "Por lote/Por pasto" (a ocupação por pasto fica na aba Pastos), "Novo lote" escrito no lugar do "+", aba Pastos seguindo a fazenda do topo (sem repetir o seletor) e aba Mapa com um cartão de mapa por fazenda (prévia no satélite ou convite para desenhar). **Financeiro:** pílulas sem o "Fazenda" do começo e rolando só o necessário, primeiro cartão sem conta cadastrada mostrando "A pagar · 30d" e o já vencido (com "Cadastrar"), fornecedor numa linha própria nas contas. **Atividade:** um filtro só em "Tudo" (Mostrar: Equipe ou Registros; Pessoa ou Tipo), dias como "13 de out", aprovações e conflitos no topo de "Para você". **Mais:** "Ajuda e suporte" com dúvidas comuns, rever o primeiro acesso e WhatsApp quando `EXPO_PUBLIC_SUPPORT_WHATSAPP` estiver configurado; "Fazendas" só em destaque antes da primeira fazenda | **Implementado** |
 | 25/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.9.0 | Primeiras melhorias da análise tela a tela (comparação com PicPay, Nubank, Organizze, Aegro, Herdwatch e JetBov). **Início:** fazenda com o nome inteiro abaixo da linha do avatar, cartão principal com período, olho para esconder valores dos cartões principais do Início e do Financeiro (listas, indicadores e relatórios continuam visíveis) e toque para o detalhe, "Pro dia a dia" nos modos Gerencial e Analítico, "Precisa de você" com os mesmos itens do sino (inclui compras sem pagamento, recusados e rascunhos) e sem os blocos que repetiam o Financeiro. **Ficha do lote:** atalhos (Pesagem, Mudar de pasto, Venda, Mortalidade) no lugar das linhas de navegação, pasto como link, curva de peso no Resumo e "Para empatar" (R$/@ estimado com 50% de rendimento de carcaça). **Despesa:** uma tela só (valor grande, descrição, categorias com ícone ordenadas pelo uso, data) com fazenda, fornecedor, pagamento, rateio e estoque em "Mais detalhes" e o impacto antes de registrar. **Navegação:** tela aberta por link ou notificação ganha o voltar para o Início | **Implementado** |
 | 25/10/2026 (America/Sao_Paulo, UTC−03:00) | 0.8.0 | Onboarding (seção 8): boas-vindas com quatro cenas animadas do próprio app como proposta de valor, primeiro acesso que pergunta o que a pessoa mais vai fazer e sugere o modo do Início, com prévia e próximos passos. Sem conta, a primeira tela volta a ser a de boas-vindas (o expo-router 58 mandava para Entrar) | **Implementado** |

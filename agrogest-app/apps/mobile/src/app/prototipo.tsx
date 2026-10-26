@@ -8,6 +8,7 @@ import { Button, Segmented, SwitchRow } from '@/components/ui/controls';
 import { Card, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { AppText } from '@/components/ui/text';
 import { useApp } from '@/state/app-state';
+import { useSyncStatus } from '@/state/sync-status';
 import { useBrandPreference, type BrandVersion } from '@/state/brand-preference';
 
 const BRANDS: { value: BrandVersion; label: string }[] = [
@@ -18,6 +19,7 @@ const BRANDS: { value: BrandVersion; label: string }[] = [
 /** O que só existe para testar o protótipo fica aqui, fora do caminho de quem usa o app. */
 export default function PrototipoScreen() {
   const app = useApp();
+  const sync = useSyncStatus();
   const brand = useBrandPreference();
   const [previewSplash, setPreviewSplash] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
@@ -90,7 +92,7 @@ export default function PrototipoScreen() {
 
       <Section title="Recomeçar">
         <Button
-          disabled={app.cloudMode && app.pendingCommands > 0}
+          disabled={app.cloudMode && sync.pendingCommands > 0}
           title={confirmWipe ? 'Toque de novo para apagar tudo' : 'Apagar tudo deste aparelho'}
           variant={confirmWipe ? 'danger' : 'secondary'}
           icon="delete-outline"

@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { View } from 'react-native';
 
 import { Button, Note } from '@/components/ui/controls';
 import { Screen } from '@/components/ui/layout';
+import { BoneLines } from '@/components/ui/skeletons';
 import { AppText } from '@/components/ui/text';
 import { callbackStage } from '@/domain/auth-callback';
 import { useApp } from '@/state/app-state';
 import { useAuth } from '@/state/auth-state';
-import { usePalette } from '@/theme';
 
 /**
  * Volta do link do e-mail. O provider troca o código e confere a conta no servidor; esta tela só
@@ -17,7 +17,6 @@ import { usePalette } from '@/theme';
 export default function AuthCallbackScreen() {
   const auth = useAuth();
   const app = useApp();
-  const p = usePalette();
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const stage = callbackStage({ recovering: auth.recovering, callbackStatus: auth.callbackStatus, hasSession: !!auth.session });
@@ -48,7 +47,9 @@ export default function AuthCallbackScreen() {
     return (
       <Screen>
         <AppText variant="heading" accessibilityRole="header">Confirmando seu acesso…</AppText>
-        <ActivityIndicator color={p.accent} accessibilityLabel="Verificando o link" />
+        <View accessible accessibilityLabel="Verificando o link" accessibilityState={{ busy: true }}>
+          <BoneLines lines={3} />
+        </View>
         <AppText tone="muted" accessibilityLiveRegion="polite">Estamos conferindo o link com o servidor. Leva só alguns segundos.</AppText>
       </Screen>
     );

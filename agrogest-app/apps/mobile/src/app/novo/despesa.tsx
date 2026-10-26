@@ -275,7 +275,7 @@ export default function DespesaScreen() {
               })}
             </View>
             {ranked.length > TOP_CATEGORIES ? (
-              <Pressable accessibilityRole="button" onPress={() => setAllCategories((v) => !v)} hitSlop={8} style={styles.more}>
+              <Pressable accessibilityRole="button" onPress={() => setAllCategories((v) => !v)} hitSlop={8} style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}>
                 <AppText variant="bodyStrong" tone="accent">
                   {allCategories ? 'Ver menos' : `Ver todas (${ranked.length})`}
                 </AppText>

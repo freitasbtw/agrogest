@@ -8,14 +8,13 @@ import { usePalette } from '@/theme';
 import { animationPoster, animationSource, isIllustration, type AnimationName } from './animation-source';
 import { LottiePlayer } from './lottie-player';
 import { MotionEnvironmentContext, useMotion } from './ui/motion';
-import { Icon } from './ui/text';
 
 export type { AnimationName, IllustrationName } from './animation-source';
 
 /**
- * Cenas vetoriais locais. Uma reprodução curta por montagem; loops só para espera real.
- * Atalhos e movimento reduzido usam SVG estático, sem montar o player.
- * Elemento decorativo: não recebe toque nem repete os textos para leitores de tela.
+ * Cenas locais (scripts/scenes.mjs): o próprio app em miniatura. Uma reprodução curta por montagem;
+ * loops só para espera real. Miniaturas e movimento reduzido usam o pôster SVG do quadro final, sem
+ * montar o player. Elemento decorativo: não recebe toque nem repete os textos para leitores de tela.
  */
 export function AppLottie({
   name,
@@ -43,7 +42,7 @@ export function AppLottie({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={{ width: size, height }}>
-      {poster && still ? (
+      {still ? (
         <Image source={{ uri: poster }} contentFit="contain" style={{ width: size, height }} />
       ) : (
         <AnimatedScene
@@ -51,8 +50,7 @@ export function AppLottie({
           name={name}
           size={size}
           height={height}
-          playing={!still && focused && active}
-          still={still}
+          playing={focused && active}
           loop={loop}
           poster={poster}
         />
@@ -62,29 +60,20 @@ export function AppLottie({
 }
 
 function AnimatedScene({
-  name, size, height, playing, still, loop, poster,
+  name, size, height, playing, loop, poster,
 }: {
   name: AnimationName;
   size: number;
   height: number;
   playing: boolean;
-  still: boolean;
   loop: boolean;
-  poster?: string;
+  poster: string;
 }) {
   const p = usePalette();
   const [failed, setFailed] = useState(false);
   const onFailure = useCallback(() => setFailed(true), []);
 
-  if (failed) {
-    return poster ? (
-      <Image source={{ uri: poster }} contentFit="contain" style={{ width: size, height }} />
-    ) : (
-      <View style={{ width: size, height, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={name === 'success' ? 'check-circle-outline' : name === 'pending' ? 'clock-outline' : 'file-document-outline'} size={size * .6} color={p.accent} />
-      </View>
-    );
-  }
+  if (failed) return <Image source={{ uri: poster }} contentFit="contain" style={{ width: size, height }} />;
 
   return (
     <LottiePlayer
@@ -92,9 +81,7 @@ function AnimatedScene({
       width={size}
       height={height}
       playing={playing}
-      still={still}
       loop={loop}
-      posterProgress={loop ? .5 : 1}
       onFailure={onFailure}
     />
   );

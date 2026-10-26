@@ -1,13 +1,14 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   FadeIn,
   FadeOut,
 } from 'react-native-reanimated';
 
-import { useApp, type ContextTransition as TransitionInfo } from '@/state/app-state';
+import { useSyncStatus, type ContextTransition as TransitionInfo } from '@/state/sync-status';
 import { space, usePalette } from '@/theme';
 
 import { useMotion } from './ui/motion';
+import { BoneLines } from './ui/skeletons';
 import { AppText, IconTile, type IconName } from './ui/text';
 
 const ICON: Record<TransitionInfo['kind'], IconName> = {
@@ -19,7 +20,7 @@ const ICON: Record<TransitionInfo['kind'], IconName> = {
 
 /** Feedback durante operações reais; a simples seleção de fazenda não bloqueia a tela. */
 export function ContextTransition() {
-  const { transition } = useApp();
+  const { transition } = useSyncStatus();
   return transition ? <Overlay key={transition.id} info={transition} /> : null;
 }
 
@@ -50,7 +51,8 @@ function Overlay({ info }: { info: TransitionInfo }) {
             </AppText>
           ) : null}
         </View>
-        {motion ? <ActivityIndicator color={p.accent} /> : null}
+        {/* O esqueleto do que vem a seguir, no lugar do spinner. */}
+        <BoneLines lines={3} style={styles.preview} />
       </View>
     </Animated.View>
   );
@@ -61,4 +63,5 @@ const styles = StyleSheet.create({
   content: { alignItems: 'center', gap: space.lg, paddingHorizontal: space.xl },
   text: { alignItems: 'center', gap: 2 },
   center: { textAlign: 'center' },
+  preview: { width: 220 },
 });

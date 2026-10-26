@@ -214,8 +214,8 @@ export function ToggleGroup<T extends string>({
             }}
             className={
               selected
-                ? 'min-h-10 flex-1 items-center justify-center rounded-lg border border-border bg-card'
-                : 'min-h-10 flex-1 items-center justify-center rounded-lg border border-transparent'
+                ? 'min-h-10 flex-1 items-center justify-center rounded-lg border border-border bg-card data-[active=true]:opacity-70'
+                : 'min-h-10 flex-1 items-center justify-center rounded-lg border border-transparent data-[active=true]:opacity-70'
             }>
             <Text size="sm" numberOfLines={1} className={selected ? 'font-semibold text-foreground' : 'font-semibold text-muted-foreground'}>
               {option.label}

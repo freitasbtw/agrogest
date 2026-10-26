@@ -14,6 +14,7 @@ import { setStatusBarStyle } from 'expo-status-bar';
 
 import { elevation, radius, space, usePalette, type Tone } from '@/theme';
 import { useApp } from '@/state/app-state';
+import { useSyncStatus } from '@/state/sync-status';
 
 import { AppLottie, type IllustrationName } from '../animation';
 import { FormViewport } from './keyboard';
@@ -135,7 +136,8 @@ export function SectionListScreen<Item>({
             <CloudNotice list />
           </>
         }
-        ListEmptyComponent={empty ? <>{empty}</> : undefined}
+        // View, não Fragment: a lista injeta onLayout no componente vazio.
+        ListEmptyComponent={empty ? <View>{empty}</View> : undefined}
         renderSectionHeader={({ section }) => section.title || section.action ? (
           <View style={styles.listSectionTitle}>
             <SectionHeading title={section.title} action={section.action} />
@@ -161,14 +163,15 @@ export function SectionListScreen<Item>({
 /** Provisional local data is never presented as a completed cloud sync. */
 function CloudNotice({ list = false }: { list?: boolean }) {
   const app = useApp();
+  const sync = useSyncStatus();
   const p = usePalette();
-  if (!app.cloudMode || !app.signedIn || (!app.syncError && app.pendingCommands === 0)) return null;
+  if (!app.cloudMode || !app.signedIn || (!sync.syncError && sync.pendingCommands === 0)) return null;
   return (
     <View style={{ padding: space.md, gap: space.sm, borderRadius: radius.lg, backgroundColor: p.fill, marginBottom: list ? space.xl : 0 }}>
       <AppText variant="bodyStrong" accessibilityLiveRegion="polite">
-        {app.syncError ? 'Há registros para revisar' : `${app.pendingCommands} ${app.pendingCommands === 1 ? 'registro aguarda' : 'registros aguardam'} envio`}
+        {sync.syncError ? 'Há registros para revisar' : `${sync.pendingCommands} ${sync.pendingCommands === 1 ? 'registro aguarda' : 'registros aguardam'} envio`}
       </AppText>
-      <AppText variant="caption" tone="muted">{app.syncError ?? 'Os dados deste aparelho são provisórios até a confirmação do servidor.'}</AppText>
+      <AppText variant="caption" tone="muted">{sync.syncError ?? 'Os dados deste aparelho são provisórios até a confirmação do servidor.'}</AppText>
       <Pressable accessibilityRole="button" onPress={() => router.push('/sincronizacao')}>
         <AppText variant="label">Conferir sincronização</AppText>
       </Pressable>

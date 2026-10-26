@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/controls';
 import { EmptyState, Screen, SectionListScreen, type ListSection } from '@/components/ui/layout';
 import { FadeIn, haptics } from '@/components/ui/motion';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { FirstVisit, TabSkeleton } from '@/components/ui/skeletons';
 import { AppText, Icon } from '@/components/ui/text';
 import { formatNumber, plural } from '@/domain/format';
 import { staleLots, summarizeHerd, type LotSummary } from '@/domain/lot-metrics';
@@ -26,7 +27,16 @@ function parseArea(value: string | undefined): Area | null {
  * Hub do rebanho: **Lotes**, **Pastos** (ocupação por pasto, descanso e GMD) e **Mapa** (área da
  * fazenda, pastos e lotes no satélite). `aba` e `fazenda` abrem direto em um deles.
  */
-export default function RebanhoScreen() {
+/** Primeira visita: o esqueleto responde ao toque e a tela monta no quadro seguinte. */
+export default function RebanhoTab() {
+  return (
+    <FirstVisit skeleton={<TabSkeleton variant="list" />}>
+      <RebanhoScreen />
+    </FirstVisit>
+  );
+}
+
+function RebanhoScreen() {
   const app = useApp();
   const params = useLocalSearchParams<{ aba?: string; fazenda?: string }>();
   // A aba vive no endereço: links antigos de pastos e a volta da edição abrem direto nela.

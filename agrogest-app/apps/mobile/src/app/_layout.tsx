@@ -26,6 +26,7 @@ import { cloudEnabled } from '@/services/supabase';
 import { AppStateProvider, useApp } from '@/state/app-state';
 import { appAccessAllowed } from '@/domain/auth-callback';
 import { AuthProvider, useAuth } from '@/state/auth-state';
+import { PerfBoundary } from '@/state/perf-probe';
 import { BrandPreferenceProvider } from '@/state/brand-preference';
 import { ThemePreferenceProvider } from '@/state/theme-preference';
 import { font, useIsDark, usePalette } from '@/theme';
@@ -96,7 +97,7 @@ function AppShell() {
         <DatabaseBoundary key={databaseName} onError={showDatabaseError} onRetry={retryDatabase}>
           <SQLiteProvider databaseName={databaseName} onInit={initializeDatabase}>
             <AppStateProvider onReady={markReady}>
-              <RootStack />
+              <PerfBoundary id="app"><RootStack /></PerfBoundary>
               <ContextTransition />
               <DueAlertsScheduler />
             </AppStateProvider>
@@ -119,6 +120,8 @@ function RootStack() {
   const appOpen = appAccessAllowed({ signedIn, recovering, callbackStatus });
   const p = usePalette();
   const motion = useMotion();
+  // Telas de formulário sobem de baixo; o resto entra pela lateral, no sentido do gesto de voltar.
+  const modal = { presentation: 'modal', animation: motion ? 'slide_from_bottom' : 'none' } as const;
   return (
     <Stack
       screenOptions={{
@@ -128,8 +131,10 @@ function RootStack() {
         headerShadowVisible: false,
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: p.background },
-        animation: motion ? 'fade_from_bottom' : 'none',
-        animationDuration: 200,
+        // Mesmo deslize no Android e no iPhone; no iPhone, voltar arrastando de qualquer ponto da tela.
+        animation: motion ? 'ios_from_right' : 'none',
+        animationDuration: 260,
+        fullScreenGestureEnabled: true,
       }}>
       <Stack.Protected guard={!signedIn && !recovering}>
         <Stack.Screen name="boas-vindas" options={{ headerShown: false, animation: motion ? 'fade' : 'none' }} />
@@ -143,13 +148,13 @@ function RootStack() {
         <Stack.Screen name="comecar" options={{ headerShown: false, gestureEnabled: false, animation: motion ? 'fade' : 'none' }} />
         <Stack.Screen name="contexto"options={{ presentation: 'card', animation: motion ? 'fade' : 'none', animationDuration: 160, title: 'Onde você está' }} />
         <Stack.Screen name="fazenda/index" options={{ title: 'Fazenda' }} />
-        <Stack.Screen name="fazenda/nova" options={{ presentation: 'modal', title: 'Fazenda' }} />
+        <Stack.Screen name="fazenda/nova" options={{ ...modal, title: 'Fazenda' }} />
         <Stack.Screen name="fazenda/mapa/[id]" options={{ title: 'Mapa da fazenda' }} />
         <Stack.Screen name="pastos/[id]" options={{ title: '' }} />
-        <Stack.Screen name="pastos/editar" options={{ presentation: 'modal', title: 'Pasto' }} />
+        <Stack.Screen name="pastos/editar" options={{ ...modal, title: 'Pasto' }} />
         <Stack.Screen name="pastos/relatorio" options={{ title: 'Relatório de pastos' }} />
         <Stack.Screen name="pessoas/index" options={{ title: 'Pessoas' }} />
-        <Stack.Screen name="pessoas/nova" options={{ presentation: 'modal', title: 'Convidar pessoa' }} />
+        <Stack.Screen name="pessoas/nova" options={{ ...modal, title: 'Convidar pessoa' }} />
         <Stack.Screen name="pessoas/convite/[id]" options={{ title: 'Convite' }} />
         <Stack.Screen name="pessoas/editar/[id]" options={{ title: 'Editar pessoa' }} />
         <Stack.Screen name="preferencias" options={{ title: 'Preferências' }} />
@@ -174,29 +179,29 @@ function RootStack() {
         <Stack.Screen name="novo/transferencia-estoque" options={{ title: 'Transferir estoque' }} />
         <Stack.Screen name="novo/receita" options={{ title: 'Receita' }} />
         <Stack.Screen name="financeiro/parcela/[id]" options={{ title: 'Parcela' }} />
-        <Stack.Screen name="financeiro/baixa" options={{ presentation: 'modal', title: 'Registrar baixa' }} />
+        <Stack.Screen name="financeiro/baixa" options={{ ...modal, title: 'Registrar baixa' }} />
         <Stack.Screen name="financeiro/contas" options={{ title: 'Contas e saldos' }} />
         <Stack.Screen name="financeiro/conta/[id]" options={{ title: 'Extrato' }} />
-        <Stack.Screen name="financeiro/conta/editar" options={{ presentation: 'modal', title: 'Conta' }} />
+        <Stack.Screen name="financeiro/conta/editar" options={{ ...modal, title: 'Conta' }} />
         <Stack.Screen name="financeiro/cadastros" options={{ title: 'Cadastros' }} />
         <Stack.Screen name="financeiro/categorias" options={{ title: 'Plano de contas' }} />
         <Stack.Screen name="financeiro/contatos" options={{ title: 'Fornecedores e clientes' }} />
-        <Stack.Screen name="financeiro/contato" options={{ presentation: 'modal', title: 'Contato' }} />
-        <Stack.Screen name="financeiro/movimentar" options={{ presentation: 'modal', title: 'Movimentar' }} />
+        <Stack.Screen name="financeiro/contato" options={{ ...modal, title: 'Contato' }} />
+        <Stack.Screen name="financeiro/movimentar" options={{ ...modal, title: 'Movimentar' }} />
         <Stack.Screen name="financeiro/movimento/[id]" options={{ title: 'Movimentação' }} />
-        <Stack.Screen name="financeiro/renegociar" options={{ presentation: 'modal', title: 'Renegociar' }} />
+        <Stack.Screen name="financeiro/renegociar" options={{ ...modal, title: 'Renegociar' }} />
         <Stack.Screen name="financeiro/socios" options={{ title: 'Sócios' }} />
         <Stack.Screen name="financeiro/financiamentos" options={{ title: 'Financiamentos' }} />
-        <Stack.Screen name="financeiro/financiamento/novo" options={{ presentation: 'modal', title: 'Novo financiamento' }} />
+        <Stack.Screen name="financeiro/financiamento/novo" options={{ ...modal, title: 'Novo financiamento' }} />
         <Stack.Screen name="financeiro/financiamento/[id]" options={{ title: 'Financiamento' }} />
         <Stack.Screen name="financeiro/recorrencias" options={{ title: 'Despesas recorrentes' }} />
-        <Stack.Screen name="financeiro/recorrencia" options={{ presentation: 'modal', title: 'Despesa recorrente' }} />
+        <Stack.Screen name="financeiro/recorrencia" options={{ ...modal, title: 'Despesa recorrente' }} />
         <Stack.Screen name="financeiro/relatorios" options={{ title: 'Relatórios' }} />
         <Stack.Screen name="financeiro/conciliacao" options={{ title: 'Conciliação bancária' }} />
         <Stack.Screen name="financeiro/importar" options={{ title: 'Importar planilha' }} />
         <Stack.Screen name="estoque/index" options={{ title: 'Estoque de insumos' }} />
         <Stack.Screen name="estoque/[id]" options={{ title: '' }} />
-        <Stack.Screen name="estoque/insumo" options={{ presentation: 'modal', title: 'Insumo' }} />
+        <Stack.Screen name="estoque/insumo" options={{ ...modal, title: 'Insumo' }} />
       </Stack.Protected>
       <Stack.Screen name="auth/callback" options={{ title: 'Confirmar acesso' }} />
       <Stack.Screen name="recuperar-senha" options={{ title: 'Recuperar senha' }} />

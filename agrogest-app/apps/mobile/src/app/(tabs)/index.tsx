@@ -7,6 +7,7 @@ import { FirstLotNext, FirstSteps, StartWithFarm, useFirstSteps } from '@/compon
 import { ManagerHome } from '@/components/home/manager-home';
 import { Screen } from '@/components/ui/layout';
 import { useApp } from '@/state/app-state';
+import { usePreferences } from '@/state/preferences';
 
 /**
  * Início em três momentos: sem fazenda (convite recebido ou criar fazenda), primeiros passos e o
@@ -15,11 +16,12 @@ import { useApp } from '@/state/app-state';
  */
 export default function HomeScreen() {
   const app = useApp();
+  const prefs = usePreferences();
   const firstSteps = useFirstSteps();
   const hasFarm = app.visibleFarms.length > 0;
 
   // Conta nova (sem fazenda e sem modo escolhido) passa antes pelo primeiro acesso.
-  if (!hasFarm && !app.modeChosen) return <Redirect href="/comecar" />;
+  if (!hasFarm && !prefs.modeChosen) return <Redirect href="/comecar" />;
 
   return (
     <Screen tab hero header={<HomeHeader />}>
@@ -27,9 +29,9 @@ export default function HomeScreen() {
       {hasFarm && firstSteps.visible ? <FirstSteps /> : null}
       {hasFarm && firstSteps.hasLots ? <FirstLotNext /> : null}
       {hasFarm && firstSteps.hasLots ? (
-        app.mode === 'essencial' ? (
+        prefs.mode === 'essencial' ? (
           <EssentialHome />
-        ) : app.mode === 'gerencial' ? (
+        ) : prefs.mode === 'gerencial' ? (
           <ManagerHome />
         ) : (
           <AnalyticHome />

@@ -17,6 +17,7 @@ import { FadeIn, haptics, PressableScale } from '@/components/ui/motion';
 import { Icon, IconTile } from '@/components/ui/text';
 import type { Mode } from '@/domain/types';
 import { useApp } from '@/state/app-state';
+import { usePreferences } from '@/state/preferences';
 import { space, usePalette } from '@/theme';
 
 /**
@@ -26,6 +27,7 @@ import { space, usePalette } from '@/theme';
  */
 export default function ComecarScreen() {
   const app = useApp();
+  const prefs = usePreferences();
   const p = usePalette();
   const { invites } = useNotifications();
   const [step, setStep] = useState<0 | 1>(0);
@@ -37,7 +39,7 @@ export default function ComecarScreen() {
   const finish = async (value: Mode) => {
     setBusy(true);
     try {
-      await app.setMode(value);
+      await prefs.setMode(value);
       haptics.success();
       router.replace('/');
     } catch {
@@ -77,7 +79,7 @@ export default function ComecarScreen() {
       <FadeIn index={0} style={{ gap: space.md }}>
         <HStack className="items-center justify-between">
           <LogoMark width={32} />
-          <Button variant="link" size="sm" isDisabled={busy} onPress={() => finish(app.mode)}>
+          <Button variant="link" size="sm" isDisabled={busy} onPress={() => finish(prefs.mode)}>
             <ButtonText>Pular</ButtonText>
           </Button>
         </HStack>

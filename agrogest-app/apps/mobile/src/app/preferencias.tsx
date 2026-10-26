@@ -7,6 +7,7 @@ import { Card, Group, ListRow, Screen, Section } from '@/components/ui/layout';
 import { AppText } from '@/components/ui/text';
 import { ALERT_DAY_OPTIONS } from '@/domain/finance';
 import { useApp } from '@/state/app-state';
+import { usePreferences } from '@/state/preferences';
 import { useThemePreference } from '@/state/theme-preference';
 import type { ThemePreference } from '@/theme';
 
@@ -19,6 +20,7 @@ const THEMES: { value: ThemePreference; label: string }[] = [
 /** Como o app se apresenta para esta pessoa, mais as ferramentas do protótipo e os dados de exemplo. */
 export default function PreferenciasScreen() {
   const app = useApp();
+  const prefs = usePreferences();
   const theme = useThemePreference();
   const [confirmRemove, setConfirmRemove] = useState(false);
 
@@ -30,11 +32,11 @@ export default function PreferenciasScreen() {
             <ListRow
               key={mode.value}
               icon={mode.icon}
-              iconTone={app.mode === mode.value ? 'accent' : 'neutral'}
+              iconTone={prefs.mode === mode.value ? 'accent' : 'neutral'}
               title={mode.label}
               subtitle={mode.description}
-              selected={app.mode === mode.value}
-              onPress={() => app.setMode(mode.value)}
+              selected={prefs.mode === mode.value}
+              onPress={() => prefs.setMode(mode.value)}
             />
           ))}
         </Group>
@@ -85,8 +87,8 @@ export default function PreferenciasScreen() {
           <SwitchRow
             label="Reduzir animações"
             description="Também respeita a configuração do celular."
-            value={app.reduceMotion}
-            onValueChange={(value) => app.setReduceMotion(value)}
+            value={prefs.reduceMotion}
+            onValueChange={(value) => prefs.setReduceMotion(value)}
           />
         </Card>
       </Section>

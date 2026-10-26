@@ -15,11 +15,13 @@ import { formatDate } from '@/domain/dates';
 import { formatCents, formatNumber, plural } from '@/domain/format';
 import type { TransferLotInput } from '@/domain/lot-transfer';
 import { useApp } from '@/state/app-state';
+import { useSyncStatus } from '@/state/sync-status';
 import { radius, space, usePalette } from '@/theme';
 
 export default function TransferirLoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const app = useApp();
+  const sync = useSyncStatus();
   const [destinationId, setDestinationId] = useState('');
   const [code, setCode] = useState(() => app.nextLotCode());
   const [pastureId, setPastureId] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export default function TransferirLoteScreen() {
   if (farms.length === 0) return <Screen><EmptyState icon="barn" title="Nenhuma fazenda de destino" message="Você precisa participar como sócio de outra fazenda para transferir o lote." /></Screen>;
   const destination = farms.find((f) => f.id === destinationId);
   const pasture = destination && pastureId ? app.farmPastures(destination.id).find((p) => p.id === pastureId) : undefined;
-  const blocked = summary.pendingCount > 0 || (app.cloudMode && (!app.online || app.pendingCommands > 0));
+  const blocked = summary.pendingCount > 0 || (app.cloudMode && (!app.online || sync.pendingCommands > 0));
   const heads = review?.expectedHeads ?? summary.headsCurrent;
   const confirm = async () => {
     if (!review || busy) return;
@@ -61,7 +63,7 @@ export default function TransferirLoteScreen() {
     <StepHeader steps={['Para onde vai o lote', 'Confira a transferência']} current={review ? 1 : 0} />
     {summary.pendingCount > 0 ? <Note boxed tone="warning" icon="alert-outline">Resolva os lançamentos pendentes do lote antes de transferir.</Note> : null}
     {app.cloudMode && !app.online ? <Note boxed tone="warning" icon="wifi-off">Conecte-se à internet para confirmar a transferência.</Note> : null}
-    {app.cloudMode && app.pendingCommands > 0 ? <Note boxed tone="warning" icon="cloud-upload-outline">Sincronize os registros pendentes antes de transferir.</Note> : null}
+    {app.cloudMode && sync.pendingCommands > 0 ? <Note boxed tone="warning" icon="cloud-upload-outline">Sincronize os registros pendentes antes de transferir.</Note> : null}
     {error ? <Note boxed tone="danger" icon="alert-circle-outline">{error}</Note> : null}
     <Card style={styles.route}>
       <View style={styles.lotHead}>

@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { firstName, useApp } from '@/state/app-state';
+import { useSyncStatus } from '@/state/sync-status';
 import { radius, space, toneColor, usePalette, type Tone } from '@/theme';
 
 import { goBack } from './navigation';
@@ -176,12 +177,13 @@ function SpinningSync({ color }: { color: string }) {
  */
 export function ConnectionPill({ onDark = false }: { onDark?: boolean } = {}) {
   const app = useApp();
+  const sync = useSyncStatus();
   const p = usePalette();
   let state: { label: string; tone: Tone; action: string } | null = null;
-  if (app.syncing) state = { label: 'Sincronizando', tone: 'info', action: '' };
+  if (sync.syncing) state = { label: 'Sincronizando', tone: 'info', action: '' };
   else if (!app.online) state = { label: 'Offline', tone: 'neutral', action: 'Toque para reconectar.' };
-  else if (app.syncError) state = { label: 'Revisar envio', tone: 'conflict', action: 'Toque para revisar.' };
-  else if (app.pendingCommands > 0) state = { label: 'Aguardando envio', tone: 'neutral', action: 'Toque para sincronizar.' };
+  else if (sync.syncError) state = { label: 'Revisar envio', tone: 'conflict', action: 'Toque para revisar.' };
+  else if (sync.pendingCommands > 0) state = { label: 'Aguardando envio', tone: 'neutral', action: 'Toque para sincronizar.' };
   else if (app.counts.conflicts > 0) state = { label: 'Conflito', tone: 'conflict', action: 'Toque para revisar.' };
   if (!state) return null;
   // Só o ícone, num botão redondo do mesmo tamanho do sino. O texto vai para o leitor de tela e a dica.
@@ -192,8 +194,8 @@ export function ConnectionPill({ onDark = false }: { onDark?: boolean } = {}) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Conexão: ${state.label}. ${state.action}`}
-      accessibilityState={{ disabled: app.syncing }}
-      disabled={app.syncing}
+      accessibilityState={{ disabled: sync.syncing }}
+      disabled={sync.syncing}
       hitSlop={6}
       onPress={() => {
         haptics.tap();
@@ -205,7 +207,7 @@ export function ConnectionPill({ onDark = false }: { onDark?: boolean } = {}) {
         styles.iconButton,
         { backgroundColor: onDark ? 'rgba(255,255,255,0.14)' : p.fill, opacity: pressed ? 0.7 : 1 },
       ]}>
-      {app.syncing ? (
+      {sync.syncing ? (
         <SpinningSync color={color} />
       ) : (
         <Icon name={app.online ? 'alert-circle-outline' : 'cloud-off-outline'} size={22} color={color} />
