@@ -16,7 +16,7 @@ import { Button, Chip, ChipRow } from '@/components/ui/controls';
 import { EmptyState, Group, ListRow, Screen, Section, SectionListScreen, type ListSection } from '@/components/ui/layout';
 import { FadeIn, haptics } from '@/components/ui/motion';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
-import { AppText, Avatar } from '@/components/ui/text';
+import { AppText, Avatar, Icon } from '@/components/ui/text';
 import { activityDay, activityTime, describeActivity, type ActivityItem } from '@/domain/activity';
 import { formatDate, monthTitle } from '@/domain/dates';
 import { ALERT_DAYS, installmentId } from '@/domain/finance';
@@ -62,21 +62,83 @@ export default function AtividadeScreen() {
       />
     </>
   );
-  const everything = (
-    <ChipRow>
-      <Chip label="Equipe" selected={view === 'tudo'} onPress={() => show('tudo')} />
-      <Chip label="Registros" selected={view === 'registros'} onPress={() => show('registros')} />
-    </ChipRow>
-  );
-
   if (view === 'voce') return <ForYou header={header} onShowRecords={() => show('registros')} />;
   if (view === 'convites') return <Invitations header={header} />;
-  if (view === 'registros') return <Records header={<>{header}{everything}</>} />;
-  return <Feed header={<>{header}{everything}</>} />;
+  if (view === 'registros') return <Records header={header} onView={show} />;
+  return <Feed header={header} onView={show} />;
+}
+
+/**
+ * Um filtro só em "Tudo", como o extrato do Nubank: a linha mostra o que está valendo e abre as
+ * opções. "Mostrar" troca entre a equipe (quem fez o quê) e os registros (o que foi lançado);
+ * o segundo grupo é a pessoa ou o tipo de registro.
+ */
+function FilterBar({
+  view,
+  onView,
+  groupLabel,
+  options,
+  selected,
+  onSelect,
+}: {
+  view: 'tudo' | 'registros';
+  onView: (next: Recorte) => void;
+  groupLabel: string;
+  options: { value: string; label: string }[];
+  selected: string | null;
+  onSelect: (value: string | null) => void;
+}) {
+  const p = usePalette();
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.value === selected)?.label;
+  const summary = [view === 'tudo' ? 'Equipe' : 'Registros', current ?? (view === 'tudo' ? 'todas as pessoas' : 'todos os tipos')].join(' · ');
+  return (
+    <View style={styles.filter}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`Filtrar. Mostrando ${summary}`}
+        onPress={() => {
+          haptics.tap();
+          setOpen((v) => !v);
+        }}
+        style={({ pressed }) => [styles.filterBar, { backgroundColor: p.surface, borderColor: p.border, opacity: pressed ? 0.8 : 1 }]}>
+        <Icon name="tune-variant" size={20} color={p.text} />
+        <AppText variant="bodyStrong" numberOfLines={1} style={styles.filterText}>
+          {summary}
+        </AppText>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={20} color={p.textMuted} />
+      </Pressable>
+      {open ? (
+        <View style={styles.filterBody}>
+          <AppText variant="label" tone="muted">
+            Mostrar
+          </AppText>
+          <ChipRow>
+            <Chip label="Equipe" selected={view === 'tudo'} onPress={() => onView('tudo')} />
+            <Chip label="Registros" selected={view === 'registros'} onPress={() => onView('registros')} />
+          </ChipRow>
+          {options.length > 1 ? (
+            <>
+              <AppText variant="label" tone="muted">
+                {groupLabel}
+              </AppText>
+              <ChipRow>
+                <Chip label="Todos" selected={selected === null} onPress={() => onSelect(null)} />
+                {options.map((o) => (
+                  <Chip key={o.value} label={o.label} selected={selected === o.value} onPress={() => onSelect(o.value)} />
+                ))}
+              </ChipRow>
+            </>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 /** Quem fez o quê nas fazendas do contexto, do mais recente para o mais antigo, agrupado por dia. */
-function Feed({ header }: { header: ReactNode }) {
+function Feed({ header, onView }: { header: ReactNode; onView: (next: Recorte) => void }) {
   const app = useApp();
   const [actor, setActor] = useState<string | null>(null);
   const { markActivitySeen } = app;
@@ -126,14 +188,14 @@ function Feed({ header }: { header: ReactNode }) {
       }
       header={<>
         {header}
-        {actors.length > 1 ? (
-          <ChipRow>
-            <Chip label="Todos" selected={selectedActor === null} onPress={() => setActor(null)} />
-            {actors.map(([id, name]) => (
-              <Chip key={id} label={id === app.user.id ? 'Você' : firstName(name)} selected={selectedActor === id} onPress={() => setActor(id)} />
-            ))}
-          </ChipRow>
-        ) : null}
+        <FilterBar
+          view="tudo"
+          onView={onView}
+          groupLabel="Pessoa"
+          options={actors.map(([id, name]) => ({ value: id, label: id === app.user.id ? 'Você' : firstName(name) }))}
+          selected={selectedActor}
+          onSelect={setActor}
+        />
       </>}
     />
   );
@@ -142,7 +204,7 @@ function Feed({ header }: { header: ReactNode }) {
 const KINDS: EntryKind[] = ['pesagem', 'manejo', 'despesa', 'nota_fiscal', 'mortalidade', 'venda', 'consumo', 'ajuste_estoque', 'transferencia_estoque', 'receita'];
 
 /** Tudo o que foi registrado, do mais recente para o mais antigo, agrupado por mês. */
-function Records({ header }: { header: ReactNode }) {
+function Records({ header, onView }: { header: ReactNode; onView: (next: Recorte) => void }) {
   const app = useApp();
   const [kind, setKind] = useState<EntryKind | null>(null);
   const { scoped, present } = useMemo(() => {
@@ -180,14 +242,14 @@ function Records({ header }: { header: ReactNode }) {
       empty={<EmptyState icon="history" title="Nada registrado ainda" message="Pesagens, despesas, vendas e notas aparecem aqui." />}
       header={<>
         {header}
-        {present.length > 1 ? (
-          <ChipRow>
-            <Chip label="Todos" selected={selectedKind === null} onPress={() => setKind(null)} />
-            {present.map((k) => (
-              <Chip key={k} label={KIND_META[k].label} selected={selectedKind === k} onPress={() => setKind(k)} />
-            ))}
-          </ChipRow>
-        ) : null}
+        <FilterBar
+          view="registros"
+          onView={onView}
+          groupLabel="Tipo"
+          options={present.map((k) => ({ value: k, label: KIND_META[k].label }))}
+          selected={selectedKind}
+          onSelect={(value) => setKind(value as EntryKind | null)}
+        />
       </>}
     />
   );
@@ -230,6 +292,25 @@ function ForYou({ header, onShowRecords }: { header: ReactNode; onShowRecords: (
     },
   ];
   const visible = sections.filter((s) => s.items.length > 0);
+  // Aprovar e conflitos vêm antes de tudo: são o que destrava o trabalho da equipe.
+  const urgent = visible.filter((s) => s.key === 'aprovar' || s.key === 'conflitos');
+  const rest = visible.filter((s) => s.key !== 'aprovar' && s.key !== 'conflitos');
+  const renderSection = (section: (typeof visible)[number], i: number) => (
+    <FadeIn key={section.key} index={i}>
+      <Section title={`${section.title} · ${section.items.length}`}>
+        <Group>
+          {section.items.map((entry) => (
+            <EntryRow key={entry.id} entry={entry} hideStatus />
+          ))}
+        </Group>
+        {section.hint ? (
+          <AppText variant="caption" tone="muted">
+            {section.hint}
+          </AppText>
+        ) : null}
+      </Section>
+    </FadeIn>
+  );
   const horizon = Math.max(...ALERT_DAYS);
   const overdue = app.installments.filter((v) => v.openCents > 0 && v.daysToDue < 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const dueSoon = app.installments.filter((v) => v.openCents > 0 && v.daysToDue >= 0 && v.daysToDue <= horizon).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
@@ -244,6 +325,7 @@ function ForYou({ header, onShowRecords }: { header: ReactNode; onShowRecords: (
   return (
     <Screen tab header={header}>
       {queue ? <SyncBar /> : null}
+      {urgent.map(renderSection)}
       <PendingPurchases lots={purchases} />
       {nothing ? (
         <FadeIn>
@@ -313,22 +395,7 @@ function ForYou({ header, onShowRecords }: { header: ReactNode; onShowRecords: (
           </Section>
         </FadeIn>
       ) : null}
-      {visible.map((section, i) => (
-        <FadeIn key={section.key} index={i}>
-          <Section title={`${section.title} · ${section.items.length}`}>
-            <Group>
-              {section.items.map((entry) => (
-                <EntryRow key={entry.id} entry={entry} hideStatus />
-              ))}
-            </Group>
-            {section.hint ? (
-              <AppText variant="caption" tone="muted">
-                {section.hint}
-              </AppText>
-            ) : null}
-          </Section>
-        </FadeIn>
-      ))}
+      {rest.map(renderSection)}
     </Screen>
   );
 }
@@ -442,6 +509,10 @@ function ActivityRow({ item }: { item: ActivityItem }) {
 }
 
 const styles = StyleSheet.create({
+  filter: { gap: space.sm },
+  filterBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, paddingHorizontal: space.md, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
+  filterText: { flex: 1 },
+  filterBody: { gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   kind: { position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2, paddingTop: 1 },

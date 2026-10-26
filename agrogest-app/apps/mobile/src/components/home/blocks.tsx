@@ -6,8 +6,10 @@ import { CategoryIcon } from '@/components/cattle-icon';
 import { SatellitePreview } from '@/components/farm-map/satellite-preview';
 import { LotRow, STALE_WEIGHING_DAYS } from '@/components/rows';
 import { Chip, ChipRow } from '@/components/ui/controls';
-import { Card, Group, ListRow, Section } from '@/components/ui/layout';
+import { Card, Group, ListRow, Section, TitledSection } from '@/components/ui/layout';
+import { BadgeDollarSign, HandCoins, Map as MapIcon, Scale } from '@/components/ui/lucide';
 import { haptics } from '@/components/ui/motion';
+import { QuickActions } from '@/components/ui/quick-actions';
 import { AppText, Icon, type IconName } from '@/components/ui/text';
 import { monthTitle } from '@/domain/dates';
 import { formatCents, formatCentsCompact, formatNumber, plural } from '@/domain/format';
@@ -16,6 +18,27 @@ import { monthSummary, staleLots, summarizeHerd, type LotSummary } from '@/domai
 import type { Farm } from '@/domain/types';
 import { useApp } from '@/state/app-state';
 import { radius, space, usePalette, type Tone } from '@/theme';
+
+/**
+ * "Pro dia a dia" do Início nos modos Gerencial e Analítico: os quatro registros mais comuns,
+ * como no Financeiro. Pesagem é a ação principal; Venda só para quem vê o financeiro.
+ */
+export function DailyShortcuts() {
+  const app = useApp();
+  const sells = app.scopedFarms.some((f) => app.canSeeFinance(f.operationId));
+  return (
+    <TitledSection title="Pro dia a dia">
+      <QuickActions
+        actions={[
+          { key: 'pesagem', label: 'Pesagem', icon: Scale, primary: true, onPress: () => router.push('/novo/pesagem') },
+          { key: 'despesa', label: 'Despesa', icon: BadgeDollarSign, onPress: () => router.push('/novo/despesa') },
+          { key: 'pasto', label: 'Mudança de pasto', icon: MapIcon, onPress: () => router.push('/novo/manejo') },
+          ...(sells ? [{ key: 'venda', label: 'Venda', icon: HandCoins, onPress: () => router.push('/novo/venda') }] : []),
+        ]}
+      />
+    </TitledSection>
+  );
+}
 
 /** Indicador em bloco: rótulo, número e contexto curto. */
 export function Metric({ label, value, hint, tone, wide }: { label: string; value: string; hint?: string; tone?: Tone; wide?: boolean }) {
@@ -75,6 +98,8 @@ export function MonthCard() {
   const farmIds = new Set(app.scopedFarms.map((f) => f.id));
   const lots = app.lotSummaries.filter((s) => financeOps.has(s.lot.operationId));
   const month = monthSummary(lots, app.visibleEntries, financeOps, farmIds, app.today);
+  // Mês sem venda e sem custo não tem o que mostrar: o cartão só ocuparia espaço para dizer "nada".
+  if (month.headsSold === 0 && month.costsCents === 0) return null;
   return (
     <Section title={monthTitle(app.today).split(' de ')[0]}>
       <Card>

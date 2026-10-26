@@ -24,6 +24,7 @@ import { FadeIn, haptics } from '@/components/ui/motion';
 import { AppText, Avatar } from '@/components/ui/text';
 import { plural } from '@/domain/format';
 import type { Mode } from '@/domain/types';
+import { SUPPORT_WHATSAPP } from '@/services/support';
 import { firstName, useApp } from '@/state/app-state';
 import { useThemePreference } from '@/state/theme-preference';
 import { useIsDark, usePalette } from '@/theme';
@@ -58,7 +59,8 @@ export default function MaisScreen() {
       icon: Tractor,
       label: hasFarm ? 'Fazendas' : 'Criar fazenda',
       hint: hasFarm ? `${plural(app.visibleFarms.length, 'fazenda', 'fazendas')} · ${mapped === 0 ? 'sem mapa' : `${mapped} com mapa`}` : 'Comece por aqui',
-      primary: true,
+      // Em destaque só quando ainda é o próximo passo (criar a primeira fazenda).
+      primary: !hasFarm,
       onPress: () => router.push(hasFarm ? '/fazenda' : '/fazenda/nova'),
     },
     ...(hasFarm
@@ -86,6 +88,13 @@ export default function MaisScreen() {
       title: 'Preferências',
       subtitle: `Modo ${MODE_LABEL[app.mode]} · ${THEME_LABEL[theme.preference]}${app.cloudMode ? '' : ' · ferramentas do protótipo'}`,
       onPress: () => router.push('/preferencias'),
+    },
+    {
+      key: 'ajuda',
+      icon: 'lifebuoy' as const,
+      title: 'Ajuda e suporte',
+      subtitle: SUPPORT_WHATSAPP ? 'Falar com a gente, dúvidas comuns e o primeiro acesso' : 'Dúvidas comuns e rever o primeiro acesso',
+      onPress: () => router.push('/ajuda'),
     },
     ...(app.cloudMode
       ? [

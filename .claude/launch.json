@@ -23,7 +23,8 @@
         "agrogest-app/apps/mobile",
         "start",
         "--",
-        "--tunnel"
+        "--tunnel",
+        "ngrok"
       ],
       "port": 8081
     },

@@ -71,6 +71,15 @@ export function formatDateShort(iso: string): string {
   return `${d}/${m}`;
 }
 
+const MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** "13 de out" no ano corrente; "30 de dez de 2025" em outro ano. Para cabeçalhos de dia em listas. */
+export function formatDayMonth(iso: string, today: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  const base = `${Number(d)} de ${MONTH_SHORT[Number(m) - 1]}`;
+  return y === today.slice(0, 4) ? base : `${base} de ${y}`;
+}
+
 export function formatDateTime(isoDateTime: string): string {
   const date = new Date(isoDateTime);
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} às ${pad(date.getHours())}:${pad(date.getMinutes())}`;

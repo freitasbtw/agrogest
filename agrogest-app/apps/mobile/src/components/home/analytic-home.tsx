@@ -11,7 +11,7 @@ import { productionIndicators } from '@/domain/reports';
 import { HeroCard } from '@/components/ui/hero-card';
 import { useApp } from '@/state/app-state';
 
-import { CompareLots, FarmMapCard, Metric, MetricGrid, MonthCard } from './blocks';
+import { CompareLots, DailyShortcuts, FarmMapCard, Metric, MetricGrid, MonthCard } from './blocks';
 
 /**
  * Home Analítica: indicadores do rebanho e do dinheiro, comparação entre lotes em barras e os
@@ -39,19 +39,26 @@ export function AnalyticHome() {
       <FadeIn index={0}>
         {hasFinance && finance.arrobasSold > 0 ? (
           <HeroCard
-            caption="Resultado real"
+            money
+            caption="Resultado das vendas até hoje"
             value={formatCents(finance.realResultCents)}
-            detail={`${formatCents(finance.adjustedResultCents)} com aluguel de pastagem`}
-            action={{ title: 'Ver detalhamento', onPress: () => router.push('/financeiro/relatorios') }}
+            detail={`Descontando o aluguel de pastagem: ${formatCents(finance.adjustedResultCents)}`}
+            onPress={() => router.push('/financeiro/relatorios')}
+            pressLabel="Abrir os relatórios"
           />
         ) : (
           <HeroCard
             caption="Cabeças no rebanho"
             value={formatNumber(herd.heads)}
             detail={plural(herd.activeLots, 'lote ativo', 'lotes ativos')}
-            action={{ title: 'Ver lotes', onPress: () => router.push('/rebanho') }}
+            onPress={() => router.push('/rebanho')}
+            pressLabel="Ver os lotes"
           />
         )}
+      </FadeIn>
+
+      <FadeIn index={1}>
+        <DailyShortcuts />
       </FadeIn>
 
       <FadeIn index={1}>

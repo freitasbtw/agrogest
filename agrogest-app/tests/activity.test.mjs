@@ -30,7 +30,8 @@ test('days read as Hoje/Ontem/date and plain dates have no time', () => {
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   assert.equal(activityDay(now.toISOString(), today), 'Hoje');
   assert.equal(activityDay(new Date(now.getTime() - 86_400_000).toISOString(), today), 'Ontem');
-  assert.equal(activityDay('2026-01-05', today), '05/01/2026');
+  assert.equal(activityDay('2026-01-05', '2026-10-25'), '5 de jan');
+  assert.equal(activityDay('2025-12-30', '2026-10-25'), '30 de dez de 2025');
   assert.equal(activityTime('2026-01-05'), null);
   assert.match(activityTime(now.toISOString()), /^\d{2}:\d{2}$/);
 });

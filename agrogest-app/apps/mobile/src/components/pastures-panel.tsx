@@ -17,7 +17,9 @@ import { useApp } from '@/state/app-state';
  */
 export function PasturesPanel({ header, initialFarmId }: { header: ReactNode; initialFarmId?: string }) {
   const app = useApp();
-  const [farmId, setFarmId] = useState(initialFarmId ?? app.defaultFarmId);
+  // Com uma fazenda escolhida no topo, a aba segue ela; só na visão "Todas" a pessoa escolhe aqui.
+  const [chosen, setChosen] = useState(initialFarmId ?? app.defaultFarmId);
+  const farmId = app.contextFarm?.id ?? chosen;
   const farm = app.farm(farmId);
 
   if (!farm) {
@@ -69,7 +71,7 @@ export function PasturesPanel({ header, initialFarmId }: { header: ReactNode; in
           </>
         ) : undefined
       }>
-      <FarmPicker value={farmId} onChange={setFarmId} />
+      {app.contextFarm ? null : <FarmPicker value={farmId} onChange={setChosen} />}
 
       {all.length === 0 ? (
         <EmptyState

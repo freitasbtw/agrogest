@@ -6,15 +6,23 @@ import { usePalette } from '@/theme';
 import { PressableScale } from './ui/motion';
 import { AppText, Icon } from './ui/text';
 
-/** Actionable items, derived from the same account snapshot as the destination. */
+/**
+ * O que pede ação, numa lista só: o número do sino, o "Precisa de você" do Início e o "Para você" da
+ * Atividade saem daqui e por isso sempre batem.
+ */
 export function useNotifications() {
   const app = useApp();
   const invites = app.cloudMode ? app.invites.filter((i) => i.contact.toLowerCase() === app.account?.email?.toLowerCase() && !app.roleIn(i.operationId)) : [];
-  const entries = app.visibleEntries.filter((e) =>
-    e.status === 'conflito' || (e.status === 'rejeitado' && e.authorId === app.user.id) ||
-    (e.status === 'aguardando_aprovacao' && !e.pendingDecision && app.blockReason(e) === null));
+  const toApprove = app.visibleEntries.filter((e) => e.status === 'aguardando_aprovacao' && !e.pendingDecision && app.blockReason(e) === null);
+  const conflicts = app.visibleEntries.filter((e) => e.status === 'conflito');
+  const rejected = app.visibleEntries.filter((e) => e.status === 'rejeitado' && e.authorId === app.user.id);
+  const drafts = app.visibleEntries.filter((e) => e.status === 'rascunho' && e.authorId === app.user.id);
+  const entries = [...toApprove, ...conflicts, ...rejected, ...drafts];
   const purchases = app.allPendingPurchases;
-  return { invites, entries, purchases, count: invites.length + entries.length + purchases.length };
+  return {
+    invites, toApprove, conflicts, rejected, drafts, entries, purchases,
+    count: invites.length + entries.length + purchases.length,
+  };
 }
 
 /**

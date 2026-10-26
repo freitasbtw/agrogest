@@ -64,8 +64,9 @@ export function AppHeader({
 }
 
 /**
- * Faixa escura do topo do Início, como no PicPay: avatar (leva ao Mais), saudação, fazenda atual e sino.
- * Vai até a borda da tela; a área de status é respeitada aqui, por isso a `Screen` usa `hero`.
+ * Faixa escura do topo do Início, como no PicPay: na primeira linha o avatar (leva ao Mais), a
+ * conexão e o sino; embaixo, a saudação e a fazenda atual com a largura toda, para o nome não
+ * ser cortado. Vai até a borda da tela; a área de status é respeitada aqui (`Screen` com `hero`).
  */
 export function HomeHeader() {
   const app = useApp();
@@ -83,25 +84,25 @@ export function HomeHeader() {
             router.navigate('/mais');
           }}
           hitSlop={6}>
-          <Avatar name={app.user.name} size={44} onDark />
+          <Avatar name={app.user.name} size={40} onDark />
         </Pressable>
-        <View style={styles.greet}>
-          <AppText variant="caption" style={{ color: p.onHeroMuted }} numberOfLines={1}>
-            {greeting()}, {firstName(app.user.name)}
-          </AppText>
-          {/* Sem fazenda, a chamada para cadastrar a primeira é o título do topo. */}
-          {hasFarm ? (
-            <ContextSwitch size="large" onDark />
-          ) : (
-            <AppText variant="title" style={{ color: p.onHero }}>
-              Comece pela fazenda
-            </AppText>
-          )}
-        </View>
         <View style={styles.right}>
           <ConnectionPill onDark />
           <NotificationBell onDark />
         </View>
+      </View>
+      <View style={styles.greet}>
+        <AppText variant="caption" style={{ color: p.onHeroMuted }} numberOfLines={1}>
+          {greeting()}, {firstName(app.user.name)}
+        </AppText>
+        {/* Sem fazenda, a chamada para cadastrar a primeira é o título do topo. */}
+        {hasFarm ? (
+          <ContextSwitch size="large" onDark />
+        ) : (
+          <AppText variant="title" style={{ color: p.onHero }}>
+            Comece pela fazenda
+          </AppText>
+        )}
       </View>
     </View>
   );
@@ -230,7 +231,7 @@ export const heroBand = {
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
-  greet: { flex: 1, gap: 2 },
+  greet: { gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   topCompact: { flexDirection: 'column', alignItems: 'stretch', gap: space.sm },
   right: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 0 },

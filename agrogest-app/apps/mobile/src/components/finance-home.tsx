@@ -121,26 +121,39 @@ function FarmChips({ farms, selected, onSelect }: { farms: FarmChip[]; selected:
   const p = usePalette();
   const motion = useMotion();
   const scroll = useRef<ScrollViewInstance>(null);
-  const offsets = useRef(new Map<string, number>());
+  const offsets = useRef(new Map<string, { x: number; width: number }>());
+  const viewport = useRef(0);
   const key = (id: string | null) => id ?? 'todas';
-  // A fazenda escolhida fica à vista mesmo quando é a última da fila.
+  // A escolhida fica inteira à vista, rolando só o que falta: no começo da fila, "Todas" e as
+  // primeiras continuam aparecendo (antes a escolhida ia para a borda e escondia as anteriores).
   const reveal = (id: string | null, animated: boolean) => {
-    const x = offsets.current.get(key(id));
-    if (x !== undefined) scroll.current?.scrollTo({ x: Math.max(0, x - space.lg - 4), animated });
+    const chip = offsets.current.get(key(id));
+    if (!chip || viewport.current === 0) return;
+    const right = chip.x + chip.width + space.lg + 4;
+    scroll.current?.scrollTo({ x: Math.max(0, right - viewport.current), animated });
   };
   useEffect(() => {
     reveal(selected, motion);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
   return (
-    <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} style={styles.chipsBleed} contentContainerStyle={styles.chips}>
+    <ScrollView
+      ref={scroll}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      onLayout={(e) => {
+        viewport.current = e.nativeEvent.layout.width;
+        reveal(selected, false);
+      }}
+      style={styles.chipsBleed}
+      contentContainerStyle={styles.chips}>
       {farms.map((farm) => {
         const active = farm.id === selected;
         return (
           <PressableScale
             key={key(farm.id)}
             onLayout={(e) => {
-              offsets.current.set(key(farm.id), e.nativeEvent.layout.x);
+              offsets.current.set(key(farm.id), { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width });
               if (active) reveal(farm.id, false);
             }}
             accessibilityRole="radio"
@@ -516,8 +529,8 @@ const styles = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   chipsBleed: { marginHorizontal: -(space.lg + 4), flexGrow: 0 },
   chips: { paddingHorizontal: space.lg + 4, gap: space.sm },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 48, paddingLeft: 6, paddingRight: space.lg, borderRadius: radius.pill },
-  chipMark: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 48, paddingLeft: 6, paddingRight: space.md + 2, borderRadius: radius.pill },
+  chipMark: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   chipInitials: { fontSize: 12, lineHeight: 16 },
   chipLabel: { maxWidth: 200 },
   // Carrossel

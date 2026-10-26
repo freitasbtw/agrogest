@@ -134,14 +134,16 @@ export default function FinanceiroScreen() {
   const [selecting, setSelecting] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [feedLimit, setFeedLimit] = useState(30);
-  const [hidden, setHidden] = useState(false);
+  // Os cartões principais compartilham a preferência com o Início.
+  const hidden = app.hideValues;
   const { financeTab } = useMenuTabs();
   const financeFarms = app.scopedFarms.filter((f) => app.canSeeFinance(f.operationId));
   // Pílulas: "Todas" (com mais de uma fazenda) e cada fazenda em que a pessoa vê o financeiro.
   const allFinanceFarms = app.visibleFarms.filter((f) => app.canSeeFinance(f.operationId));
   const farmChips: FarmChip[] = [
     ...(app.visibleFarms.length > 1 ? [{ id: null, label: 'Todas' }] : []),
-    ...allFinanceFarms.map((f) => ({ id: f.id, label: f.name })),
+    // Sem o "Fazenda" do começo, as pílulas cabem lado a lado (o leitor de tela lê "Fazenda …").
+    ...allFinanceFarms.map((f) => ({ id: f.id, label: f.name.replace(/^fazenda\s+/i, '') || f.name })),
   ];
   const heroProps = {
     title: 'Financeiro',
@@ -151,7 +153,7 @@ export default function FinanceiroScreen() {
     onSelectFarm: (id: string | null) => void app.enterFarm(id).catch(() => undefined),
     subtitle: app.contextFarm?.name ?? (app.visibleFarms.length > 1 ? 'Todas as fazendas' : undefined),
     hidden,
-    onToggleHidden: () => setHidden(!hidden),
+    onToggleHidden: () => void app.setHideValues(!hidden),
   };
 
   useEffect(() => {
@@ -192,24 +194,46 @@ export default function FinanceiroScreen() {
   const monthOut = monthPayments.filter((x) => x.direction === 'pagar').reduce((acc, x) => acc + paymentTotal(x), 0);
   const monthName = monthTitle(app.today).split(' de ')[0].toLowerCase();
 
+  const overduePayable = sum(openAll.filter((v) => v.direction === 'pagar' && v.daysToDue < 0));
   const slides: KpiSlide[] = [
-    {
-      key: 'saldo',
-      icon: Wallet,
-      label: 'Saldo',
-      value: cashAccounts.length > 0 ? formatCents(balance) : 'R$ 0,00',
-      caption: cashAccounts.length > 0 ? `em ${plural(cashAccounts.length, 'conta', 'contas')}` : 'Cadastre suas contas para ver o saldo',
-      extra: (
-        <KpiFlows
-          hidden={hidden}
-          items={[
-            { icon: ArrowDownLeft, label: 'A receber · 30d', cents: receivable30 },
-            { icon: ArrowUpRight, label: 'A pagar · 30d', cents: payable30 },
-          ]}
-        />
-      ),
-      action: cashAccounts.length > 0 ? { label: 'Ver contas', onPress: () => router.push('/financeiro/contas') } : { label: 'Cadastrar', onPress: () => router.push({ pathname: '/financeiro/conta/editar', params: { operacao: firstOperation } }) },
-    },
+    // Sem conta cadastrada o saldo seria um R$ 0,00 sem sentido: o primeiro cartão mostra o que
+    // vence, e o convite para cadastrar a conta fica no pé dele.
+    cashAccounts.length > 0
+      ? {
+          key: 'saldo',
+          icon: Wallet,
+          label: 'Saldo',
+          value: formatCents(balance),
+          caption: `em ${plural(cashAccounts.length, 'conta', 'contas')}`,
+          extra: (
+            <KpiFlows
+              hidden={hidden}
+              items={[
+                { icon: ArrowDownLeft, label: 'A receber · 30d', cents: receivable30 },
+                { icon: ArrowUpRight, label: 'A pagar · 30d', cents: payable30 },
+              ]}
+            />
+          ),
+          action: { label: 'Ver contas', onPress: () => router.push('/financeiro/contas') },
+        }
+      : {
+          key: 'saldo',
+          tone: overduePayable > 0 ? 'danger' : 'neutral',
+          icon: ArrowUpRight,
+          label: 'A pagar · 30d',
+          value: formatCents(payable30),
+          caption: 'Cadastre suas contas para ver também o saldo',
+          extra: (
+            <KpiFlows
+              hidden={hidden}
+              items={[
+                { icon: ArrowDownLeft, label: 'A receber · 30d', cents: receivable30 },
+                { icon: CircleAlert, label: 'Já vencido', cents: overduePayable },
+              ]}
+            />
+          ),
+          action: { label: 'Cadastrar', onPress: () => router.push({ pathname: '/financeiro/conta/editar', params: { operacao: firstOperation } }) },
+        },
     {
       key: 'previsao',
       tone: projected < 0 ? 'danger' : 'neutral',

@@ -1,17 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PurchasePaymentRow } from '@/components/purchase-payment';
 import { BarChart } from '@/components/bar-chart';
 import { CategoryIcon } from '@/components/cattle-icon';
 import { formatGmd, pastureLabel } from '@/components/rows';
 import { WeightTag } from '@/components/status';
-import { Badge, Button, IconButton, Note, Segmented } from '@/components/ui/controls';
+import { Badge, IconButton, Note, Segmented } from '@/components/ui/controls';
 import { Card, Divider, EmptyState, Group, KV, ListRow, Screen, Section } from '@/components/ui/layout';
-import { FadeIn } from '@/components/ui/motion';
+import { HandCoins, Map as MapIcon, Scale, TriangleAlert } from '@/components/ui/lucide';
+import { FadeIn, haptics } from '@/components/ui/motion';
+import { QuickActions, type QuickAction } from '@/components/ui/quick-actions';
 import { AppText, Icon } from '@/components/ui/text';
 import { CRITERION_LABEL } from '@/domain/allocation';
+import { breakEvenPerArrobaCents, ESTIMATED_CARCASS_YIELD } from '@/domain/cattle';
 import { daysBetween, formatDate, formatDateShort } from '@/domain/dates';
 import { formatCents, formatNumber, plural } from '@/domain/format';
 import type { LotSummary } from '@/domain/lot-metrics';
@@ -70,25 +73,18 @@ export default function LoteScreen() {
     lot.transfer?.outgoing ? plural(lot.transfer.outgoing.heads, 'transferida', 'transferidas') : null,
   ].filter(Boolean);
 
+  // Ações do dia a dia logo abaixo do resumo, como a fileira de um app de banco (Pix, Pagar…).
+  const canMove = !lot.transfer?.outgoing && app.farmPastures(lot.farmId).length > 1;
+  const actions: QuickAction[] = s.headsCurrent > 0 ? [
+    { key: 'pesagem', label: 'Pesagem', icon: Scale, primary: true, onPress: () => router.push({ pathname: '/novo/pesagem', params: { lote: lot.id } }) },
+    ...(canMove ? [{ key: 'pasto', label: 'Mudar de pasto', icon: MapIcon, onPress: () => router.push({ pathname: '/novo/manejo', params: { lote: lot.id } }) }] : []),
+    { key: 'venda', label: 'Venda', icon: HandCoins, onPress: () => router.push({ pathname: '/novo/venda', params: { lote: lot.id } }) },
+    { key: 'morte', label: 'Mortalidade', icon: TriangleAlert, onPress: () => router.push({ pathname: '/novo/mortalidade', params: { lote: lot.id } }) },
+  ] : [];
+  const openPasture = groups.length > 0 ? () => router.push({ pathname: '/pastos/[id]', params: { id: groups[0].pastureId } }) : undefined;
+
   return (
-    <Screen
-      footer={
-        s.headsCurrent > 0 ? (
-          <>
-            <Button
-              title="Venda"
-              variant="secondary"
-              icon="truck-outline"
-              onPress={() => router.push({ pathname: '/novo/venda', params: { lote: lot.id } })}
-            />
-            <Button
-              title="Pesagem"
-              icon="scale-balance"
-              onPress={() => router.push({ pathname: '/novo/pesagem', params: { lote: lot.id } })}
-            />
-          </>
-        ) : undefined
-      }>
+    <Screen>
       <FadeIn index={0}>
         <Card style={styles.hero}>
           <View style={styles.heroTop}>
@@ -109,7 +105,7 @@ export default function LoteScreen() {
           </View>
 
           <View style={styles.facts}>
-            <Fact icon="map-marker-outline" text={pastureLabel(app, s)} />
+            <Fact icon="map-marker-outline" text={pastureLabel(app, s)} onPress={openPasture} label="Ver ocupação e ganho de peso por pasto" />
             <Fact icon="calendar-outline" text={`Entrada em ${formatDate(lot.purchasedAt)} · ${days === 0 ? 'hoje' : `há ${plural(days, 'dia', 'dias')}`}`} />
           </View>
 
@@ -120,7 +116,7 @@ export default function LoteScreen() {
               value={`${last.method === 'estimado' ? '≈' : ''}${formatNumber(last.kg)} kg`}
               hint={weighed ? `em ${formatDateShort(last.date)}` : 'sem pesagem'}
             />
-            {weighed ? <Metric label="Ganho diário" value={formatGmd(s).replace(' kg/dia', ' kg')} hint="média" /> : null}
+            {weighed ? <Metric label="Ganho/dia" value={formatGmd(s).replace(' kg/dia', ' kg')} hint="média" /> : null}
           </View>
 
           {exits.length > 0 ? (
@@ -131,6 +127,12 @@ export default function LoteScreen() {
         </Card>
       </FadeIn>
 
+      {actions.length > 0 ? (
+        <FadeIn index={1}>
+          <QuickActions actions={actions} />
+        </FadeIn>
+      ) : null}
+
       {lot.transfer?.outgoing ? <Note icon="truck-check-outline" boxed title={`Transferido para ${lot.transfer.outgoing.farmName}`}>
         {`${plural(lot.transfer.outgoing.heads, 'cabeça', 'cabeças')} em ${formatDate(lot.transfer.outgoing.at)}. O histórico permanece nesta fazenda.`}
       </Note> : null}
@@ -139,28 +141,6 @@ export default function LoteScreen() {
       {lot.transfer?.incoming ? <Group><ListRow icon="truck-delivery-outline" title={`Recebido de ${lot.transfer.incoming.farmName}`}
         subtitle={`Transferência em ${formatDate(lot.transfer.incoming.at)} · custo acumulado na origem`}
         onPress={app.farm(lot.transfer.incoming.farmId) ? () => router.push({ pathname: '/lote/[id]', params: { id: lot.transfer!.incoming!.sourceLotId } }) : undefined} /></Group> : null}
-      {!lot.transfer?.outgoing && s.headsCurrent > 0 && app.farmPastures(lot.farmId).length > 1 ? (
-        <Group>
-          <ListRow
-            icon="swap-horizontal"
-            title="Mudar de pasto"
-            subtitle={groups.length > 1 ? `Dividido em ${groups.length} pastos · mover todos ou parte` : 'Mover todos ou parte dos animais na fazenda'}
-            onPress={() => router.push({ pathname: '/novo/manejo', params: { lote: lot.id } })}
-          />
-          {groups.length > 0 ? (
-            <ListRow
-              icon="grass"
-              title={groups.length === 1 ? `No ${app.pastureName(groups[0].pastureId)}` : `Em ${groups.length} pastos`}
-              subtitle="Ocupação e ganho de peso por pasto"
-              onPress={() => router.push({ pathname: '/pastos/[id]', params: { id: groups[0].pastureId } })}
-            />
-          ) : null}
-        </Group>
-      ) : null}
-      {finance && !lot.transfer?.outgoing && s.headsCurrent > 0 && app.visibleFarms.length > 1 ?
-        <Group><ListRow icon="truck-delivery-outline" title="Transferir para outra fazenda" subtitle="Mover todos os animais deste lote"
-          onPress={() => router.push({ pathname: '/lote/transferir/[id]', params: { id: lot.id } })} /></Group> : null}
-
       {s.pendingCount > 0 ? (
         <Note icon="clock-outline" tone="warning">
           {`${plural(s.pendingCount, 'lançamento pendente ainda não entra', 'lançamentos pendentes ainda não entram')} nos números.`}
@@ -177,19 +157,45 @@ export default function LoteScreen() {
           {tab === 'vendas' ? <Vendas s={s} /> : null}
         </View>
       </FadeIn>
+
+      {finance && !lot.transfer?.outgoing && s.headsCurrent > 0 && app.visibleFarms.length > 1 ? (
+        <Group>
+          <ListRow
+            icon="truck-delivery-outline"
+            title="Transferir para outra fazenda"
+            subtitle="Mover todos os animais deste lote"
+            onPress={() => router.push({ pathname: '/lote/transferir/[id]', params: { id: lot.id } })}
+          />
+        </Group>
+      ) : null}
     </Screen>
   );
 }
 
-function Fact({ icon, text }: { icon: 'map-marker-outline' | 'calendar-outline'; text: string }) {
+function Fact({ icon, text, onPress, label }: { icon: 'map-marker-outline' | 'calendar-outline'; text: string; onPress?: () => void; label?: string }) {
   const p = usePalette();
-  return (
-    <View style={styles.fact}>
-      <Icon name={icon} size={16} color={p.textMuted} />
-      <AppText variant="caption" tone="muted" numberOfLines={1} style={styles.flex}>
+  const content = (
+    <>
+      <Icon name={icon} size={16} color={onPress ? p.accent : p.textMuted} />
+      <AppText variant="caption" tone={onPress ? 'accent' : 'muted'} numberOfLines={1} style={styles.flex}>
         {text}
       </AppText>
-    </View>
+      {onPress ? <Icon name="chevron-right" size={16} color={p.accent} /> : null}
+    </>
+  );
+  if (!onPress) return <View style={styles.fact}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${text}. ${label ?? ''}`}
+      hitSlop={8}
+      onPress={() => {
+        haptics.tap();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.fact, { opacity: pressed ? 0.6 : 1 }]}>
+      {content}
+    </Pressable>
   );
 }
 
@@ -279,6 +285,17 @@ function WeightGain({ s }: { s: LotSummary }) {
   return (
     <Section title="Ganho de peso">
       <Card>
+        <BarChart
+          accessibilityLabel={`Evolução do peso: ${s.weighings.map((w) => `${formatDate(w.date)} ${w.kg} kg ${w.method}`).join(', ')}`}
+          data={s.weighings.slice(-6).map((w, i) => ({
+            key: `${w.date}-${i}`,
+            label: formatDateShort(w.date),
+            value: w.kg,
+            estimated: w.method === 'estimado',
+          }))}
+          formatValue={(v) => formatNumber(v)}
+        />
+        <Divider />
         <View style={styles.weightRow}>
           <WeightPoint caption={`Entrada · ${formatDateShort(first.date)}`} kg={first.kg} estimated={false} />
           <Icon name="arrow-right" size={20} color={p.textFaint} />
@@ -319,6 +336,7 @@ function WeightPoint({ caption, kg, estimated }: { caption: string; kg: number; 
 /** Dinheiro do lote: antes da venda, quanto já custou; depois, o resultado. */
 function Money({ s }: { s: LotSummary }) {
   const sold = s.sales.length > 0;
+  const breakEven = breakEvenPerArrobaCents(s.remainingCostCents, s.headsCurrent, s.lastWeighing.kg);
   return (
     <Section title={sold ? 'Resultado' : 'Investimento'}>
       <Card>
@@ -339,6 +357,14 @@ function Money({ s }: { s: LotSummary }) {
         )}
         {s.headsCurrent > 0 ? (
           <KV label="Custo por cabeça hoje" value={formatCents(s.costPerHeadCents)} hint={sold ? 'dos que continuam no lote' : undefined} />
+        ) : null}
+        {breakEven !== null ? (
+          <KV
+            label="Para empatar"
+            value={`${formatCents(breakEven)}/@`}
+            strong
+            hint={`preço da @ vendendo hoje · estimativa com ${formatNumber(ESTIMATED_CARCASS_YIELD * 100)}% de rendimento`}
+          />
         ) : null}
         {!sold && s.expensesCents > 0 ? (
           <KV label="Despesas depois da compra" value={formatCents(s.expensesCents)} hint={plural(s.expenseItems.length, 'lançamento', 'lançamentos')} />

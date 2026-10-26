@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, TextInput, View, type TextInputInstance, type Te
 
 import { addDays, todayISO } from '@/domain/dates';
 import { formatCents } from '@/domain/format';
-import { radius, space, useIsDark, usePalette } from '@/theme';
+import { font, radius, space, useIsDark, usePalette } from '@/theme';
 
 import { Chip } from './controls';
 import { DateInput } from './date-input';
@@ -138,6 +138,42 @@ export function MoneyField({
   );
 }
 
+/**
+ * Valor em destaque, como o Pix no Nubank: o número é o centro da tela e o teclado já abre nele.
+ * Digita-se só números; os centavos entram pela direita (1234 → R$ 12,34).
+ */
+export function BigMoneyField({
+  cents,
+  onChange,
+  accessibilityLabel,
+  autoFocus = false,
+  invalid = false,
+}: {
+  cents: number;
+  onChange: (cents: number) => void;
+  accessibilityLabel: string;
+  autoFocus?: boolean;
+  invalid?: boolean;
+}) {
+  const p = usePalette();
+  return (
+    <TextInput
+      accessibilityLabel={accessibilityLabel}
+      autoFocus={autoFocus}
+      value={cents > 0 ? formatCents(cents) : ''}
+      placeholder="R$ 0,00"
+      placeholderTextColor={p.textFaint}
+      keyboardType="number-pad"
+      selectionColor={p.accent}
+      onChangeText={(text) => {
+        const digits = text.replace(/\D/g, '').slice(0, 12);
+        onChange(digits ? Number(digits) : 0);
+      }}
+      style={[styles.bigMoney, { color: p.text, borderBottomColor: invalid ? p.danger : cents > 0 ? p.accent : p.border }]}
+    />
+  );
+}
+
 export function DateField({
   label,
   value,
@@ -166,6 +202,7 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
+  bigMoney: { fontFamily: font.bold, fontSize: 40, lineHeight: 50, textAlign: 'center', paddingVertical: space.sm, borderBottomWidth: 2, fontVariant: ['tabular-nums'] },
   field: { gap: space.sm },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   inputBox: {

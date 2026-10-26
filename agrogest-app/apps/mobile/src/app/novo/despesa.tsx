@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AllocationEditor,
@@ -12,11 +13,11 @@ import { CounterpartyField } from '@/components/finance-ui';
 import { FarmPicker } from '@/components/pickers';
 import { draftsFrom, resolveStockItems, StockItemsEditor, type StockItemDraft } from '@/components/stock-ui';
 import { Chip, ChipWrap, Note, Segmented } from '@/components/ui/controls';
-import { DateField, Field, MoneyField, TextField } from '@/components/ui/form';
+import { BigMoneyField, DateField, Field, TextField } from '@/components/ui/form';
 import { Card, Divider, KV, Screen, Section } from '@/components/ui/layout';
-import { FadeIn } from '@/components/ui/motion';
-import { DoneState, StepHeader, WizardNav } from '@/components/wizard';
-import { IllustrationHeader } from '@/components/illustration-header';
+import { FadeIn, haptics, PressableScale } from '@/components/ui/motion';
+import { AppText, Icon, type IconName } from '@/components/ui/text';
+import { DoneState, SubmitButtons } from '@/components/wizard';
 import { CRITERION_LABEL, monthlyInstallments } from '@/domain/allocation';
 import { formatDate } from '@/domain/dates';
 import { categoryOf, EXPENSE_NATURES, STOCK_CATEGORY_ID } from '@/domain/finance';
@@ -24,9 +25,36 @@ import { formatCents, plural } from '@/domain/format';
 import { formatQty } from '@/domain/stock';
 import type { Entry, Installment, NfDestination } from '@/domain/types';
 import { useApp } from '@/state/app-state';
+import { radius, space, usePalette } from '@/theme';
 
+/** Ícone de cada categoria padrão; as criadas pela pessoa usam a etiqueta. */
+const CATEGORY_ICON: Record<string, IconName> = {
+  'cat-alimentacao': 'sack',
+  'cat-mao-de-obra': 'account-hard-hat-outline',
+  'cat-medicamentos': 'needle',
+  'cat-cercas': 'fence',
+  'cat-pastagem': 'grass',
+  'cat-combustivel': 'gas-station-outline',
+  'cat-frete': 'truck-outline',
+  'cat-animais': 'cow',
+  'cat-administrativas': 'file-document-outline',
+  'cat-impostos': 'bank-outline',
+  'cat-investimentos': 'tractor-variant',
+  'cat-outros': 'dots-horizontal',
+};
+
+/** Quantas categorias aparecem antes de "Ver todas" (as mais usadas primeiro). */
+const TOP_CATEGORIES = 6;
+
+/**
+ * Despesa numa tela só, como lançar um gasto no Organizze ou um Pix no Nubank: valor grande,
+ * descrição, categoria e data. Fazenda, fornecedor, pagamento, rateio entre lotes e compra para o
+ * estoque ficam em "Mais detalhes", já preenchidos pelo padrão (à vista, dividido por cabeça entre
+ * os lotes ativos). Antes de registrar, o impacto e quem aprova ficam à vista.
+ */
 export default function DespesaScreen() {
   const app = useApp();
+  const p = usePalette();
   const params = useLocalSearchParams<{ id?: string; destino?: string; recorrencia?: string; mes?: string }>();
   const existing = params.id ? app.entry(params.id) : undefined;
   const initial = existing?.kind === 'despesa' ? existing : undefined;
@@ -37,7 +65,6 @@ export default function DespesaScreen() {
   const initialFarm = initial?.farmId ?? template?.farmId ?? app.defaultFarmId;
   const activeLots = (farmId: string) => app.farmLotSummaries(farmId).filter((s) => s.headsCurrent > 0);
 
-  const [step, setStep] = useState(0);
   const [destination, setDestination] = useState<NfDestination>(
     initial?.payload.destination ?? (params.destino === 'estoque' ? 'estoque' : 'despesa'),
   );
@@ -72,11 +99,15 @@ export default function DespesaScreen() {
     const restored = draftsFrom(initial?.payload.stockItems);
     return restored.length > 0 ? restored : [{ supplyId: null, quantityText: '', unit: null, cents: 0 }];
   });
+  // Editando, compra para o estoque ou vinda de uma recorrência: os detalhes já importam, abrem abertos.
+  const [detailsOpen, setDetailsOpen] = useState(!!initial || params.destino === 'estoque' || !!template);
+  const [allCategories, setAllCategories] = useState(false);
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [saved, setSaved] = useState<Entry | null>(null);
 
   const stock = destination === 'estoque';
-  const steps = ['O que foi?', 'Onde?', 'Como pagar?', stock ? 'O que entra no estoque' : 'Dividir entre lotes', 'Confira'];
   const farm = app.farm(farmId);
   const lots = activeLots(farmId);
   const allocation = resolveAllocation(lots, amountCents, alloc);
@@ -95,13 +126,28 @@ export default function DespesaScreen() {
   const category = stock ? app.categories.find((c) => c.id === STOCK_CATEGORY_ID) : options.find((c) => c.id === categoryId);
   const partner = farm ? app.canSeeFinance(farm.operationId) : false;
 
-  const canNext = [
-    category !== undefined && amountCents > 0 && description.trim() !== '',
-    farm !== undefined,
-    true,
-    stock ? stockItems.error === null : allocation.error === null,
-    true,
-  ][step];
+  // As mais usadas por esta pessoa primeiro; a escolhida sempre à vista, mesmo fora das primeiras.
+  const usage = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of app.visibleEntries) {
+      if (e.kind !== 'despesa' || e.authorId !== app.user.id) continue;
+      const id = categoryOf(e.payload, app.categories)?.id;
+      if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }, [app.visibleEntries, app.categories, app.user.id]);
+  const ranked = [...options].sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0));
+  const shownCategories = allCategories ? ranked : ranked.slice(0, TOP_CATEGORIES);
+  if (category && !stock && !shownCategories.includes(category)) shownCategories.push(category);
+
+  const missing = [
+    amountCents > 0 ? null : 'o valor',
+    description.trim() ? null : 'a descrição',
+    category ? null : 'a categoria',
+    farm ? null : 'a fazenda',
+  ].filter((m): m is string => m !== null);
+  const detailError = stock ? stockItems.error : allocation.error;
+  const canSave = missing.length === 0 && !detailError;
 
   if (saved) {
     return (
@@ -112,120 +158,198 @@ export default function DespesaScreen() {
   }
 
   const save = async (submit: boolean) => {
-    if (!farm || !category || (stock ? stockItems.error : allocation.error)) return;
+    if (busy) return;
+    setTouched(true);
+    if (!canSave || !farm || !category) {
+      if (detailError) setDetailsOpen(true);
+      return;
+    }
+    setSaveFailed(false);
     setBusy(true);
-    const entry = await app.saveEntry(
-      {
-        kind: 'despesa',
-        payload: {
-          category: category.name,
-          categoryId: category.id,
-          description: description.trim(),
-          supplier: supplier.trim(),
-          counterpartyId,
-          document: document.trim(),
-          installments,
-          criterion: alloc.criterion,
-          allocations: stock ? [] : allocation.allocations,
-          ...(stock ? { destination: 'estoque' as const, stockItems: stockItems.items } : {}),
-          ...(recurrence && !stock ? { recurrence } : {}),
+    try {
+      const entry = await app.saveEntry(
+        {
+          kind: 'despesa',
+          payload: {
+            category: category.name,
+            categoryId: category.id,
+            description: description.trim(),
+            supplier: supplier.trim(),
+            counterpartyId,
+            document: document.trim(),
+            installments,
+            criterion: alloc.criterion,
+            allocations: stock ? [] : allocation.allocations,
+            ...(stock ? { destination: 'estoque' as const, stockItems: stockItems.items } : {}),
+            ...(recurrence && !stock ? { recurrence } : {}),
+          },
+          operationId: farm.operationId,
+          farmId: farm.id,
+          title: description.trim(),
+          amountCents,
+          occurredAt: date,
         },
-        operationId: farm.operationId,
-        farmId: farm.id,
-        title: description.trim(),
-        amountCents,
-        occurredAt: date,
-      },
-      { submit, existingId: initial?.id },
-    );
-    setBusy(false);
-    setSaved(entry);
+        { submit, existingId: initial?.id },
+      );
+      setSaved(entry);
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const selectedLots = stock ? 0 : allocation.allocations.length;
+  const detailSummary = [
+    app.visibleFarms.length > 1 && farm ? farm.name : null,
+    parcelado ? `${count}x, 1ª vence ${formatDate(firstDue)}` : `À vista, vence ${formatDate(firstDue)}`,
+    stock
+      ? 'entra no estoque'
+      : lots.length === 0
+        ? 'despesa geral da fazenda'
+        : selectedLots > 0
+          ? `dividida entre ${plural(selectedLots, 'lote', 'lotes')} ${CRITERION_LABEL[alloc.criterion].toLowerCase()}`
+          : 'sem lote escolhido',
+    supplier.trim() ? supplier.trim() : null,
+  ].filter(Boolean).join(' · ');
 
   return (
     <Screen
       footer={
-        <WizardNav
-          step={step}
-          last={steps.length - 1}
-          canNext={canNext}
-          onStep={setStep}
+        // Usa as mesmas regras do salvamento para não oferecer um rascunho que não será salvo.
+        <SubmitButtons
+          disabled={busy}
+          draftDisabled={busy || !canSave}
           busy={busy}
           onSave={save}
           scope={farm ? { operationId: farm.operationId, kind: 'despesa' } : undefined}
         />
       }>
-      <StepHeader steps={steps} current={step} />
-      {step === 0 ? <IllustrationHeader name="expense" title="Cada custo no lugar certo" description="Registre o valor, organize as parcelas e divida entre os lotes." /> : null}
+      <FadeIn index={0} style={styles.amount}>
+        <BigMoneyField
+          accessibilityLabel="Valor da despesa"
+          cents={amountCents}
+          onChange={setAmountCents}
+          autoFocus={!initial && !template}
+          invalid={touched && amountCents === 0}
+        />
+        <TextField
+          accessibilityLabel="Descrição"
+          value={description}
+          onChangeText={setDescription}
+          placeholder={stock ? 'Ex.: Caminhão de sal mineral' : 'Ex.: Diária de outubro'}
+          invalid={touched && !description.trim()}
+        />
+      </FadeIn>
 
-      <FadeIn key={step}>
-        {step === 0 ? (
-          <>
-            <ToggleGroup
-              accessibilityLabel="Para onde vai"
-              options={[
-                { value: 'despesa', label: 'Custo dos lotes' },
-                { value: 'estoque', label: 'Compra para o estoque' },
-              ]}
-              value={destination}
-              onChange={setDestination}
-            />
-            <Field label="Valor">
-              <MoneyField accessibilityLabel="Valor" cents={amountCents} onChange={setAmountCents} />
-            </Field>
-            <Field label="Descrição">
-              <TextField value={description} onChangeText={setDescription} placeholder={stock ? 'Caminhão de sal mineral' : 'Diária de outubro'} />
-            </Field>
-            {stock ? (
-              <Note icon="silo">O valor entra no estoque e vira conta a pagar. Os lotes recebem o custo quando você apontar o consumo.</Note>
-            ) : (
-              <Field label="Categoria">
-                <ChipWrap>
-                  {options.map((c) => (
-                    <Chip key={c.id} label={c.name} selected={categoryId === c.id} onPress={() => setCategoryId(c.id)} />
-                  ))}
-                </ChipWrap>
-              </Field>
-            )}
-            <DateField label="Quando aconteceu" value={date} onChange={setDate} />
-          </>
-        ) : null}
+      <FadeIn index={1}>
+        {stock ? (
+          <Note icon="silo">O valor entra no estoque e vira conta a pagar. Os lotes recebem o custo quando você apontar o consumo.</Note>
+        ) : (
+          <Field label="Categoria" error={touched && !category ? 'Escolha a categoria.' : null}>
+            <View style={styles.grid} accessibilityRole="radiogroup">
+              {shownCategories.map((c) => {
+                const selected = c.id === categoryId;
+                return (
+                  <PressableScale
+                    key={c.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={c.name}
+                    onPress={() => {
+                      haptics.tap();
+                      setCategoryId(c.id);
+                    }}
+                    scaleTo={0.96}
+                    containerStyle={styles.cell}
+                    style={[
+                      styles.tile,
+                      { backgroundColor: selected ? p.accentSoft : p.surface, borderColor: selected ? p.accent : p.border },
+                    ]}>
+                    <Icon name={CATEGORY_ICON[c.id] ?? 'tag-outline'} size={24} color={selected ? p.accent : p.text} />
+                    <AppText variant="caption" numberOfLines={2} style={[styles.tileLabel, { color: selected ? p.accent : p.text }]}>
+                      {c.name}
+                    </AppText>
+                  </PressableScale>
+                );
+              })}
+            </View>
+            {ranked.length > TOP_CATEGORIES ? (
+              <Pressable accessibilityRole="button" onPress={() => setAllCategories((v) => !v)} hitSlop={8} style={styles.more}>
+                <AppText variant="bodyStrong" tone="accent">
+                  {allCategories ? 'Ver menos' : `Ver todas (${ranked.length})`}
+                </AppText>
+              </Pressable>
+            ) : null}
+          </Field>
+        )}
+      </FadeIn>
 
-        {step === 1 ? (
-          <>
-            <FarmPicker
-              value={farmId}
-              onChange={(id) => {
-                setFarmId(id);
-                setAlloc(initialAllocationState(activeLots(id)));
-                setCounterpartyId(null);
+      <FadeIn index={2}>
+        <DateField label="Quando aconteceu" value={date} onChange={setDate} />
+      </FadeIn>
+
+      <FadeIn index={3}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: detailsOpen }}
+          accessibilityLabel={`Mais detalhes: ${detailSummary}`}
+          onPress={() => {
+            haptics.tap();
+            setDetailsOpen((v) => !v);
+          }}
+          style={({ pressed }) => [styles.details, { backgroundColor: p.surface, borderColor: detailError && touched ? p.danger : p.border, opacity: pressed ? 0.8 : 1 }]}>
+          <View style={styles.flex}>
+            <AppText variant="bodyStrong">Mais detalhes</AppText>
+            <AppText variant="caption" tone="muted">
+              {detailSummary}
+            </AppText>
+          </View>
+          <Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={22} color={p.textMuted} />
+        </Pressable>
+      </FadeIn>
+
+      {detailsOpen ? (
+        <FadeIn style={styles.detailBody}>
+          <ToggleGroup
+            accessibilityLabel="Para onde vai"
+            options={[
+              { value: 'despesa', label: 'Custo dos lotes' },
+              { value: 'estoque', label: 'Compra para o estoque' },
+            ]}
+            value={destination}
+            onChange={setDestination}
+          />
+          <FarmPicker
+            value={farmId}
+            onChange={(id) => {
+              setFarmId(id);
+              setAlloc(initialAllocationState(activeLots(id)));
+              setCounterpartyId(null);
+            }}
+          />
+          {farm && partner ? (
+            <CounterpartyField
+              operationId={farm.operationId}
+              kind="fornecedor"
+              label="Fornecedor"
+              name={supplier}
+              counterpartyId={counterpartyId}
+              onChange={(name, id) => {
+                setSupplier(name);
+                setCounterpartyId(id);
               }}
             />
-            {farm && partner ? (
-              <CounterpartyField
-                operationId={farm.operationId}
-                kind="fornecedor"
-                label="Fornecedor"
-                name={supplier}
-                counterpartyId={counterpartyId}
-                onChange={(name, id) => {
-                  setSupplier(name);
-                  setCounterpartyId(id);
-                }}
-              />
-            ) : (
-              <Field label="Fornecedor">
-                <TextField value={supplier} onChangeText={setSupplier} placeholder="Opcional" />
-              </Field>
-            )}
-            <Field label="Documento">
-              <TextField value={document} onChangeText={setDocument} placeholder="Nº da nota ou recibo (opcional)" />
+          ) : (
+            <Field label="Fornecedor">
+              <TextField value={supplier} onChangeText={setSupplier} placeholder="Opcional" />
             </Field>
-          </>
-        ) : null}
+          )}
+          <Field label="Documento">
+            <TextField value={document} onChangeText={setDocument} placeholder="Nº da nota ou recibo (opcional)" />
+          </Field>
 
-        {step === 2 ? (
-          <>
+          <Section title="Pagamento">
             <Segmented
               accessibilityLabel="Forma de pagamento"
               options={[
@@ -245,75 +369,103 @@ export default function DespesaScreen() {
               </Field>
             ) : null}
             <DateField label={parcelado ? 'Primeiro vencimento' : 'Vencimento'} value={firstDue} onChange={setFirstDue} />
-            <Card>
-              {installments.map((item, i) => (
-                <KV key={i} label={`${parcelado ? `${i + 1}ª · ` : ''}${formatDate(item.dueDate)}`} value={formatCents(item.cents)} />
-              ))}
-            </Card>
-            <Note>{`A despesa conta em ${formatDate(date)}. Cada parcela vira conta a pagar; o caixa só muda quando o pagamento for registrado.`}</Note>
-          </>
-        ) : null}
+            {parcelado && amountCents > 0 ? (
+              <Card>
+                {installments.map((item, i) => (
+                  <KV key={i} label={`${i + 1}ª · ${formatDate(item.dueDate)}`} value={formatCents(item.cents)} />
+                ))}
+              </Card>
+            ) : null}
+          </Section>
 
-        {step === 3 ? (
-          stock ? (
-            farm ? <StockItemsEditor operationId={farm.operationId} drafts={itemDrafts} onChange={setItems} totalCents={amountCents} /> : null
-          ) : lots.length === 0 ? (
-            <Note>Esta fazenda não tem lotes ativos. Fica como despesa geral.</Note>
-          ) : (
-            <AllocationEditor lots={lots} totalCents={amountCents} state={alloc} onChange={setAlloc} />
-          )
-        ) : null}
+          <Section title={stock ? 'O que entra no estoque' : 'Dividir entre lotes'}>
+            {stock ? (
+              farm ? <StockItemsEditor operationId={farm.operationId} drafts={itemDrafts} onChange={setItems} totalCents={amountCents} /> : null
+            ) : lots.length === 0 ? (
+              <Note>Esta fazenda não tem lotes ativos. Fica como despesa geral.</Note>
+            ) : (
+              <AllocationEditor lots={lots} totalCents={amountCents} state={alloc} onChange={setAlloc} />
+            )}
+          </Section>
+        </FadeIn>
+      ) : null}
 
-        {step === 4 && farm ? (
-          <>
+      {/* Antes de registrar: onde entra, o impacto nos lotes e quem aprova (critério de UX da seção 9). */}
+      {farm && amountCents > 0 && category ? (
+        <FadeIn index={4}>
+          <Section title="Antes de registrar">
             <Card>
-              <KV label="Despesa" value={description} />
-              <KV label="Categoria" value={category?.name ?? ''} />
-              <KV label="Valor" value={formatCents(amountCents)} strong />
-              <KV label="Quando" value={formatDate(date)} />
-              <Divider />
               <KV label="Operação" value={app.operation(farm.operationId)?.name ?? ''} strong />
               <KV label="Fazenda" value={farm.name} />
-              {supplier ? <KV label="Fornecedor" value={supplier} /> : null}
+              <Divider />
+              {stock ? (
+                stockItems.items.map((item, i) => {
+                  const s = app.supply(item.supplyId);
+                  return <KV key={i} label={s?.name ?? 'Insumo'} hint={formatQty(item.quantity, s?.unit ?? '')} value={`+ ${formatCents(item.cents)}`} />;
+                })
+              ) : allocation.allocations.length === 0 ? (
+                <KV label="Despesa geral da fazenda" value={formatCents(amountCents)} />
+              ) : (
+                allocation.allocations.map((a) => (
+                  <KV
+                    key={a.lotId}
+                    label={`Origem ${lots.find((s) => s.lot.id === a.lotId)?.lot.code ?? ''}`}
+                    value={`+ ${formatCents(a.cents)}`}
+                  />
+                ))
+              )}
+              <Divider />
+              <KV
+                label="Conta a pagar"
+                value={plural(installments.length, 'parcela', 'parcelas')}
+                hint={`a 1ª vence em ${formatDate(installments[0].dueDate)}`}
+              />
+              {stock ? <KV label="Custo nos lotes agora" value={formatCents(0)} hint="vem no consumo" /> : null}
             </Card>
-            <Section
-              title={
-                stock
-                  ? 'Entra no estoque'
-                  : allocation.allocations.length > 0
-                    ? `Impacto nos lotes · ${CRITERION_LABEL[alloc.criterion].toLowerCase()}`
-                    : 'Impacto'
-              }>
-              <Card>
-                {stock ? (
-                  stockItems.items.map((item, i) => {
-                    const s = app.supply(item.supplyId);
-                    return <KV key={i} label={s?.name ?? 'Insumo'} hint={formatQty(item.quantity, s?.unit ?? '')} value={`+ ${formatCents(item.cents)}`} />;
-                  })
-                ) : allocation.allocations.length === 0 ? (
-                  <KV label="Despesa geral da fazenda" value={formatCents(amountCents)} />
-                ) : (
-                  allocation.allocations.map((a) => (
-                    <KV
-                      key={a.lotId}
-                      label={`Origem ${lots.find((s) => s.lot.id === a.lotId)?.lot.code ?? ''}`}
-                      value={`+ ${formatCents(a.cents)}`}
-                    />
-                  ))
-                )}
-                <Divider />
-                <KV label="Conta a pagar" value={plural(installments.length, 'parcela', 'parcelas')} hint="uma só obrigação" />
-                {stock ? <KV label="Custo nos lotes agora" value={formatCents(0)} hint="vem no consumo" /> : null}
-              </Card>
-            </Section>
             <Note icon="account-check-outline">
               {approvers.length > 0
                 ? `Precisa da aprovação de outro sócio: ${approvers.map((u) => u.name).join(', ')}.`
                 : 'Não há outro sócio para aprovar: entra direto.'}
             </Note>
-          </>
-        ) : null}
-      </FadeIn>
+          </Section>
+        </FadeIn>
+      ) : null}
+
+      {touched && missing.length > 0 ? (
+        <Note tone="danger" icon="alert-circle-outline">{`Falta informar ${missing.join(', ').replace(/, ([^,]*)$/, ' e $1')}.`}</Note>
+      ) : touched && detailError ? (
+        <Note tone="danger" icon="alert-circle-outline">{detailError}</Note>
+      ) : null}
+      {saveFailed ? <Note tone="danger" icon="alert-circle-outline">Não foi possível salvar a despesa. Confira os dados e tente novamente.</Note> : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, gap: 2 },
+  amount: { gap: space.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  cell: { width: '48%', flexGrow: 1 },
+  tile: {
+    minHeight: 60,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  tileLabel: { flex: 1 },
+  more: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  details: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    padding: space.lg,
+    minHeight: 64,
+  },
+  detailBody: { gap: space.xl },
+});

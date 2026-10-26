@@ -1,31 +1,30 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useMemo, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FarmMapsPanel } from '@/components/farm-maps-panel';
 import { AppHeader } from '@/components/header';
 import { PasturesPanel } from '@/components/pastures-panel';
 import { LotRow, STALE_WEIGHING_DAYS } from '@/components/rows';
-import { Button, Chip, ChipRow, IconButton } from '@/components/ui/controls';
+import { Button } from '@/components/ui/controls';
 import { EmptyState, Screen, SectionListScreen, type ListSection } from '@/components/ui/layout';
-import { FadeIn } from '@/components/ui/motion';
+import { FadeIn, haptics } from '@/components/ui/motion';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
-import { AppText } from '@/components/ui/text';
+import { AppText, Icon } from '@/components/ui/text';
 import { formatNumber, plural } from '@/domain/format';
 import { staleLots, summarizeHerd, type LotSummary } from '@/domain/lot-metrics';
 import { useApp } from '@/state/app-state';
 import { elevation, radius, space, usePalette } from '@/theme';
 
 type Area = 'lotes' | 'pastos' | 'mapa';
-type Grouping = 'origem' | 'manejo';
 
 function parseArea(value: string | undefined): Area | null {
   return value === 'lotes' || value === 'pastos' || value === 'mapa' ? value : null;
 }
 
 /**
- * Hub do rebanho: **Lotes** (por lote ou por pasto), **Pastos** (ocupação, descanso e GMD) e
- * **Mapa** (área da fazenda, pastos e lotes no satélite). `aba` e `fazenda` abrem direto em um deles.
+ * Hub do rebanho: **Lotes**, **Pastos** (ocupação por pasto, descanso e GMD) e **Mapa** (área da
+ * fazenda, pastos e lotes no satélite). `aba` e `fazenda` abrem direto em um deles.
  */
 export default function RebanhoScreen() {
   const app = useApp();
@@ -41,7 +40,7 @@ export default function RebanhoScreen() {
       <AppHeader
         title="Rebanho"
         context
-        action={area === 'lotes' && lots.length > 0 ? <IconButton icon="plus" accessibilityLabel="Novo lote" onPress={newLot} /> : null}
+        action={area === 'lotes' && lots.length > 0 ? <NewLotButton onPress={newLot} /> : null}
       />
       {hasFarm ? (
         <SegmentedTabs<Area>
@@ -72,10 +71,34 @@ export default function RebanhoScreen() {
   return <Lots header={header} onNewLot={newLot} />;
 }
 
-/** Aba Lotes: os ativos e os encerrados, ou agrupados pelo pasto em que estão hoje. */
+/**
+ * "+" escrito: o do menu registra lançamentos; este cadastra um lote. Com o nome, um não se
+ * confunde com o outro.
+ */
+function NewLotButton({ onPress }: { onPress: () => void }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Cadastrar novo lote"
+      hitSlop={4}
+      onPress={() => {
+        haptics.tap();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.newLot, { backgroundColor: p.fill, opacity: pressed ? 0.7 : 1 }]}>
+      <Icon name="plus" size={18} color={p.text} />
+      <AppText variant="label">Novo lote</AppText>
+    </Pressable>
+  );
+}
+
+/**
+ * Aba Lotes: os ativos e os encerrados. A visão por pasto fica na aba Pastos, que já mostra a
+ * ocupação de cada um.
+ */
 function Lots({ header, onNewLot }: { header: ReactNode; onNewLot: () => void }) {
   const app = useApp();
-  const [tab, setTab] = useState<Grouping>('origem');
   const lots = app.lotSummaries;
   const { active, closed } = useMemo(() => {
     const active: LotSummary[] = [];
@@ -87,56 +110,25 @@ function Lots({ header, onNewLot }: { header: ReactNode; onNewLot: () => void })
     return { active, closed };
   }, [lots]);
 
-  // Por pasto: a ocupação confirmada de hoje. Um lote dividido aparece em cada pasto em que está.
-  const groups = useMemo(() => {
-    const groups = new Map<string, { key: string; name: string; pastureId: string; heads: number; lots: LotSummary[] }>();
-    for (const summary of active) {
-      const split = app.lotGroups(summary.lot.id);
-      for (const { pastureId, heads } of split.length > 0 ? split : [{ pastureId: summary.lot.pastureId ?? '', heads: summary.headsCurrent }]) {
-        const key = `${summary.lot.farmId}:${pastureId}`;
-        const group = groups.get(key) ?? { key, name: app.pastureName(pastureId), pastureId, heads: 0, lots: [] };
-        group.lots.push(summary);
-        group.heads += heads;
-        groups.set(key, group);
-      }
-    }
-    return [...groups.values()];
-  }, [active, app]);
-  const sections: ListSection<LotSummary>[] = tab === 'manejo' && groups.length > 1
-    ? groups.map((group) => ({
-      key: group.key,
-      title: `${group.name} · ${plural(group.heads, 'cabeça', 'cabeças')}`,
-      action: app.pasture(group.pastureId) ? {
-        label: 'Ver pasto',
-        onPress: () => router.push({ pathname: '/pastos/[id]', params: { id: group.pastureId } }),
-      } : undefined,
-      data: group.lots,
-    }))
-    : [
-      ...(active.length > 0 ? [{ key: 'ativos', title: plural(active.length, 'lote ativo', 'lotes ativos'), data: active }] : []),
-      ...(closed.length > 0 ? [{ key: 'encerrados', title: 'Encerrados', data: closed }] : []),
-    ];
+  const sections: ListSection<LotSummary>[] = [
+    ...(active.length > 0 ? [{ key: 'ativos', title: plural(active.length, 'lote ativo', 'lotes ativos'), data: active }] : []),
+    ...(closed.length > 0 ? [{ key: 'encerrados', title: 'Encerrados', data: closed }] : []),
+  ];
 
   return (
     <SectionListScreen
-      resetKey={`${app.contextFarm?.id ?? 'todas'}:${tab}`}
+      resetKey={app.contextFarm?.id ?? 'todas'}
       tab
       sections={sections}
       keyExtractor={(summary) => summary.lot.id}
       renderItem={(summary) => <LotRow summary={summary} />}
       header={<>
         {header}
-        {lots.length > 0 ? <>
+        {lots.length > 0 ? (
           <FadeIn index={0}>
             <HerdSummary lots={active} />
           </FadeIn>
-          {groups.length > 1 ? (
-            <ChipRow>
-              <Chip label="Por lote" selected={tab === 'origem'} onPress={() => setTab('origem')} />
-              <Chip label="Por pasto" selected={tab === 'manejo'} onPress={() => setTab('manejo')} />
-            </ChipRow>
-          ) : null}
-        </> : null}
+        ) : null}
       </>}
       empty={
         <EmptyState
@@ -182,6 +174,7 @@ function HerdSummary({ lots }: { lots: LotSummary[] }) {
 }
 
 const styles = StyleSheet.create({
+  newLot: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: space.md, borderRadius: radius.pill },
   summary: { padding: space.lg + 4, borderRadius: radius.xxl, gap: space.xs },
   summaryDetail: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
 });

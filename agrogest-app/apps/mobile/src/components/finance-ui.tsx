@@ -91,24 +91,22 @@ export function InstallmentRow({
         </View>
       }
       subtitle={
-        <View style={styles.sub}>
+        // Fornecedor numa linha própria: dividindo a linha com o vencimento, ele saía cortado.
+        <View style={styles.subStack}>
           {view.counterparty ? (
-            <AppText variant="caption" tone="muted" numberOfLines={1} style={styles.shrink}>
+            <AppText variant="caption" tone="muted" numberOfLines={1}>
               {view.counterparty}
             </AppText>
           ) : null}
-          {view.counterparty && view.openCents > 0 ? (
-            <AppText variant="caption" tone="faint">
-              ·
-            </AppText>
-          ) : null}
-          {view.openCents > 0 ? (
-            <AppText variant="caption" numberOfLines={1} tone={tone === 'danger' || tone === 'warning' ? tone : 'muted'} style={[styles.keep, (tone === 'danger' || tone === 'warning') && styles.strong]}>
-              {dueText(view, false)}
-            </AppText>
-          ) : null}
-          <View style={styles.flex} />
-          {STATE_WITH_TAG.includes(view.state) ? <StatusText label={STATE_LABEL[view.state]} tone={STATE_TONE[view.state]} /> : null}
+          <View style={styles.sub}>
+            {view.openCents > 0 ? (
+              <AppText variant="caption" numberOfLines={1} tone={tone === 'danger' || tone === 'warning' ? tone : 'muted'} style={[styles.keep, (tone === 'danger' || tone === 'warning') && styles.strong]}>
+                {dueText(view, false)}
+              </AppText>
+            ) : null}
+            <View style={styles.flex} />
+            {STATE_WITH_TAG.includes(view.state) ? <StatusText label={STATE_LABEL[view.state]} tone={STATE_TONE[view.state]} /> : null}
+          </View>
         </View>
       }
       onPress={onPress ?? (() => router.push({ pathname: '/financeiro/parcela/[id]', params: { id: view.id } }))}
@@ -219,6 +217,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   titleRow: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
   sub: { flexDirection: 'row', gap: space.xs, alignItems: 'center' },
+  subStack: { gap: 2 },
   shrink: { flexShrink: 1 },
   keep: { flexShrink: 0 },
   counterparty: { gap: space.sm },

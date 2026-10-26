@@ -183,6 +183,8 @@ interface AppContextValue {
   syncing: boolean;
   lastSyncAt: string | null;
   reduceMotion: boolean;
+  /** Valores em reais escondidos (o olho do Início e do Financeiro), por pessoa. */
+  hideValues: boolean;
   hasSampleData: boolean;
   /** Fazendas das operações em que o usuário tem vínculo. */
   visibleFarms: Farm[];
@@ -334,6 +336,7 @@ interface AppContextValue {
   lotPurchasePaid: (lotId: string) => boolean;
   setOnline: (online: boolean) => Promise<void>;
   setReduceMotion: (value: boolean) => Promise<void>;
+  setHideValues: (value: boolean) => Promise<void>;
   sync: () => Promise<void>;
   discardPendingChanges: () => Promise<void>;
   saveEntry: (input: EntryInput, options: { submit: boolean; existingId?: string }) => Promise<Entry>;
@@ -648,6 +651,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     syncing,
     lastSyncAt: settings.lastSyncAt ?? null,
     reduceMotion: settings.reduceMotion === '1',
+    hideValues: settings[`hideValues:${user.id}`] === '1',
     hasSampleData: operations.some((o) => sample.SAMPLE_OPERATION_IDS.includes(o.id)),
     visibleFarms,
     contextFarm,
@@ -1655,6 +1659,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       if (next) await runSync();
     },
     setReduceMotion: (next) => setSetting('reduceMotion', next ? '1' : '0'),
+    setHideValues: (next) => setSetting(`hideValues:${user.id}`, next ? '1' : '0'),
     unseenActivity: activity.filter((a) => a.actorId !== user.id && a.at > (settings[`activitySeenAt:${user.id}`] ?? '')).length,
     markActivitySeen: () => setSetting(`activitySeenAt:${user.id}`, nowISO()),
     sync: async () => {

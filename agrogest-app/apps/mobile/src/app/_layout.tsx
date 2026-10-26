@@ -32,6 +32,12 @@ import { font, useIsDark, usePalette } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+/**
+ * Tela aberta direto por link ou notificação (lote, parcela, lançamento) ganha as abas por baixo:
+ * o voltar aparece e leva ao Início. Sem isso, no iPhone a tela ficava sem saída.
+ */
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -133,7 +139,7 @@ function RootStack() {
       {/* Sem conta, a primeira tela é a de boas-vindas. Sem `redirectTo`, o expo-router 58 manda para a
           primeira rota livre na ordem dos arquivos (/entrar). Com conta e link em verificação, segue o padrão. */}
       <Stack.Protected guard={appOpen} redirectTo={signedIn ? undefined : '/boas-vindas'}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: motion ? 'fade' : 'none' }} />
+        <Stack.Screen name="(tabs)" options={{ title: 'Início', headerShown: false, animation: motion ? 'fade' : 'none' }} />
         <Stack.Screen name="comecar" options={{ headerShown: false, gestureEnabled: false, animation: motion ? 'fade' : 'none' }} />
         <Stack.Screen name="contexto"options={{ presentation: 'card', animation: motion ? 'fade' : 'none', animationDuration: 160, title: 'Onde você está' }} />
         <Stack.Screen name="fazenda/index" options={{ title: 'Fazenda' }} />
@@ -147,6 +153,7 @@ function RootStack() {
         <Stack.Screen name="pessoas/convite/[id]" options={{ title: 'Convite' }} />
         <Stack.Screen name="pessoas/editar/[id]" options={{ title: 'Editar pessoa' }} />
         <Stack.Screen name="preferencias" options={{ title: 'Preferências' }} />
+        <Stack.Screen name="ajuda" options={{ title: 'Ajuda e suporte' }} />
         <Stack.Screen name="prototipo" options={{ title: 'Ferramentas do protótipo' }} />
         <Stack.Screen name="animacoes" options={{ title: 'Ilustrações do aplicativo' }} />
         <Stack.Screen name="sincronizacao" options={{ title: 'Sincronização' }} />

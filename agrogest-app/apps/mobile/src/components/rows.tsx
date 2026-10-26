@@ -104,7 +104,7 @@ export function LotRow({ summary }: { summary: LotSummary }) {
           <AppText variant="bodyStrong" style={styles.shrink}>
             Origem {lot.code}
           </AppText>
-          {stale ? <Badge label={`Pesar · ${idle} d`} tone="warning" /> : null}
+          {stale ? <Badge label={`Sem pesar há ${idle} dias`} tone="warning" /> : null}
           {!active ? <Badge label="Encerrado" /> : null}
         </View>
       }

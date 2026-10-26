@@ -1,4 +1,4 @@
-import { formatDate } from './dates';
+import { formatDayMonth } from './dates';
 import { formatNumber, plural } from './format';
 import type { Entry, EntryKind, Pasture, User } from './types';
 
@@ -246,7 +246,7 @@ export function activityDay(at: string, today: string): string {
   const yesterday = new Date(`${today}T12:00:00`);
   yesterday.setDate(yesterday.getDate() - 1);
   if (day === localDay(yesterday.toISOString())) return 'Ontem';
-  return formatDate(day);
+  return formatDayMonth(day, today);
 }
 
 function localDay(at: string): string {

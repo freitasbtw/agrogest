@@ -1,20 +1,29 @@
 import { router } from 'expo-router';
 
 import { Text } from '@/components/gluestack/text';
+import { useNotifications } from '@/components/notifications';
 import { EntryRow } from '@/components/rows';
 import { SyncBar } from '@/components/sync-bar';
 import { Group, ListRow, Section } from '@/components/ui/layout';
+import type { IconName } from '@/components/ui/text';
 import type { Tone } from '@/theme';
 import { useApp } from '@/state/app-state';
 
-/** Só o que pede ação agora. Sem nada pendente, o bloco não aparece. */
+/**
+ * Só o que pede ação agora, com os mesmos itens do sino (a soma das linhas é o número dele).
+ * Sem nada pendente, o bloco não aparece.
+ */
 export function AttentionRows() {
   const app = useApp();
-  const { toApprove, conflicts, drafts, unsent, intents } = app.counts;
-  const rows: { key: string; title: string; count: number; tone: Tone; icon: 'checkbox-multiple-blank-outline' | 'alert-outline' | 'file-document-edit-outline' }[] = [
-    { key: 'aprovar', title: 'Para você aprovar', count: toApprove, tone: 'accent', icon: 'checkbox-multiple-blank-outline' },
-    { key: 'conflitos', title: 'Conflitos para revisar', count: conflicts, tone: 'conflict', icon: 'alert-outline' },
-    { key: 'rascunhos', title: 'Rascunhos', count: drafts, tone: 'neutral', icon: 'file-document-edit-outline' },
+  const pending = useNotifications();
+  const { unsent, intents } = app.counts;
+  const rows: { key: string; title: string; count: number; tone: Tone; icon: IconName; filtro: 'voce' | 'convites' }[] = [
+    { key: 'convites', title: 'Convites para responder', count: pending.invites.length, tone: 'accent', icon: 'email-outline', filtro: 'convites' },
+    { key: 'aprovar', title: 'Para você aprovar', count: pending.toApprove.length, tone: 'accent', icon: 'checkbox-multiple-blank-outline', filtro: 'voce' },
+    { key: 'conflitos', title: 'Conflitos para revisar', count: pending.conflicts.length, tone: 'conflict', icon: 'alert-outline', filtro: 'voce' },
+    { key: 'compras', title: 'Compras sem pagamento informado', count: pending.purchases.length, tone: 'warning', icon: 'cash-clock', filtro: 'voce' },
+    { key: 'recusados', title: 'Recusados para corrigir', count: pending.rejected.length, tone: 'danger', icon: 'close-circle-outline', filtro: 'voce' },
+    { key: 'rascunhos', title: 'Rascunhos', count: pending.drafts.length, tone: 'neutral', icon: 'file-document-edit-outline', filtro: 'voce' },
   ];
   const visible = rows.filter((r) => r.count > 0);
   const queue = unsent + intents > 0 || !app.online;
@@ -33,7 +42,7 @@ export function AttentionRows() {
               right={
                 <Text className="font-semibold tabular-nums">{row.count}</Text>
               }
-              onPress={() => router.navigate({ pathname: '/atividade', params: { filtro: 'voce' } })}
+              onPress={() => router.navigate({ pathname: '/atividade', params: { filtro: row.filtro } })}
             />
           ))}
         </Group>
