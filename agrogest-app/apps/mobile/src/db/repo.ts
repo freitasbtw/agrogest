@@ -3,6 +3,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { ActivityItem } from '@/domain/activity';
 import type {
   Budget,
+  CostCenter,
+  CostClassification,
   Counterparty,
   Entry,
   Farm,
@@ -25,6 +27,8 @@ import type {
 
 /** Documentos financeiros guardados como JSON em `finance_docs`, pelo tipo. */
 export interface FinanceDocs {
+  costCenters: CostCenter[];
+  costClassifications: CostClassification[];
   movements: Movement[];
   financings: Financing[];
   renegotiations: Renegotiation[];
@@ -33,7 +37,7 @@ export interface FinanceDocs {
   titles: ImportedTitle[];
 }
 
-export const FINANCE_DOC_KINDS = ['movements', 'financings', 'renegotiations', 'recurrences', 'budgets', 'titles'] as const;
+export const FINANCE_DOC_KINDS = ['movements', 'financings', 'renegotiations', 'recurrences', 'budgets', 'titles', 'costCenters', 'costClassifications'] as const;
 export type FinanceDocKind = (typeof FINANCE_DOC_KINDS)[number];
 
 export interface Snapshot extends FinanceDocs {

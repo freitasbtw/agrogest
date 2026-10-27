@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CostClassificationPanel } from '@/components/cost-classification';
 import { EntryDetails } from '@/components/entry-details';
 import { EntryStatusText, HISTORY_LABEL, KIND_META, statusMeta } from '@/components/status';
 import { Button, Note } from '@/components/ui/controls';
@@ -161,6 +162,7 @@ export default function LancamentoScreen() {
       <FadeIn index={1}>
         <View style={styles.gap}>
           <EntryDetails entry={entry} />
+          {entry.kind === 'despesa' || entry.kind === 'nota_fiscal' ? <CostClassificationPanel key={entry.id} entry={entry} /> : null}
         </View>
       </FadeIn>
 

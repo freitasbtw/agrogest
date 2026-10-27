@@ -497,3 +497,28 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 | 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00) | 0.1.0 | Proposta inicial de modos de experiência, arquitetura de navegação, wireframes, animações e critérios de UX, com base no levantamento com o produtor | **Proposto** |
 
 > **Nota sobre auditoria:** timestamps deste documento registram o momento em que a decisão foi documentada. A história exata de edições também fica no Git. Não inventar horário para requisitos discutidos antes do início deste registro estruturado.
+
+## Centros de custo: fluxo implementado em 27/10/2026
+
+Em **Financeiro > Cadastros > Centros de custo** (`/financeiro/centros`), o sócio cria
+agrupamentos (ex.: Hidráulica) e centros (ex.: Roda d’água). Tocar um item permite renomear
+ou inativar; o agrupamento fica fixo, conforme as [regras do produto](REQUISITOS_PRODUTO.md#centros-de-custo-e-finalidades-issue-48).
+O cadastro respeita a operação da fazenda e permite escolhê-la quando o contexto inclui várias.
+
+Despesa, revisão de nota e recorrência apresentam **Centro de custo / finalidade**, com
+**Sem centro de custo** como opção e atalho ao cadastro. Trocar a fazenda para outra operação
+limpa a seleção. Modelos recorrentes preenchem a finalidade da despesa gerada; se estiver
+inativa, é preciso escolher outra ou remover a classificação antes de registrar.
+
+Em **Financeiro > Relatórios > Resultados > Gastos**, escolha Competência ou Pagamentos
+(caixa), abra os filtros de datas, categoria e centro/agrupamento e mantenha a fazenda no
+contexto do relatório. Consulte centros individuais, agrupamentos ou Categoria × centro;
+**Apropriação por lote** mantém a dimensão anterior. A lista detalha os mesmos lançamentos,
+abre suas fichas e exporta os dados filtrados em CSV. O detalhamento mostra até 30 linhas
+por página; totais e CSV usam todos os registros filtrados. Os valores anteriores usam o mesmo
+filtro e o intervalo imediatamente anterior de igual duração.
+
+Na ficha de uma despesa/nota aprovada, **Classificação gerencial** permite corrigir a finalidade
+com motivo e consultar a trilha de autor, momento, anterior e novo. A confirmação é
+**Salvar classificação**, sem recriar a despesa ou registrar outro pagamento. Funcionários
+não recebem cadastro/classificações nem a ação gerencial.

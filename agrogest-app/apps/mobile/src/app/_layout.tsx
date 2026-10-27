@@ -184,6 +184,7 @@ function RootStack() {
         <Stack.Screen name="financeiro/conta/[id]" options={{ title: 'Extrato' }} />
         <Stack.Screen name="financeiro/conta/editar" options={{ ...modal, title: 'Conta' }} />
         <Stack.Screen name="financeiro/cadastros" options={{ title: 'Cadastros' }} />
+        <Stack.Screen name="financeiro/centros" options={{ title: 'Centros de custo' }} />
         <Stack.Screen name="financeiro/categorias" options={{ title: 'Plano de contas' }} />
         <Stack.Screen name="financeiro/contatos" options={{ title: 'Fornecedores e clientes' }} />
         <Stack.Screen name="financeiro/contato" options={{ ...modal, title: 'Contato' }} />

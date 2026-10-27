@@ -547,3 +547,40 @@ O Git registra o histórico técnico de commits; este quadro registra **decisõe
 - [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md) — arquitetura de informação, modos de interface, fluxos, wireframes textuais e critérios de UX.
 - [ARQUITETURA_TECNICA.md](./ARQUITETURA_TECNICA.md) — ADR-001, stack tecnológica, operação offline, sincronização, segurança, POC e implementação.
 - [IA_DOCUMENTOS_FISCAIS.md](./IA_DOCUMENTOS_FISCAIS.md) — upload PDF/foto, extração, revisão, aprovação, deduplicação, privacidade e critérios de aceite.
+
+## Centros de custo e finalidades (issue #48)
+
+Implementado em 27/10/2026 no aplicativo atual. Complementa as regras financeiras existentes:
+
+- Categoria responde **com o que** se gastou; centro/finalidade responde **onde** foi aplicado.
+  Cada despesa ou nota tem um centro opcional, independente de fazenda, lote e rateio.
+  Não há divisão do lançamento entre centros nem hierarquia adicional de subcategorias.
+- Sócios cadastram, renomeiam e inativam centros e agrupamentos da operação. Um agrupamento
+  contém centros em um único nível e não recebe lançamentos diretamente. O vínculo do centro
+  ao agrupamento e seu tipo são imutáveis; outra estrutura exige novo cadastro, evitando
+  deslocar silenciosamente despesas antigas. Renomear atualiza o rótulo nas consultas.
+- Inativar um centro ou seu agrupamento impede novos usos, inclusive em despesas originadas
+  de recorrências. As referências antigas continuam consultáveis; os campos opcionais ausentes
+  são apresentados como **Sem centro de custo**. Não se apagam centros usados.
+- Despesas manuais, compras para estoque, notas fiscais e modelos de recorrência admitem a
+  finalidade. A importação real de NF continua planejada conforme o contrato fiscal vigente;
+  adicionar classificação não habilita extração ou envio real de NF.
+- Sócio pode reclassificar uma despesa/nota aprovada com motivo obrigatório. A auditoria mantém
+  autor, momento, centro anterior e novo. Essa ação não reabre aprovação nem altera valor,
+  data de ocorrência, parcelas, rateio, estoque, baixas ou versão financeira do lançamento.
+- Relatórios combinam período, fazenda, categoria e centro/agrupamento. Oferecem categoria,
+  centro individual, agrupamento, categoria × centro, fornecedor e apropriação por lote,
+  comparação com intervalo anterior de igual duração e detalhamento dos lançamentos.
+  A denominação antiga de lote/Geral como centro de custo passa a ser **apropriação por lote**.
+- Competência usa o valor integral pela ocorrência da compra/serviço aprovado. Pagamentos
+  (caixa) usa apenas as baixas válidas no período, inclusive parciais e parceladas, com juros,
+  multa e desconto distribuídos proporcionalmente em centavos. Preserva a origem nas
+  renegociações. Inclui pagamentos por sócio e cartão; fatura/reembolso não repetem a despesa.
+  Esta visão de gastos pagos é distinta do fluxo de contas bancárias existente.
+- Centro e agrupamento são alternativas de agregação: o consolidado não soma pai e filhos.
+  Os totais de categoria, finalidade e lote também não se somam entre si. No exemplo da issue:
+  Roda d’água R$ 650, Reforma de pastagens R$ 400 e Mão de obra R$ 700, sobre R$ 1.050 únicos.
+- Dados e ações gerenciais são exclusivos de sócios vinculados à operação, também no modo
+  local. IDs de outra operação são recusados; edição concorrente exige a revisão anterior.
+
+Contrato e aplicação do banco: [Supabase](SUPABASE.md#centros-de-custo-issue-48).

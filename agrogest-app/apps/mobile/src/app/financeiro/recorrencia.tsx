@@ -10,6 +10,7 @@ import { EmptyState, Screen } from '@/components/ui/layout';
 import { haptics } from '@/components/ui/motion';
 import { EXPENSE_NATURES, STOCK_CATEGORY_ID } from '@/domain/finance';
 import { recurrenceErrors, type RecurrenceInput } from '@/domain/treasury';
+import { CostCenterField } from '@/components/cost-center-field';
 import { useApp } from '@/state/app-state';
 import { space } from '@/theme';
 
@@ -31,6 +32,7 @@ export default function RecorrenciaScreen() {
     farmId: current?.farmId ?? app.scopedFarms.find((f) => f.operationId === operationId)?.id ?? app.defaultFarmId,
     title: current?.title ?? '',
     categoryId: current?.categoryId ?? 'cat-administrativas',
+    costCenterId: current?.costCenterId ?? null,
     counterparty: current?.counterparty ?? '',
     counterpartyId: current?.counterpartyId ?? null,
     cents: current?.cents ?? 0,
@@ -89,6 +91,7 @@ export default function RecorrenciaScreen() {
           ))}
         </ChipWrap>
       </FormField>
+      <CostCenterField operationId={operationId} value={input.costCenterId ?? null} onChange={(costCenterId) => set({ costCenterId })} />
       <FarmPicker value={input.farmId} onChange={(farmId) => set({ farmId })} />
       <CounterpartyField
         operationId={operationId}

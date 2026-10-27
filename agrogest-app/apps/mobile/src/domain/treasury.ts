@@ -107,7 +107,7 @@ export function recurrenceOccurrences(recurrences: Recurrence[], entries: Entry[
 
 export type RecurrenceInput = Pick<
   Recurrence,
-  'farmId' | 'title' | 'categoryId' | 'counterparty' | 'counterpartyId' | 'cents' | 'dayOfMonth' | 'startMonth' | 'endMonth' | 'active'
+  'costCenterId' | 'farmId' | 'title' | 'categoryId' | 'counterparty' | 'counterpartyId' | 'cents' | 'dayOfMonth' | 'startMonth' | 'endMonth' | 'active'
 >;
 
 export function recurrenceErrors(input: RecurrenceInput, categories: LedgerCategory[]): string | null {

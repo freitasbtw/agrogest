@@ -24,6 +24,7 @@ import { categoryOf, EXPENSE_NATURES, STOCK_CATEGORY_ID } from '@/domain/finance
 import { formatCents, plural } from '@/domain/format';
 import { formatQty } from '@/domain/stock';
 import type { Entry, Installment, NfDestination } from '@/domain/types';
+import { CostCenterField } from '@/components/cost-center-field';
 import { useApp } from '@/state/app-state';
 import { radius, space, usePalette } from '@/theme';
 
@@ -71,6 +72,7 @@ export default function DespesaScreen() {
   const [categoryId, setCategoryId] = useState<string | null>(() =>
     initial ? (categoryOf(initial.payload, app.categories)?.id ?? null) : (template?.categoryId ?? null),
   );
+  const [costCenterId, setCostCenterId] = useState<string | null>(initial?.payload.costCenterId ?? template?.costCenterId ?? null);
   const [amountCents, setAmountCents] = useState(initial?.amountCents ?? template?.cents ?? 0);
   const [description, setDescription] = useState(
     initial?.payload.description ?? (template && params.mes ? `${template.title} · ${params.mes.slice(5, 7)}/${params.mes.slice(0, 4)}` : ''),
@@ -173,6 +175,7 @@ export default function DespesaScreen() {
           payload: {
             category: category.name,
             categoryId: category.id,
+            costCenterId,
             description: description.trim(),
             supplier: supplier.trim(),
             counterpartyId,
@@ -242,6 +245,7 @@ export default function DespesaScreen() {
         />
       </FadeIn>
 
+      {farm ? <CostCenterField operationId={farm.operationId} value={costCenterId} onChange={setCostCenterId} /> : null}
       <FadeIn index={1}>
         {stock ? (
           <Note icon="silo">O valor entra no estoque e vira conta a pagar. Os lotes recebem o custo quando você apontar o consumo.</Note>
@@ -324,6 +328,7 @@ export default function DespesaScreen() {
             value={farmId}
             onChange={(id) => {
               setFarmId(id);
+              if (app.farm(id)?.operationId !== farm?.operationId) setCostCenterId(null);
               setAlloc(initialAllocationState(activeLots(id)));
               setCounterpartyId(null);
             }}

@@ -213,3 +213,47 @@ Para o funcionário, `workspace()` (anterior em `private.workspace_before_stock`
 Hoje cada fazenda criada pelo app tem a própria operação; a transferência entre fazendas fica disponível quando uma operação tiver mais de uma fazenda (o modelo e os testes já cobrem esse caso).
 
 Testes: `npm run test:database` (113) com `tests/finance.test.mjs`, `tests/stock.test.mjs`, `tests/finance-database.test.mjs` e `tests/stock-database.test.mjs`, além da migração SQLite v10 → v11 em `tests/database.test.mjs`. **As duas migrações foram aplicadas no projeto remoto `aomkvgosqgfuhzllnmic` em 21/10/2026**, com autorização do usuário. Os arquivos usam as versões registradas pelo Supabase: `20261021093550` (financeiro) e `20261021093555` (estoque). Os 113 testes passaram; histórico, RLS e ausência de grants diretos conferidos. Teste SQL remoto com papel `authenticated` e identidade de sócio validou workspace, criação de conta, plano de compra do lote original já transferido e baixa efetivada, dentro de transação integralmente desfeita. Conferência posterior preservou os dois lotes e seus dados; nenhum plano ou pagamento real foi criado. Advisors sem novos avisos de segurança (permanece o aviso anterior de proteção contra senhas vazadas desabilitada); índices ainda sem uso aparecem como informação. Login e interface em aparelho físico não foram testados nesta aplicação. Nunca aplicar no legado/Noude.
+
+## Centros de custo (issue #48)
+
+Migration do aplicativo atual: `20261027155902_cost_centers.sql`. Ambiente de destino:
+**AgroGest `aomkvgosqgfuhzllnmic`**, nunca legado/Noude. A aplicação remota exige autorização;
+o arquivo no Git e testes locais não comprovam implantação remota.
+
+Implementa `private.cost_centers` e `private.cost_classifications`, com RLS ativo, índice
+único de nome por operação e sem acesso direto para `anon`/`authenticated`. Mantém o contrato
+público das duas RPCs e envolve as funções privadas anteriores, com `search_path` vazio e
+execução das camadas antigas revogada. Novos comandos:
+
+- `save_cost_center`: `id`, `operationId`, `name`, `parentId`, `isGroup`, `active`, `previous`.
+  Revalida sócio, agrupamento ativo da mesma operação, nome e revisão anterior. Tipo e vínculo
+  ao grupo ficam fixos. A resposta tem revisão numérica `version`, criada/incrementada no servidor.
+- `classify_cost`: `id` do lançamento, `operationId`, `costCenterId` ou null, `reason`, `previous`.
+  Sócio da operação, despesa/nota aprovada, centro ativo válido e revisão anterior são obrigatórios.
+  O documento separado guarda `version`, centro atual e `history` com `at`, `by`, `from`, `to`,
+  `reason`; autor e momento vêm do servidor. Não altera `private.entries` nem pagamentos.
+- `save_entry` valida `payload.costCenterId` em despesa/nota quando presente; `save_recurrence`
+  valida e preserva `costCenterId`, inclusive na atualização e leitura do modelo.
+
+`agrogest_workspace` acrescenta `costCenters` e `costClassifications` somente para operações
+em que a conta é sócia. No SQLite, as coleções usam `finance_docs` existente (v14), chegam
+pelo snapshot e são limpas na revogação/demotion junto aos demais dados financeiros.
+A fila existente mantém atomicidade, ordem e replay pelo ID de comando, inclusive offline.
+Revisões numéricas permitem encadear edições offline sem comparar timestamps de máquinas diferentes.
+
+Validação local: `tests/cost-centers.test.mjs` (agregação, caixa, histórico e acesso),
+`tests/cost-centers-database.test.mjs` (migrations executadas em PostgreSQL/PGlite, permissões,
+replay, concorrência, auditoria e recorrências) e `tests/sync-services.test.mjs` (SQLite,
+fila com falha/retry, roundtrip de snapshot e remoção do acesso). Não substitui login,
+sincronização hospedada ou teste em aparelho físico.
+
+Aplicada com autorização no projeto `agrogest-app` em 27/10/2026, na versão remota
+`20261027155902` (o arquivo foi alinhado ao registro do servidor). Conferidos histórico,
+RLS e ausência de grants diretos. Teste remoto sob papel `authenticated` validou cadastro,
+classificação, replay idempotente, auditoria e leitura do workspace em transação integralmente
+desfeita. Hashes das linhas financeiras/pagamentos permaneceram iguais; as fixtures não
+persistiram. As contagens existentes de uma despesa, dois pagamentos e duas operações foram
+preservadas. Advisors sem novos WARN/ERROR: permanece o aviso anterior de proteção contra
+senhas vazadas desabilitada; há duas informações de RLS sem policy nas tabelas privadas,
+intencionalmente sem grants e acessadas apenas pelas RPCs que revalidam o vínculo.
+Isso comprova o contrato SQL hospedado, sem substituir teste de login/UI em aparelho físico.

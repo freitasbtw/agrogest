@@ -48,6 +48,8 @@ export function selectWorkspace(snapshot: Snapshot, userId: string, cloudEnabled
   );
   const categories = [...DEFAULT_CATEGORIES, ...snapshot.categories.filter((c) => c.operationId && visibleOperationIds.has(c.operationId))];
   const financeOnly = <T extends { operationId: string }>(rows: T[]) => rows.filter((x) => financeOperationIds.has(x.operationId));
+  const costCenters = financeOnly(snapshot.costCenters ?? []);
+  const costClassifications = financeOnly(snapshot.costClassifications ?? []);
   const accounts = financeOnly(snapshot.accounts);
   const payments = financeOnly(snapshot.payments);
   const counterparties = financeOnly(snapshot.counterparties);
@@ -111,6 +113,8 @@ export function selectWorkspace(snapshot: Snapshot, userId: string, cloudEnabled
     visibleLots,
     financeOperationIds,
     categories,
+    costCenters,
+    costClassifications,
     accounts,
     payments,
     counterparties,

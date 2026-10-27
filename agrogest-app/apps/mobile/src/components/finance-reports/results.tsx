@@ -15,12 +15,10 @@ import {
   buildDre,
   GROUP_LABEL,
   presetPeriod,
-  previousPeriod,
   resultToCashBridge,
-  spending,
   type AgingBucket,
-  type SpendingDimension,
 } from '@/domain/reports';
+import { SpendingReport } from './spending';
 import { sharePdf, shareTextFile } from '@/services/file-export';
 import { useApp } from '@/state/app-state';
 import { space } from '@/theme';
@@ -45,7 +43,6 @@ export function ResultsReport() {
   const app = useApp();
   const [tab, setTab] = useState<Tab>('dre');
   const [range, setRange] = useState<Range>('ano');
-  const [dimension, setDimension] = useState<SpendingDimension>('categoria');
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const book = app.financeBook();
@@ -186,47 +183,7 @@ export function ResultsReport() {
           })()
         : null}
 
-      {tab === 'gastos'
-        ? (() => {
-            const rows = spending(book, period, dimension);
-            const prev = previousPeriod(period);
-            return (
-              <>
-                <ChipRow>
-                  {(
-                    [
-                      ['categoria', 'Por categoria'],
-                      ['fornecedor', 'Por fornecedor'],
-                      ['centro', 'Por centro de custo'],
-                    ] as [SpendingDimension, string][]
-                  ).map(([value, label]) => (
-                    <Chip key={value} label={label} selected={dimension === value} onPress={() => setDimension(value)} />
-                  ))}
-                </ChipRow>
-                {rows.length === 0 ? (
-                  <AppText variant="caption" tone="muted">Nenhuma despesa aprovada no período.</AppText>
-                ) : (
-                  <Card>
-                    {rows.map((r) => {
-                      const change = r.previousCents > 0 ? Math.round(((r.cents - r.previousCents) / r.previousCents) * 100) : null;
-                      return (
-                        <KV
-                          key={r.key}
-                          label={r.label}
-                          value={formatCents(r.cents)}
-                          hint={`antes ${formatCents(r.previousCents)}${change !== null ? ` · ${change >= 0 ? '+' : ''}${change}%` : ''}`}
-                        />
-                      );
-                    })}
-                    <Divider />
-                    <KV label="Total" value={formatCents(rows.reduce((acc, r) => acc + r.cents, 0))} strong hint={`antes ${formatCents(rows.reduce((acc, r) => acc + r.previousCents, 0))}`} />
-                  </Card>
-                )}
-                <AppText variant="caption" tone="faint">{`Comparado com ${formatDate(prev.from)} a ${formatDate(prev.to)}. Despesas pela competência, inclusive compras para o estoque e investimentos.`}</AppText>
-              </>
-            );
-          })()
-        : null}
+      {tab === 'gastos' ? <SpendingReport book={book} period={period} /> : null}
 
       <Section title="Exportar">
         <View style={styles.buttons}>

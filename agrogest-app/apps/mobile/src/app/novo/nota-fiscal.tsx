@@ -25,6 +25,7 @@ import { formatCents } from '@/domain/format';
 import { SUPPLY_UNITS } from '@/domain/stock';
 import type { Entry, NfDestination, NfExtraction, NfField, NotaFiscalPayload } from '@/domain/types';
 import { extractInvoice, suggestedInstallments } from '@/services/nf-extraction';
+import { CostCenterField } from '@/components/cost-center-field';
 import { useApp } from '@/state/app-state';
 import { radius, space, usePalette } from '@/theme';
 
@@ -82,6 +83,7 @@ export default function NotaFiscalScreen() {
   const [edited, setEdited] = useState<NfField[]>(draft?.payload.edited ?? []);
   const [installmentsOk, setInstallmentsOk] = useState(draft?.payload.stage === 'revisada');
   const [farmId, setFarmId] = useState<string | null>(confirmedFarm);
+  const [costCenterId, setCostCenterId] = useState<string | null>(draft?.payload.costCenterId ?? null);
   const [destination, setDestination] = useState<NfDestination>(draft?.payload.destination ?? 'estoque');
   const [alloc, setAlloc] = useState<AllocationState>(() =>
     initialAllocationState(lotsOf(confirmedFarm), draft?.payload.allocations, draft?.payload.criterion),
@@ -288,6 +290,7 @@ export default function NotaFiscalScreen() {
           extraction: { ...extraction, supplier: supplier.trim(), number: number.trim(), issuedAt, totalCents },
           edited,
           destination,
+          costCenterId,
           installments,
           criterion: alloc.criterion,
           allocations: destination === 'despesa' ? allocation.allocations : [],
@@ -410,6 +413,7 @@ export default function NotaFiscalScreen() {
                 selected={farmId === f.id}
                 onPress={() => {
                   setFarmId(f.id);
+                  if (f.operationId !== farm?.operationId) setCostCenterId(null);
                   setAlloc(initialAllocationState(lotsOf(f.id)));
                 }}
               />
@@ -422,6 +426,7 @@ export default function NotaFiscalScreen() {
           ) : null}
         </Section>
 
+        {farm ? <CostCenterField operationId={farm.operationId} value={costCenterId} onChange={setCostCenterId} /> : null}
         <Section title="Destino">
           <Group>
             <ListRow

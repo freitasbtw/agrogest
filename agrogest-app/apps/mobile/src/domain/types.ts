@@ -191,6 +191,27 @@ export type CategoryNature =
   | 'imposto';
 
 /** Categoria do plano de contas. As padrão têm `operationId` nulo e servem a todas as operações. */
+export interface CostCenter {
+  version: number;
+  id: string;
+  operationId: string;
+  name: string;
+  /** One level: groups contain centers. Membership is immutable to preserve history. */
+  parentId: string | null;
+  isGroup: boolean;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface CostClassification {
+  version: number;
+  /** Same ID as the expense; a separate managerial record, never a financial rewrite. */
+  id: string;
+  operationId: string;
+  costCenterId: string | null;
+  history: { at: string; by: string; from: string | null; to: string | null; reason: string }[];
+}
+
 export interface LedgerCategory {
   id: string;
   operationId: string | null;
@@ -399,6 +420,7 @@ export interface Renegotiation {
 
 /** Despesa recorrente (salário, energia, aluguel de pasto): gera as parcelas previstas de cada mês. */
 export interface Recurrence {
+  costCenterId?: string | null;
   id: string;
   operationId: string;
   farmId: string;
@@ -455,6 +477,7 @@ export interface PesagemPayload {
 }
 
 export interface DespesaPayload {
+  costCenterId?: string | null;
   category: string;
   description: string;
   supplier: string;
@@ -571,6 +594,7 @@ export interface NfExtraction {
 export type NfDestination = 'estoque' | 'despesa';
 
 export interface NotaFiscalPayload {
+  costCenterId?: string | null;
   stage: 'aguardando_conexao' | 'pronta_para_revisao' | 'revisada';
   fileName: string;
   fileKind: 'imagem' | 'pdf' | 'exemplo';

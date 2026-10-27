@@ -54,6 +54,7 @@ export default function CadastrosScreen() {
               subtitle="Categorias de receita e despesa"
               onPress={() => router.push('/financeiro/categorias')}
             />
+            <ListRow icon="file-tree-outline" title="Centros de custo" subtitle="Finalidades e agrupamentos" onPress={() => router.push('/financeiro/centros')} />
             <ListRow
               icon="calendar-sync-outline"
               title="Despesas recorrentes"

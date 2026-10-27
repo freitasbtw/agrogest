@@ -67,6 +67,35 @@ function workspace(users = []) {
   return { users, operations: [], memberships: [], farms: [], lots: [], entries: [], invites: [] };
 }
 
+test('cost centers and historical classification survive queue retry and snapshot roundtrip without rewriting expenses', async (t) => {
+  const db = await database(t);
+  cloud.account = 'account'; cloud.calls = [];
+  const center = { id: 'center', operationId: 'op', name: 'Roda', parentId: null, isGroup: false, active: true, version: 1 };
+  const classified = { id: 'entry', operationId: 'op', costCenterId: 'center', version: 1,
+    history: [{ at: '2026-10-27T12:00:00Z', by: 'account', from: null, to: 'center', reason: 'Histórico' }] };
+  await repo.saveDoc(db, 'costCenters', center);
+  await repo.saveDoc(db, 'costClassifications', classified);
+  const first = await enqueue(db, 'save_cost_center', { ...center, previous: null });
+  const second = await enqueue(db, 'classify_cost', { id: 'entry', operationId: 'op', costCenterId: 'center', reason: 'Histórico', previous: null });
+  let fail = true;
+  cloud.reply = async (kind, args) => {
+    if (kind === 'agrogest_workspace') return { data: { ...workspace(), costCenters: [center], costClassifications: [classified] }, error: null };
+    if (fail) { fail = false; return { error: { code: 'network', message: 'offline' }, data: null }; }
+    return { data: args.kind === 'save_cost_center' ? center : classified, error: null };
+  };
+  assert.equal((await syncCloud(db, 'account')).pending, 2);
+  assert.equal((await repo.loadSnapshot(db)).costClassifications[0].costCenterId, 'center');
+  assert.equal((await syncCloud(db, 'account')).pending, 0);
+  assert.deepEqual(cloud.calls.filter((c) => c.kind === 'agrogest_command').map((c) => c.payload.command_id), [first, first, second]);
+  const snapshot = await repo.loadSnapshot(db);
+  assert.deepEqual(snapshot.costCenters, [center]);
+  assert.deepEqual(snapshot.costClassifications, [classified]);
+  assert.deepEqual(snapshot.entries, []);
+  await repo.refreshOperationAccess(db, workspace(), 'op');
+  assert.deepEqual((await repo.loadSnapshot(db)).costClassifications, []);
+  assert.deepEqual((await repo.loadSnapshot(db)).costCenters, []);
+});
+
 function deferred() {
   let resolve;
   const promise = new Promise((done) => { resolve = done; });

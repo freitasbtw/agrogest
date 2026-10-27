@@ -57,8 +57,11 @@ import {
   type PastureInput,
   type PastureReportResult,
 } from '@/domain/pasture';
+import { assertCostCenter, validateCostCenter } from '@/domain/cost-centers';
 import type {
   Budget,
+  CostCenter,
+  CostClassification,
   CategoryNature,
   Counterparty,
   Decision,
@@ -196,6 +199,10 @@ interface AppContextValue {
   invites: Invite[];
   /** Plano de contas: padrão + criadas nas operações visíveis. */
   categories: LedgerCategory[];
+  costCenters: CostCenter[];
+  costClassifications: CostClassification[];
+  saveCostCenter: (input: Omit<CostCenter, 'id' | 'createdAt' | 'version'>, id?: string) => Promise<void>;
+  classifyCost: (entryId: string, costCenterId: string | null, reason: string) => Promise<void>;
   /** Financeiro das operações em que o usuário é sócio (vazio para funcionário). */
   accounts: FinancialAccount[];
   counterparties: Counterparty[];
@@ -485,6 +492,8 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     visibleLots,
     financeOperationIds,
     categories,
+    costCenters,
+    costClassifications,
     accounts,
     payments,
     counterparties,
@@ -678,6 +687,8 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     canManagePastures,
     invites: invites.filter((i) => visibleOperationIds.has(i.operationId) || (cloudEnabled && i.contact === account?.email)),
     categories,
+    costCenters,
+    costClassifications,
     accounts,
     counterparties,
     payments,
@@ -712,6 +723,8 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
           .map((l) => summarize(l.id))
           .filter((s): s is LotSummary => s !== undefined),
         categories,
+        costCenters: costCenters.filter((c) => ops.has(c.operationId)),
+        costClassifications: costClassifications.filter((c) => ops.has(c.operationId)),
         accounts: accounts.filter((a) => ops.has(a.operationId)),
         payments: payments.filter((x) => ops.has(x.operationId)),
         movements: movements.filter((m) => ops.has(m.operationId)),
@@ -863,6 +876,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     },
     saveRecurrence: async (operationId, input, id) => {
       requirePartner(operationId, 'cadastrar despesas recorrentes');
+      assertCostCenter(costCenters, operationId, input.costCenterId);
       const clean: RecurrenceInput = { ...input, title: input.title.trim().replace(/\s+/g, ' '), counterparty: input.counterparty.trim() };
       const failure = recurrenceErrors(clean, categories.filter((c) => c.operationId === null || c.operationId === operationId));
       if (failure) throw new Error(failure);
@@ -872,7 +886,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       const saved: Recurrence = { ...clean, id: current?.id ?? randomUUID(), operationId, createdAt: current?.createdAt ?? nowISO() };
       if (cloudEnabled) {
         const fields = (r: RecurrenceInput) => ({ title: r.title, categoryId: r.categoryId, counterparty: r.counterparty, counterpartyId: r.counterpartyId,
-          cents: r.cents, dayOfMonth: r.dayOfMonth, startMonth: r.startMonth, endMonth: r.endMonth, active: r.active, farmId: r.farmId });
+          cents: r.cents, dayOfMonth: r.dayOfMonth, startMonth: r.startMonth, endMonth: r.endMonth, active: r.active, farmId: r.farmId, ...(r.costCenterId !== undefined ? { costCenterId: r.costCenterId } : {}) });
         await persistCloud('save_recurrence', { id: saved.id, operationId, ...fields(saved), ...(current ? { previous: fields(current) } : {}) },
           () => repo.saveDoc(db, 'recurrences', saved));
         return saved;
@@ -1445,6 +1459,39 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await repo.saveAccount(db, next);
       await reload();
     },
+    saveCostCenter: async (input, id) => {
+      requirePartner(input.operationId, 'cadastrar centros de custo');
+      const current = id ? costCenters.find((c) => c.id === id) : undefined;
+      if (id && (!current || current.operationId !== input.operationId)) throw new Error('Centro de outra operação.');
+      const center: CostCenter = { ...input, version: (current?.version ?? 0) + 1, name: input.name.trim().replace(/\s+/g, ' '), id: id ?? randomUUID(), createdAt: current?.createdAt ?? nowISO() };
+      validateCostCenter(center, costCenters, current);
+      if (cloudEnabled) {
+        await persistCloud('save_cost_center', { ...center, previous: current ?? null }, () => repo.saveDoc(db, 'costCenters', center));
+      } else {
+        await repo.saveDoc(db, 'costCenters', center);
+        await reload();
+      }
+    },
+    classifyCost: async (entryId, costCenterId, reason) => {
+      const entry = entries.find((e) => e.id === entryId);
+      if (!entry || (entry.kind !== 'despesa' && entry.kind !== 'nota_fiscal') || entry.status !== 'aprovado') throw new Error('Escolha uma despesa aprovada.');
+      requirePartner(entry.operationId, 'classificar o histórico');
+      assertCostCenter(costCenters, entry.operationId, costCenterId);
+      const note = reason.trim();
+      if (!note || note.length > 500) throw new Error('Informe o motivo (até 500 caracteres).');
+      const current = costClassifications.find((c) => c.id === entryId);
+      const from = current ? current.costCenterId : entry.payload.costCenterId ?? null;
+      if (from === costCenterId) return;
+      const doc: CostClassification = { version: (current?.version ?? 0) + 1, id: entryId, operationId: entry.operationId, costCenterId,
+        history: [...(current?.history ?? []), { at: nowISO(), by: user.id, from, to: costCenterId, reason: note }] };
+      if (cloudEnabled) {
+        await persistCloud('classify_cost', { id: entryId, operationId: entry.operationId, costCenterId, reason: note, previous: current ?? null },
+          () => repo.saveDoc(db, 'costClassifications', doc));
+      } else {
+        await repo.saveDoc(db, 'costClassifications', doc);
+        await reload();
+      }
+    },
     createCategory: async (operationId, name, nature) => {
       requirePartner(operationId, 'criar categorias');
       const trimmed = name.trim().replace(/\s+/g, ' ');
@@ -1677,6 +1724,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         : [{ at: now, by: user.id, action: 'criado' as const }];
       if (submit) history.push({ at: now, by: user.id, action: 'enviado' });
       const { kind, payload, operationId, farmId, title, amountCents, occurredAt } = input;
+      if (kind === 'despesa' || kind === 'nota_fiscal') assertCostCenter(costCenters, operationId, payload.costCenterId);
       let entry = {
         id: existing?.id ?? randomUUID(),
         status: submit ? submittedStatus(online) : 'rascunho',

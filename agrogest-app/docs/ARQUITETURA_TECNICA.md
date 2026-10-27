@@ -430,3 +430,26 @@ agrogest/                   # Raiz do repositório
 | 14/10/2026, 07:28 (UTC−03:00) | 1.0.0 | Aprovação da direção React Native + Expo + TypeScript, SQLite local, PostgreSQL/Supabase e API de comandos; mobile primeiro, Next.js futuro; PowerSync condicionado à POC | **Stack-base definida; detalhes condicionais** |
 
 > **Critério de governança:** registrar toda substituição de tecnologia como nova ADR ou revisão versionada, com motivação, trade-offs, testes e data. Não confundir **decisão arquitetural** com software já implementado.
+
+## Dimensão gerencial independente (issue #48, 27/10/2026)
+
+Decisão implementada: um centro opcional por despesa/nota e por modelo de recorrência,
+independente do rateio financeiro por lote. Agrupamentos têm um nível e vínculo imutável.
+As [regras do produto](REQUISITOS_PRODUTO.md#centros-de-custo-e-finalidades-issue-48) descrevem
+competência, gastos pagos e inativação; não se alteram as projeções de saldo e estoque.
+
+`domain/cost-centers.ts` valida cadastros/referências. `domain/reports.ts` produz fatos por
+ocorrência ou item efetivamente baixado e usa `splitCents` para distribuir ajustes sem perder
+centavos. Renegociações conservam a origem gerencial. A agregação escolhe uma dimensão,
+portanto não adiciona o agrupamento como outro fato financeiro.
+
+Reclassificações históricas são documentos separados do lançamento aprovado. Isso preserva
+sua versão, aprovação, ocorrência, payload financeiro e baixas. Centros e classificações usam
+`finance_docs` no SQLite v14, sem recriar tabelas/dados/outbox, e novas coleções no workspace.
+A outbox serializa comandos idempotentes `save_cost_center` e `classify_cost`. Revisões
+numéricas detectam edição concorrente sem depender dos horários do aparelho e do servidor.
+O snapshot autorizado remove essas coleções quando o vínculo financeiro é perdido.
+
+O backend mantém as tabelas no schema privado, com RLS e sem grants diretos. O despachante
+RPC revalida vínculo, revisão e referências da operação antes de gravar, e mantém auditoria.
+[Contrato e migration](SUPABASE.md#centros-de-custo-issue-48).

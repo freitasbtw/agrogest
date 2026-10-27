@@ -1,3 +1,4 @@
+import { splitCents } from './allocation';
 import { saleGrossCents } from './cattle';
 import { addDays, daysBetween } from './dates';
 import {
@@ -16,6 +17,8 @@ import {
 import { isStockPurchase, lotAllocations, type LotSummary } from './lot-metrics';
 import type {
   Budget,
+  CostCenter,
+  CostClassification,
   CategoryNature,
   Entry,
   Financing,
@@ -39,6 +42,8 @@ export interface FinanceBook {
   lots: Lot[];
   lotSummaries: LotSummary[];
   categories: LedgerCategory[];
+  costCenters?: CostCenter[];
+  costClassifications?: CostClassification[];
   accounts: FinancialAccount[];
   payments: Payment[];
   movements: Movement[];
@@ -625,49 +630,117 @@ export interface SpendingRow {
   previousCents: number;
 }
 
-export type SpendingDimension = 'categoria' | 'fornecedor' | 'centro';
+export type SpendingDimension = 'categoria' | 'fornecedor' | 'centro' | 'agrupamento' | 'categoria_centro' | 'lote';
+export interface SpendingFilter {
+  basis?: 'competencia' | 'caixa';
+  categoryId?: string | null;
+  /** Group IDs include their children; empty string selects unclassified entries. */
+  costCenterId?: string | null;
+}
+export interface SpendingDetail {
+  entryId: string;
+  date: string;
+  title: string;
+  cents: number;
+  categoryId: string;
+  category: string;
+  costCenterId: string | null;
+  center: string;
+  groupId: string | null;
+  group: string;
+  paymentId?: string;
+}
 
-/**
- * Gastos do período por competência (despesas e notas aprovadas, inclusive compras para o estoque e
- * investimentos), agrupados por categoria, fornecedor ou centro de custo (lote ou geral da fazenda),
- * comparados com o período anterior de mesmo tamanho.
- */
-export function spending(book: FinanceBook, period: Period, dimension: SpendingDimension): SpendingRow[] {
-  const previous = previousPeriod(period);
+export function entryCostCenter(book: Pick<FinanceBook, 'costClassifications'>, entry: Entry): string | null {
+  const override = book.costClassifications?.find((c) => c.id === entry.id && c.operationId === entry.operationId);
+  return override ? override.costCenterId : (entry.kind === 'despesa' || entry.kind === 'nota_fiscal') ? entry.payload.costCenterId ?? null : null;
+}
+
+/** One fact per expense (competence), or per paid item (cash), never an installment's face value. */
+export function spendingDetails(book: FinanceBook, period: Period, filter: SpendingFilter = {}): SpendingDetail[] {
+  const expenses = book.entries.filter((e): e is Extract<Entry, { kind: 'despesa' | 'nota_fiscal' }> =>
+    e.status === 'aprovado' && (e.kind === 'despesa' || e.kind === 'nota_fiscal') && book.operationIds.has(e.operationId));
+  const byId = new Map(expenses.map((e) => [e.id, e]));
+  const details: SpendingDetail[] = [];
+  const add = (entryId: string, date: string, cents: number, paymentId?: string) => {
+    const entry = byId.get(entryId);
+    if (!entry || !book.farmIds.has(entry.farmId) || !within(date, period)) return;
+    const n = expenseNature(entry, book.categories);
+    const centerId = entryCostCenter(book, entry);
+    const center = book.costCenters?.find((c) => c.id === centerId && c.operationId === entry.operationId);
+    if (filter.categoryId && filter.categoryId !== (n.id ?? n.name)) return;
+    if (filter.costCenterId != null && (filter.costCenterId === '' ? centerId !== null : centerId !== filter.costCenterId && center?.parentId !== filter.costCenterId)) return;
+    const group = book.costCenters?.find((c) => c.id === center?.parentId && c.operationId === entry.operationId);
+    details.push({ entryId, date, title: entry.title, cents, categoryId: n.id ?? n.name, category: n.name,
+      costCenterId: centerId, center: center?.name ?? 'Sem centro de custo', groupId: group?.id ?? null,
+      group: group?.name ?? center?.name ?? 'Sem centro de custo', paymentId });
+  };
+  if (filter.basis !== 'caixa') {
+    for (const e of expenses) add(e.id, e.occurredAt, e.amountCents ?? 0);
+  } else {
+    // A renegotiated obligation retains its original expense distribution, including chains.
+    const origins = (entryId: string, _index: number, seen = new Set<string>()): { entryId: string | null; weight: number }[] => {
+      if (byId.has(entryId)) return [{ entryId, weight: 1 }];
+      if (seen.has(entryId)) return [{ entryId: null, weight: 1 }];
+      const r = book.renegotiations.find((r) => r.id === entryId && book.operationIds.has(r.operationId));
+      if (!r) return [{ entryId: null, weight: 1 }];
+      const next = new Set([...seen, entryId]);
+      return r.items.flatMap((item) => {
+        const view = book.views.find((v) => v.entryId === item.entryId && v.index === item.index);
+        const original = view?.originalCents ?? view?.cents ?? 0;
+        const remaining = Math.max(0, original - item.settledCents);
+        const source = origins(item.entryId, item.index, next);
+        const total = source.reduce((a, s) => a + s.weight, 0);
+        return source.map((s) => ({ entryId: s.entryId, weight: total > 0 ? remaining * s.weight / total : 0 }));
+      });
+    };
+    for (const payment of book.payments) {
+      if (payment.direction !== 'pagar' || !(book.statuses ?? SETTLING).includes(payment.status) ||
+          !book.operationIds.has(payment.operationId) || !within(payment.paidAt, period)) continue;
+      // Includes own-money/card settlements as a paid expense. This differs from bank account cash flow.
+      const extras = payment.interestCents + payment.fineCents - payment.discountCents;
+      const extrasShares = splitCents(Math.abs(extras), payment.items.map((i) => i.cents)).shares;
+      payment.items.forEach((item, i) => {
+        const sources = origins(item.entryId, item.index);
+        // Unrelated obligations stay in the denominator, including inside renegotiation chains.
+        const paid = item.cents + (extras < 0 ? -1 : 1) * extrasShares[i];
+        const shares = splitCents(paid, sources.map((s) => s.weight)).shares;
+        sources.forEach((s, j) => { if (s.entryId) add(s.entryId, payment.paidAt, shares[j], payment.id); });
+      });
+    }
+  }
+  return details.sort((a, b) => b.date.localeCompare(a.date) || a.entryId.localeCompare(b.entryId));
+}
+
+/** Independent views of the same expenses. Parent and child are never added as separate facts. */
+export function spending(book: FinanceBook, period: Period, dimension: SpendingDimension, filter: SpendingFilter = {}): SpendingRow[] {
   const rows = new Map<string, SpendingRow>();
   const add = (key: string, label: string, cents: number, current: boolean) => {
     const row = rows.get(key) ?? { key, label, cents: 0, previousCents: 0 };
-    if (current) row.cents += cents;
-    else row.previousCents += cents;
+    if (current) row.cents += cents; else row.previousCents += cents;
     rows.set(key, row);
   };
-  for (const entry of book.entries) {
-    if (entry.status !== 'aprovado' || (entry.kind !== 'despesa' && entry.kind !== 'nota_fiscal')) continue;
-    if (!book.farmIds.has(entry.farmId) || !book.operationIds.has(entry.operationId)) continue;
-    const current = within(entry.occurredAt, period);
-    if (!current && !within(entry.occurredAt, previous)) continue;
-    const cents = entry.amountCents ?? 0;
-    if (dimension === 'categoria') {
-      const n = expenseNature(entry, book.categories);
-      add(n.id ?? n.name, n.name, cents, current);
-    } else if (dimension === 'fornecedor') {
-      const name = (entry.kind === 'despesa' ? entry.payload.supplier : entry.payload.extraction?.supplier ?? '').trim() || 'Sem fornecedor';
-      add(name.toLowerCase(), name, cents, current);
-    } else {
-      const allocations = lotAllocations(entry);
-      if (allocations.length === 0) {
-        add(`geral:${entry.farmId}`, 'Geral da fazenda', cents, current);
+  for (const [range, current] of [[period, true], [previousPeriod(period), false]] as const) {
+    for (const d of spendingDetails(book, range, filter)) {
+      const e = book.entries.find((e) => e.id === d.entryId)!;
+      if (dimension === 'categoria') add(d.categoryId, d.category, d.cents, current);
+      else if (dimension === 'centro') add(d.costCenterId ?? 'sem-centro', d.center, d.cents, current);
+      else if (dimension === 'agrupamento') add(d.groupId ?? d.costCenterId ?? 'sem-centro', d.group, d.cents, current);
+      else if (dimension === 'categoria_centro') add(JSON.stringify([d.categoryId, d.costCenterId]), `${d.category} · ${d.center}`, d.cents, current);
+      else if (dimension === 'fornecedor') {
+        const name = (e.kind === 'despesa' ? e.payload.supplier : e.kind === 'nota_fiscal' ? e.payload.extraction?.supplier ?? '' : '').trim() || 'Sem fornecedor';
+        add(name.toLowerCase(), name, d.cents, current);
       } else {
-        for (const a of allocations) {
-          const code = book.lots.find((l) => l.id === a.lotId)?.code ?? '?';
-          add(`lote:${a.lotId}`, `Origem ${code}`, a.cents, current);
-        }
-        const rest = cents - allocations.reduce((acc, a) => acc + a.cents, 0);
-        if (rest !== 0) add(`geral:${entry.farmId}`, 'Geral da fazenda', rest, current);
+        const allocations = lotAllocations(e);
+        const total = e.amountCents ?? 0;
+        const rest = Math.max(0, total - allocations.reduce((a, x) => a + x.cents, 0));
+        const shares = splitCents(d.cents, [...allocations.map((x) => x.cents), rest || (allocations.length === 0 ? 1 : 0)]).shares;
+        allocations.forEach((a, i) => add(`lote:${a.lotId}`, `Origem ${book.lots.find((l) => l.id === a.lotId)?.code ?? '?'}`, shares[i], current));
+        if (shares[allocations.length]) add(`geral:${e.farmId}`, 'Geral da fazenda', shares[allocations.length], current);
       }
     }
   }
-  return [...rows.values()].sort((a, b) => b.cents - a.cents || b.previousCents - a.previousCents);
+  return [...rows.values()].sort((a, b) => b.cents - a.cents || b.previousCents - a.previousCents || a.label.localeCompare(b.label));
 }
 
 export interface BudgetRow {
