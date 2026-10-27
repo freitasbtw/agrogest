@@ -1,18 +1,18 @@
 # AgroGest — IA para Leitura e Lançamento de Notas Fiscais
 
-> **Status:** necessidade de negócio **confirmada**; desenho técnico e automações **propostos para validação**.  
-> **Prioridade:** alta — funcionalidade central do produto, não apenas evolução opcional.  
-> **Versão:** 0.2.0  
-> **Registrado em:** 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00)  
+> **Tipo:** referência de integração futura. **Status:** extração real e anexos não implementados; simulação disponível apenas no protótipo local.
+> **Conferência documental:** 26/10/2026. Necessidade confirmada; contratos abaixo são propostas.\
+> **Prioridade:** alta — funcionalidade central do produto, não apenas evolução opcional.\
+> **Registrado em:** 14/10/2026 às 07:32 (America/Sao_Paulo, UTC−03:00)\
 > **Relacionado:** [Requisitos](./REQUISITOS_PRODUTO.md) (RF-20) · [Arquitetura](./ARQUITETURA_TECNICA.md) · [Experiência do usuário](./EXPERIENCIA_USUARIO.md).
 
 ## 1. Problema e objetivo
 
 O produtor recebe documentos fiscais e os transcreve manualmente para planilhas ou controles, podendo esquecer informações, digitar valores incorretos e deixar de registrar custos e vencimentos.
 
-O aplicativo deverá receber **PDFs ou imagens/fotos** de notas, extrair os campos relevantes com IA, sugerir classificação e preenchimento de um **lançamento estruturado**, permitir conferência/correção do usuário e salvar o documento associado à operação. A efetivação dos efeitos financeiros, de estoque e de custos exige **a aprovação de outra pessoa**: despesas e lançamentos financeiros precisam da aprovação de **outro sócio autorizado** na operação.
+O aplicativo deverá receber **PDFs ou imagens/fotos** de notas, extrair os campos relevantes com IA, sugerir classificação e preenchimento de um **lançamento estruturado**, permitir conferência/correção do usuário e salvar o documento associado à operação. A efetivação segue a [política RF-16](REQUISITOS_PRODUTO.md#rf-16--política-de-aprovação), inclusive a elegibilidade e a exceção para produtor sozinho; IA nunca substitui revisão humana ou validação do servidor.
 
-**Regra central: captura + extração + revisão + segunda aprovação + efetivação.** A IA nunca aprova por conta própria.
+**Regra central: captura + extração + revisão humana + política RF-16 + efetivação validada.** A IA nunca aprova por conta própria.
 
 ## 2. Documentos e fontes de dados
 
@@ -41,8 +41,8 @@ O **DANFE é um documento auxiliar, representação gráfica da NF-e**; quando h
 6. Mostra **prévia preenchida** ao lado da nota, sinalizando campos faltantes, inconsistentes e incertezas de interpretação.
 7. Usuário seleciona/ajusta operação e fazenda, finalidade econômica, fornecedor, produtos, consumo/estoque, despesas, vencimentos, critérios de rateio e lotes.
 8. Usuário **confirma e submete** o lançamento, com referência permanente ao arquivo original e à versão extraída.
-9. O **segundo aprovador** habilitado analisa documento, informações e efeitos sugeridos; pode aprovar/rejeitar.
-10. Só depois da aprovação validada no servidor são efetivados os impactos em **estoque, custos, contas a pagar/receber e relatórios**. Caso se trate de documento somente comprobatório, anexa-se sem inventar movimentação contábil.
+9. Quando exigido pelo RF-16, outro aprovador habilitado analisa documento e efeitos; pode aprovar/rejeitar.
+10. Só depois da validação e, quando exigida, aprovação no servidor são efetivados os impactos em **estoque, custos, contas a pagar/receber e relatórios**. Caso se trate de documento somente comprobatório, anexa-se sem inventar movimentação contábil.
 11. Correções e reprocessamentos são auditáveis e não sobrescrevem silenciosamente informações aprovadas.
 
 ### Exemplo de uso: nota de proteinado
@@ -52,7 +52,7 @@ O **DANFE é um documento auxiliar, representação gráfica da NF-e**; quando h
 - A IA sugere **"Compra de insumo → entrada em estoque"**, e **não** consumo imediato dos R$ 12.000 nos lotes.
 - Se houver pagamento em três parcelas, registra **as parcelas comprovadas**; se a nota não trouxer condições de pagamento, solicita preenchimento.
 - O consumo posterior será apropriado aos lotes, por cabeça/peso/manual, em evento separado.
-- O segundo sócio aprova o lançamento da compra; a conta a pagar fica registrada **uma única vez**, independentemente dos lotes envolvidos.
+- O lançamento da compra segue RF-16; a conta a pagar fica registrada **uma única vez**, independentemente dos lotes envolvidos.
 
 ## 4. Campos de extração prioritários
 
@@ -164,34 +164,9 @@ Entidades:
 
 ## 9. UX proposta
 
-Tela **Registrar → Importar nota fiscal**, com opção de câmera ou arquivo:
-
-```text
-[ Importar nota fiscal ]
-  [ Fotografar ]  [ Escolher PDF ou imagem ]
-          ↓
-[ Sem internet? Arquivo salvo no aparelho ]
-          ↓
-[ Analisando documento… ] (quando conectado)
-          ↓
-[ Revisar informações sugeridas ]
-  [Visualização da nota]       [Campos preenchidos]
-  Emitente                     [Fornecedor...]
-  Número/série                 [...]
-  Itens e quantidades          [...]
-  Datas, valores, parcelas     [...]
-  [!] Campos não encontrados / divergentes
-          ↓
-[ Classificar e apropriar ]
-  Fazenda/Operação, estoque/despesa/compra,
-  lotes beneficiados, rateio, vencimentos
-          ↓
-[ Salvar rascunho ]  [ Enviar para aprovação ]
-          ↓
-[ Aguardando outro sócio aprovar ]
-```
-
-UX Essencial: passos curtos, linguagem direta e campos necessários. UX Gerencial/Analítica: detalhes de extração, origem de cada campo, múltiplos itens, comparações e auditoria. Todos os modos preservam as mesmas validações.
+Captura, espera offline, análise, revisão dos campos e confirmação devem manter documento e
+incertezas visíveis, permitir correção manual e não sugerir aprovação por IA. A aplicação das
+regras de navegação, acessibilidade e estados pertence a [Experiência do usuário](EXPERIENCIA_USUARIO.md).
 
 ## 10. Testes e critérios de aceite
 

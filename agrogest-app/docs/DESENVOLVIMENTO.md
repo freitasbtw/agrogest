@@ -1,5 +1,7 @@
 # Desenvolvimento e manutenção
 
+Tipo: guia prático. Escopo: aplicativo atual. Atualizado em 26/10/2026.
+
 ## Ambiente
 
 Use Node.js 24.10+ da linha 24 e npm. A suíte usa `node:test`, TypeScript nativo do Node,
@@ -13,8 +15,10 @@ npm ci --prefix agrogest-app/apps/mobile
 npm start
 ```
 
-`npm run web` abre a variante web. No celular, use Expo Go compatível com SDK 57 ou um build próprio.
-Mudanças de módulos nativos exigem recompilar builds próprios. Instale dependências do app com
+`npm run web` abre a variante web. No celular, use Expo Go compatível com SDK 58 ou um build próprio.
+No Windows, permita acesso do Node às redes privadas quando necessário para conectar o celular.
+O túnel (`npx expo start --tunnel`, em `apps/mobile`) muda por sessão e só funciona enquanto
+o servidor estiver ativo. Mudanças de módulos nativos exigem recompilar builds próprios. Instale dependências do app com
 `npx expo install <pacote>` dentro de `apps/mobile`, conforme seu `AGENTS.md`.
 
 Copie `apps/mobile/.env.example` para `.env.local` somente para configurar a conexão real.
@@ -110,3 +114,13 @@ Para sincronização, os testes locais cobrem o ciclo e as regras; a integraçã
 contas e fixtures próprias. `hosted-smoke.mjs` escreve no projeto selecionado e não integra o
 `npm test`. Execute-o somente no ambiente correto e com autorização para os dados envolvidos.
 Exportar não gera instaladores nem mede fluidez, teclado ou notificações em aparelho físico.
+
+
+## Entregar uma mudança
+
+Atualize o documento responsável pelo comportamento alterado conforme a
+[matriz de manutenção](README.md#manter-a-documentação). Corrija links relativos e comandos
+no diretório indicado; versões vêm dos manifestos, contratos vêm do código/migrations.
+Registre os checks realmente executados e seus limites na entrega. Uma revisão só de
+Markdown exige verificar links, caminhos e `git diff --check`; não exige exportar o app.
+Resultados antigos continuam datados e não devem ser reescritos como validações atuais.

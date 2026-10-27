@@ -1,9 +1,15 @@
-# Revisão geral do projeto: 22–23/10/2026
+# Histórico de revisões
+
+Registro de evidências por revisão. Contagens de testes, alertas, versões e estados de publicação
+valem para a data e o escopo de cada registro; não descrevem automaticamente o estado atual.
+Para trabalhar no projeto, use o [índice dos guias atuais](README.md).
+
+## Revisão geral do projeto: 22–23/10/2026
 
 Base da revisão: `62c6127`. Escopo: aplicativo atual em `agrogest-app/`, suas integrações,
 testes, estrutura e documentação. O legado e os anexos locais existentes foram preservados.
 
-## Problemas tratados
+### Problemas tratados
 
 | Área | Evidência encontrada | Resultado |
 | --- | --- | --- |
@@ -30,7 +36,7 @@ Os componentes removidos já não faziam parte das telas. Sua remoção reduz ma
 não se atribui a ela redução no tamanho do bundle. Dependências de infraestrutura, peers
 e integrações indiretas do Router/Gluestack continuam presentes quando necessárias.
 
-## Estrutura e clean code
+### Estrutura e clean code
 
 As responsabilidades existentes foram mantidas: rotas em `app`, regras puras em `domain`,
 persistência em `db`, integrações em `services` e coordenação em `state`. A revisão extraiu
@@ -41,7 +47,7 @@ Não houve movimentação em massa de pastas ou adoção de outro framework/gere
 nessas verificações. Os testes executam os fontes TypeScript atuais, com adaptação restrita
 ao runner; configs CommonJS do Expo e Metro permanecem compatíveis.
 
-## Desempenho
+### Desempenho
 
 O [benchmark reproduzível](PERFORMANCE.md) exige igualdade profunda entre saídas anteriores e
 atuais antes de medir. Nesta revisão, os cenários novos reduziram trabalho de CPU em rateio,
@@ -53,7 +59,7 @@ Esses valores são sintéticos e locais, no Node 24.10. Não medem FPS, tempo to
 rede, consumo de bateria ou desempenho do Hermes em um aparelho físico. A virtualização
 evita montar a coleção inteira; sua configuração não estabelece por si só um FPS garantido.
 
-## Verificação
+### Verificação
 
 O workflow [.github/workflows/quality.yml](../../.github/workflows/quality.yml) executa tipos,
 lint, testes locais e exportação de todas as plataformas. Sua execução no GitHub depende da
@@ -92,7 +98,7 @@ Pesagem no Histórico. As propriedades ARIA de seleção são suportadas pelo
 [React Native 0.86](https://reactnative.dev/docs/0.86/accessibility) e pelo adaptador web
 instalado; `accessibilityState` sozinho não chegava ao DOM.
 
-## Limites e dependências externas
+### Limites e dependências externas
 
 `npm audit --omit=dev` continua apontando **17 alertas no grafo de dependências (14 altos e
 3 moderados)**. Os avisos se propagam de `braces`, `node-forge` e `decode-uri-component`
@@ -116,3 +122,115 @@ apaga o banco para contornar um bloqueio do navegador.
 Esta revisão não alterou schema SQLite, migrations SQL, dados reais ou infraestrutura remota.
 **Nenhuma migration precisa ser aplicada por causa destas mudanças.** A execução nativa,
 os avisos do sistema e a fluidez em aparelho Android/iOS continuam exigindo teste físico.
+
+## Revisão das alterações para publicação em 25/10/2026
+
+Escopo: alterações locais de interface, despesas, notificações, mapas, cálculo estimado de preço de equilíbrio e ajuda no aplicativo mobile, comparadas com `origin/main`. Revisão estática e testes locais; não constitui auditoria de produção nem teste em aparelho físico.
+
+### Resultado
+
+Nenhum bloqueio de segurança identificado no diff revisado. O fluxo existente de autorização, projeção de dados e aprovação permanece em uso. Não há alteração de schema, migrações, RLS, autenticação ou dependências neste conjunto.
+
+- Os mapas usam as fazendas do contexto autorizado (`scopedFarms`).
+- As notificações partem dos registros visíveis e restringem rascunhos e recusados ao autor; aprovações continuam consultando `blockReason`.
+- A preferência de ocultação é armazenada por usuário. Ela cobre os cartões principais do Início e do Financeiro; listas, indicadores e relatórios continuam visíveis. O texto de ajuda foi corrigido para explicitar esse limite.
+- O contato de suporte usa domínio fixo `https://wa.me/`, número normalizado para dígitos e texto fixo codificado. Não envia dados de conta, fazenda ou lançamentos automaticamente.
+- A busca por padrões de credenciais nas linhas adicionadas e nos arquivos novos não encontrou correspondências. Apenas `.env.example` integra o conjunto; `.env.local` permanece fora do versionamento.
+- O botão de rascunho de despesa passou a respeitar as regras reais do salvamento. Falhas de persistência agora liberam o formulário e mostram uma mensagem genérica, sem expor detalhes internos.
+
+### Dependências: ressalva preexistente
+
+`npm audit --json` apontou **7 ocorrências: 5 altas e 2 moderadas, nenhuma crítica**. O manifesto e o lockfile mobile são idênticos aos de `origin/main`, portanto esses alertas não foram introduzidos pelas alterações publicadas.
+
+As ocorrências se concentram na cadeia de ferramentas: `expo` → `@expo/cli` → `@expo/code-signing-certificates`, `node-forge` e `zod`; e `@expo/ngrok` → `uuid`. A contagem inclui pacotes afetados pela mesma dependência transitiva, não sete falhas independentes. Não foi demonstrada exploração no aplicativo instalado.
+
+Referências reportadas pelo registry:
+
+- [node-forge: verificação RSA](https://github.com/advisories/GHSA-86w9-cpqp-85rv)
+- [Zod: consumo de memória](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
+- [uuid: limites do buffer](https://github.com/advisories/GHSA-w5hq-g745-h8pq)
+
+A correção exige uma atualização compatível e validada dessas ferramentas. O próprio audit sugere downgrade incompatível do Expo para parte das ocorrências; não foi aplicado `npm audit fix --force`. A pendência permanece aberta.
+
+### Evidência local
+
+- 194 testes passaram, incluindo isolamento entre contas, leitura sem autenticação, permissões de funcionário, revogação de acesso, aprovações e integridade financeira.
+- Typecheck e lint passaram após os ajustes finais.
+- Typecheck adicional sem `expo-env.d.ts` e tipos gerados em `.expo` passou. A declaração versionada `src/styles.d.ts` corrige o erro TS2882 de importação do CSS que já quebrava o CI da main no run `40237152881`.
+- Exportação de web, Android e iOS validada localmente; repetida após os ajustes finais antes da publicação.
+- A auditoria das dependências dos testes (`agrogest-app`) não apontou vulnerabilidades.
+- Nenhuma migração precisa ser aplicada para estas alterações.
+
+## Revisão local de segurança e qualidade: 26/10/2026
+
+Escopo: alterações pendentes do app `apps/mobile` sobre `842cbf5`, incluindo arquivos novos.
+Revisão estática e testes locais; não é uma auditoria do Supabase em produção nem um teste
+de invasão. Não houve commit, publicação, alteração remota ou migração de banco nesta revisão.
+
+### Segurança
+
+- Nenhum novo desvio de autenticação ou autorização foi identificado no escopo revisado.
+  O callback mantém a verificação da sessão antes de liberar o aplicativo. A mudança local
+  nessa tela substitui a indicação de carregamento.
+- O SQLite e os provedores continuam separados pela identidade da conta (`databaseName` e
+  `DatabaseBoundary` com chave por conta). Os pedidos conectados mantêm a conferência de
+  identidade em `cloudToken`; a seleção do workspace mantém o filtro de vínculos e o
+  financeiro restrito ao sócio.
+- Dois testes adicionais exercitam `shareSnapshot` junto com `selectWorkspace`: perda do
+  cargo de sócio remove o financeiro, e remoção do vínculo remove fazendas, registros e
+  atividade, mesmo reaproveitando referências de tabelas que não mudaram.
+- A busca por padrões de chaves privadas, tokens GitHub/AWS, segredos Supabase e JWT de
+  `service_role` em 67 arquivos de texto alterados/novos não encontrou ocorrências. Essa
+  busca por padrões não prova ausência de todo tipo de segredo. A chave configurada em
+  `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` foi conferida sem exibir seu valor: é pública.
+- Os JSON das animações e pôsteres locais não apresentaram URLs externas, scripts,
+  `foreignObject` ou `onload`. A instrumentação de desempenho contém apenas contadores e
+  permanece limitada ao desenvolvimento web.
+- Não há alteração de serviços, esquema, migrações ou políticas de banco neste conjunto.
+
+### Dependências: pendência anterior confirmada
+
+`npm audit --json` retorna 7 ocorrências: 5 altas e 2 moderadas, sem críticas. A contagem
+inclui os pacotes afetados por dependências transitivas, não sete falhas independentes.
+
+| Origem | Caminho instalado | Aviso |
+| --- | --- | --- |
+| `node-forge@1.4.0` | Expo CLI e assinatura de certificados | [Verificação RSA](https://github.com/advisories/GHSA-86w9-cpqp-85rv) |
+| `zod@3.25.76` | Expo CLI e ferramentas de lint | [Consumo de memória na validação de coleções](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) |
+| `uuid@3.4.0` | `@expo/ngrok@4.1.3` | [Limites do buffer em v3/v5/v6](https://github.com/advisories/GHSA-w5hq-g745-h8pq) |
+
+Esses caminhos são de ferramentas de desenvolvimento/empacotamento. A revisão não demonstrou
+exploração pelo aplicativo instalado; isso não elimina a exposição das ferramentas. Pacotes
+e lockfiles ficaram intactos. A correção automática sugerida pelo npm inclui retornar ao
+Expo 44, incompatível com a base SDK 58, portanto não foi aplicada.
+
+### Limpeza aplicada
+
+- Removidos `SkeletonText` nativo e web, seus tipos e os estilos exclusivos: não tinham
+  consumidores; as linhas de carregamento reais usam `BoneLines`.
+- Removidos `PREFERENCE_SETTING` e a reexportação de `ContextTransition` em `app-state`:
+  não tinham consumidores. O tipo continua no módulo de sincronização que o utiliza.
+- `perfProbe`, `onProfilerRender` e `VOLATILE_SETTINGS` passaram a ser internos aos seus
+  módulos; não havia importadores externos.
+- Agrupadas três duplas de atualizações do store de sincronização: cada alteração conjunta
+  emite uma notificação, sem mudar as verificações de acesso ou os dados persistidos.
+- Corrigidos indentação dos provedores, comentário do gerador que apontava para o antigo
+  `posters.json` e quebras de linha Markdown com espaços finais.
+- Nenhuma referência aos geradores antigos ou ao arquivo agregado de pôsteres permanece
+  nos fontes, scripts e documentação revisados. As capturas e o medidor foram preservados
+  porque documentam e permitem reproduzir a revisão de desempenho.
+
+### Validação
+
+- `npm test`: 201 testes aprovados, zero falhas.
+- `npx tsc --noEmit --noUnusedLocals --noUnusedParameters`: aprovado.
+- `npm run lint`: aprovado.
+- `git diff --check`: aprovado.
+- `npx expo export --platform all --max-workers 2 --output-dir .expo/qa/security-clean-code-20261026`:
+  aprovado para web, Android e iOS. Confirma empacotamento, não execução em aparelho real.
+- Estrutura das 11 animações e dos 11 pôsteres: aprovada; cada animação abaixo de 15 KiB.
+- Metro existente: `/status` retorna `packager-status:running`.
+
+Permanecem fora desta verificação: comportamento em aparelho real, regras remotas atuais e
+exploração dinâmica dos avisos de dependências. As mudanças não comprovam ausência de falhas
+em todo o produto.

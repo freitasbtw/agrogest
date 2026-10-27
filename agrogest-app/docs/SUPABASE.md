@@ -2,17 +2,17 @@
 
 Esta integração pertence ao aplicativo em `apps/mobile`. O projeto e as tabelas do legado não são reutilizados.
 
-## Estado da entrega
+## Estado implementado (conferência local: 26/10/2026)
 
 - Cliente Supabase com chave publicável, cadastro/login por senha e sessão persistente. No Android/iOS, a sessão usa SecureStore com gravação por gerações; no navegador, localStorage da origem.
 - Confirmação de e-mail e recuperação por link PKCE, com rotas `/auth/callback` e `/recuperar-senha`.
 - Operações, vínculos, fazendas, lotes, convites por e-mail da conta e lançamentos no PostgreSQL.
 - Pesagens, despesas com parcelas/rateio, mortalidade e vendas passam por comandos autenticados, idempotentes e auditados. Aprovações e saldo são validados no servidor.
 - SQLite separado por ID de conta, fila persistente e sincronização ao recuperar conexão, voltar ao aplicativo, solicitar manualmente ou após 30 segundos em primeiro plano.
-- Dados confirmados são substituídos atomicamente no cache; alterações pendentes não são sobrescritas. A atualização SQLite v2 → v3 é aditiva.
+- Dados confirmados são substituídos atomicamente no cache; alterações pendentes não são sobrescritas. O schema SQLite atual é v14; migrations locais preservam os dados e a fila.
 - Importação de documentos/IA e anexos ainda não fazem parte da integração. A simulação fiscal fica disponível somente no protótipo local.
 
-**Provisionamento remoto e testes hospedados só estão concluídos quando registrados na seção de validação da entrega.** A presença da migração no repositório não prova sua aplicação.
+**Provisionamento remoto e testes hospedados precisam de evidência datada no histórico abaixo.** A presença da migração no repositório não prova sua aplicação.
 
 ## Configurar
 
@@ -31,21 +31,13 @@ Sem as duas variáveis, o app continua explicitamente no protótipo local, com b
 O schema `private` não está exposto pela Data API. Suas tabelas têm RLS e não concedem acesso direto a `anon`/`authenticated`. Os RPCs públicos são `SECURITY INVOKER`; chamam implementações privadas `SECURITY DEFINER` que verificam a identidade confirmada e os vínculos atuais. O privilégio adicional existe apenas para executar os comandos transacionais e produzir a projeção autorizada.
 
 - Somente sócios criam lotes, editam fazendas, convidam/cancelam convites e registram vendas.
-- O destinatário aceita um convite usando a conta com o mesmo e-mail confirmado. O app não dispara mensagens externas de convite; ele aparece em Pessoas após o destinatário entrar e sincronizar.
+- O destinatário aceita um convite usando a conta com o mesmo e-mail confirmado. O app não dispara mensagens externas de convite; o destinatário encontra o convite em Atividade › Convites após entrar e sincronizar. A gestão de membros fica em Pessoas.
 - Funcionários recebem quantidades de venda para manter o saldo correto, mas valores, comprador e notas financeiras da venda são omitidos. Custos de compra e aluguel simbólico são zerados na projeção. Despesas de terceiros são omitidas; o funcionário pode consultar a despesa que ele próprio registrou.
 - Ninguém aprova o próprio lançamento. Financeiro exige outro sócio. Vínculos são consultados no banco, não em metadados editáveis do JWT.
 - A decisão atual do produto é mantida: sem outra pessoa elegível, o **servidor** efetiva o registro após validar o saldo. A documentação anterior exigia segunda aprovação mesmo para o produtor sozinho; esta exceção está explicitada no RF-16.
 - Reenvio usa o mesmo UUID de comando e payload congelado. Reutilizar o UUID com dados diferentes falha. Revisões conhecidas não são atualizadas silenciosamente para contornar conflitos.
 - Aprovação e reserva de cabeças bloqueiam a operação até o fim da transação. Um lançamento aprovado não aceita edição ou descarte pelo comando de rascunho.
 - Notas fiscais simuladas não podem virar dados financeiros na nuvem.
-
-## Gestão de pessoas: 21/10/2026
-
-A migração `20261021100516_people_management.sql` foi aplicada no projeto novo `aomkvgosqgfuhzllnmic`. O convite exige somente o e-mail e o cargo; o nome vem da conta, sem busca pública de usuários. Para quem ainda não tem conta, o convite aparece pelo e-mail e passa a usar o nome quando a conta existir. Payloads antigos com nome continuam aceitos, mas esse nome não substitui o da conta. Convites duplicados e para membros atuais são recusados.
-
-Sócios podem abrir uma pessoa em Pessoas, alternar entre sócio e funcionário ou remover o vínculo com a operação. `update_member` e `remove_member` exigem `previous: { role, sharePct }`, são serializados pela operação, idempotentes e auditados. Não permitem alterar o próprio acesso nem o do criador da operação. A remoção preserva Auth, perfil, demais operações e histórico; rebaixar para funcionário apaga a participação percentual. A gestão de acessos é online, sem fila pendente nem alteração otimista. O servidor usa os vínculos atuais; aparelhos desconectados só atualizam o cache ao sincronizar. Se um comando pendente for recusado por perda de acesso, a projeção autorizada da operação substitui seu cache, preservando a fila para resolução e as outras operações.
-
-SQLite v13 adiciona `operations.owner_id`, preservando os dados e a fila existentes. O servidor projeta `ownerId` para proteger o criador também na interface. Validação: 118 testes passaram, incluindo convites sem nome, nome atualizado da conta, proteção do criador e do próprio acesso, promoção/rebaixamento, conflito de edição, revogação e preservação da fila na atualização de permissões. Teste hospedado com papel `authenticated` validou rebaixamento, ocultação financeira, remoção em uma operação sem afetar a outra e convite por e-mail com nome da conta; tudo foi desfeito por rollback. Vínculos reais e dados dos lotes preservados; advisors sem novos avisos de segurança.
 
 ## Offline e recuperação
 
@@ -72,7 +64,21 @@ Os testes usam PostgreSQL real em WASM (PGlite) com um schema Auth de teste e SQ
 
 No projeto hospedado, conferir histórico de migrações, objetos/grants, RLS, advisors e comportamento com duas contas autenticadas. Testar duas sessões simultâneas, perda de resposta, reconexão, troca de conta, reinício do aparelho, convite, revogação e tentativa de acessar operação alheia.
 
-## Validação da entrega: 18/10/2026
+## Histórico de provisionamento e contratos
+
+Os registros abaixo descrevem aplicações e validações nas datas indicadas. Não houve
+consulta ao projeto remoto nesta revisão documental de 26/10/2026; sua configuração atual
+não foi revalidada. Contagens e resultados não devem ser tratados como checks recém-executados.
+
+### Gestão de pessoas: 21/10/2026
+
+A migração `20261021100516_people_management.sql` foi aplicada no projeto novo `aomkvgosqgfuhzllnmic`. O convite exige somente o e-mail e o cargo; o nome vem da conta, sem busca pública de usuários. Para quem ainda não tem conta, o convite aparece pelo e-mail e passa a usar o nome quando a conta existir. Payloads antigos com nome continuam aceitos, mas esse nome não substitui o da conta. Convites duplicados e para membros atuais são recusados.
+
+Sócios podem abrir uma pessoa em Pessoas, alternar entre sócio e funcionário ou remover o vínculo com a operação. `update_member` e `remove_member` exigem `previous: { role, sharePct }`, são serializados pela operação, idempotentes e auditados. Não permitem alterar o próprio acesso nem o do criador da operação. A remoção preserva Auth, perfil, demais operações e histórico; rebaixar para funcionário apaga a participação percentual. A gestão de acessos é online, sem fila pendente nem alteração otimista. O servidor usa os vínculos atuais; aparelhos desconectados só atualizam o cache ao sincronizar. Se um comando pendente for recusado por perda de acesso, a projeção autorizada da operação substitui seu cache, preservando a fila para resolução e as outras operações.
+
+SQLite v13 adiciona `operations.owner_id`, preservando os dados e a fila existentes. O servidor projeta `ownerId` para proteger o criador também na interface. Validação: 118 testes passaram, incluindo convites sem nome, nome atualizado da conta, proteção do criador e do próprio acesso, promoção/rebaixamento, conflito de edição, revogação e preservação da fila na atualização de permissões. Teste hospedado com papel `authenticated` validou rebaixamento, ocultação financeira, remoção em uma operação sem afetar a outra e convite por e-mail com nome da conta; tudo foi desfeito por rollback. Vínculos reais e dados dos lotes preservados; advisors sem novos avisos de segurança.
+
+### Validação da entrega: 18/10/2026
 
 - Projeto [agrogest-app](https://supabase.com/dashboard/project/aomkvgosqgfuhzllnmic), referência `aomkvgosqgfuhzllnmic`, criado na Freitassync's Org, região São Paulo (`sa-east-1`), plano Free e cotação de US$ 0/mês. Não realizar upgrade ou ativar recursos pagos. O projeto antigo `Agrogest` (`ypnvvmbvaykmkbknrlip`) foi pausado com autorização do usuário para liberar a cota; seus dados não foram migrados.
 - Migrações `20261018222440_agrogest_foundation` e `20261018222557_operation_owner_index` aplicadas no projeto novo e conferidas no histórico remoto. RLS habilitado nas nove tabelas privadas; os dois RPCs públicos são invoker. Índice de proprietário adicionado após advisor de performance.
@@ -257,3 +263,10 @@ preservadas. Advisors sem novos WARN/ERROR: permanece o aviso anterior de prote�
 senhas vazadas desabilitada; há duas informações de RLS sem policy nas tabelas privadas,
 intencionalmente sem grants e acessadas apenas pelas RPCs que revalidam o vínculo.
 Isso comprova o contrato SQL hospedado, sem substituir teste de login/UI em aparelho físico.
+
+Reconferência para encerramento da issue #48 em 27/10/2026: as 18 versões de migrations
+do repositório constam no histórico remoto de `aomkvgosqgfuhzllnmic`, inclusive
+`20261027155902`. Consultas somente de leitura confirmaram as duas tabelas com RLS ativo,
+sem permissão de leitura direta para `anon`/`authenticated`, e os comandos/projeção de
+centros de custo nas funções privadas atuais. Nenhuma migration foi reaplicada nem houve
+alteração de dados nesta reconferência; ela não repete o teste autenticado registrado acima.

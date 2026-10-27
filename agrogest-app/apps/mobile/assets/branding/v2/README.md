@@ -18,8 +18,11 @@ Os ícones do app e Android têm 1024x1024; o favicon tem 48x48. O foreground e 
 
 ## Comparação V1/V2 no protótipo
 
-Em **Mais › Marca do aplicativo**, o seletor V1/V2 troca logo, símbolo, nome e prévia do ícone. A escolha é persistida localmente em `agrogest.brand-version`, independente da preferência de tema. V2 é o padrão quando não há escolha salva. **Ver tela de abertura** reproduz o splash animado da versão selecionada. As duas versões acompanham os temas claro e escuro.
+Em **Mais › Preferências › Ferramentas do protótipo › Marca do aplicativo**, o seletor V1/V2 troca logo, símbolo, nome e prévia do ícone. No modo conectado, esse grupo se chama **Aparência e dados locais**. A escolha é persistida localmente em `agrogest.brand-version`, independente da preferência de tema. V2 é o padrão quando não há escolha salva. **Ver tela de abertura** reproduz o splash animado da versão selecionada. As duas versões acompanham os temas claro e escuro.
 
 O ícone instalado e o splash nativo permanecem definidos pelo build em `app.json` (V2). A preferência no aplicativo afeta o cabeçalho e a abertura animada após o splash nativo.
 
 A referência original é um raster de 299x274: os arquivos maiores são exportações ampliadas, não novos vetores. As cores e os recortes são determinísticos. A prancha foi inspecionada, mas a configuração nativa deve ser validada em um novo build de distribuição.
+
+
+Diretrizes visuais e tokens atuais: [Identidade visual](../../../../../docs/branding/IDENTIDADE_VISUAL.md).

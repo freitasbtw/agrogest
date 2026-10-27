@@ -1,7 +1,7 @@
 # AgroGest
 
 Gestão de fazendas, rebanho, pastos, estoque e financeiro, com trabalho offline e aprovação por operação.
-O aplicativo atual usa **React Native, Expo SDK 57, TypeScript e SQLite**, com autenticação e
+O aplicativo atual usa **React Native, Expo SDK 58, TypeScript e SQLite**, com autenticação e
 sincronização pelo Supabase quando configurado.
 
 ## Começar
@@ -63,12 +63,14 @@ próprios; a raiz oferece atalhos de comandos, sem introduzir outro gerenciador 
 
 ## Documentação
 
+Organizada por tarefa e tipo de consulta; o índice também define [como manter os documentos](agrogest-app/docs/README.md#manter-a-documentação).
+
 - [Índice dos documentos](agrogest-app/docs/README.md)
 - [Guia do aplicativo e fluxos disponíveis](agrogest-app/apps/mobile/README.md)
 - [Desenvolvimento, estrutura e validação](agrogest-app/docs/DESENVOLVIMENTO.md)
 - [Requisitos do produto](agrogest-app/docs/REQUISITOS_PRODUTO.md)
 - [Arquitetura e decisões](agrogest-app/docs/ARQUITETURA_TECNICA.md)
-- [Revisão do projeto](agrogest-app/docs/REVISAO_PROJETO.md)
+- [Histórico de revisões](agrogest-app/docs/HISTORICO_REVISOES.md)
 
 ## Consultar o legado
 

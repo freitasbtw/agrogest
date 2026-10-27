@@ -1,16 +1,15 @@
 # AgroGest — Experiência do Usuário, Navegação e Telas
 
-> **Tipo:** proposta de UX/UI e arquitetura de informação. **Status:** proposta em validação; a navegação da seção 3 está implementada no app (o resto não implica implementação).  
-> **Versão:** 0.10.0\
-> **Atualizado em:** 25/10/2026 (America/Sao_Paulo, UTC−03:00)\
-> **Criado em:** 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00)  
+> **Tipo:** referência de experiência e navegação. **Status:** navegação e fluxos atuais nas seções 3 e 4; seção 5 distingue tecnologias implementadas de orientações de uso. Propostas e aceite ficam identificados.\
+> **Atualizado em:** 26/10/2026 (America/Sao_Paulo, UTC−03:00)\
+> **Criado em:** 13/10/2026 às 21:44 (America/Sao_Paulo, UTC−03:00)\
 > **Relacionados:** [Requisitos do produto](./REQUISITOS_PRODUTO.md) — RF-19 e regras de negócio já confirmadas · [Identidade visual e diretrizes de marca](./branding/IDENTIDADE_VISUAL.md) · [Leitura de notas fiscais por IA](./IA_DOCUMENTOS_FISCAIS.md).
 
 ## 1. Objetivo
 
 Oferecer um produto que seja **fácil para quem opera e profundo para quem gere**. O mesmo sistema atende ao funcionário no pasto, ao sócio que confere aprovações, ao administrador e ao produtor analítico que deseja compreender lotes, arrobas, caixa, custos e rentabilidade.
 
-A complexidade de apresentação **não pode eliminar controles, distorcer números ou mudar permissões**. Os dados, as regras e a exigência de segunda aprovação são idênticos em todos os modos.
+A complexidade de apresentação **não pode eliminar controles, distorcer números ou mudar permissões**. Todos os modos aplicam a mesma [política de aprovação RF-16](REQUISITOS_PRODUTO.md#rf-16--política-de-aprovação).
 
 ### Princípios de design
 
@@ -34,7 +33,7 @@ A complexidade de apresentação **não pode eliminar controles, distorcer núme
 
 **Regra:** selecionar "Analítico" não concede acesso a finanças. Selecionar "Essencial" não dispensa os campos legais, financeiros ou de auditoria obrigatórios.
 
-### Modos de experiência (proposta)
+### Modos implementados e direção de evolução
 
 | Modo | Enfoque | Componentes típicos |
 | --- | --- | --- |
@@ -143,194 +142,43 @@ AgroGest
     └── Sair
 ```
 
-## 4. Wireframes textuais (primeiro desenho da experiência)
+## 4. Comportamento atual dos fluxos
 
-> São esquemas de conteúdo e hierarquia, **não telas finais nem imagens geradas**.
+Os wireframes da descoberta inicial foram substituídos pela referência da implementação.
+Propostas fiscais continuam na [especificação de IA](IA_DOCUMENTOS_FISCAIS.md); alterações de
+regra pertencem a [Requisitos](REQUISITOS_PRODUTO.md).
 
-### Tela A — Home Essencial: funcionário de campo
 
-```text
-┌────────────────────────────────┐
-│ AgroGest           ◉ Offline  │
-│ Operação X · Fazenda Santa Rita│
-│                                │
-│ O que deseja registrar?        │
-│ ┌─────────────┐ ┌────────────┐ │
-│ │ ⚖ Pesagem  │ │ + Despesa  │ │
-│ └─────────────┘ └────────────┘ │
-│ ┌─────────────┐ ┌────────────┐ │
-│ │ ♧ Consumo  │ │ ↓ Morte    │ │
-│ └─────────────┘ └────────────┘ │
-│                                │
-│ Meus lançamentos               │
-│ · 2 aguardando sincronização   │
-│ · 1 aguardando aprovação       │
-│                                │
-│ Início  Rebanho  +  Ativ.  Mais│
-└────────────────────────────────┘
-```
+- **Primeiros passos:** criar fazenda e cadastrar o primeiro lote concluem a orientação inicial. Uma nova pesagem não é exigida: o lote já guarda seu peso de entrada. O convite de pessoas é opcional.
+- **Documentos da compra:** o cadastro aceita várias GTAs e várias notas fiscais, todas opcionais, como números em texto; o resumo do lote mostra o que foi informado. Lotes antigos continuam funcionando sem documentos.
+- **Edição do lote:** sócios corrigem os dados de raiz do lote (código, categoria, entrada, cabeças, pasto, origem, custos e documentos) pelo lápis no topo do lote ou em *Dados da compra*. A fazenda não muda; cabeças não ficam abaixo das já vendidas/mortas e a entrada não passa do primeiro lançamento.
+- **Categorias do lote:** grade com machos em cima e fêmeas embaixo; o desenho (boi ou vaca do Fluent Emoji Flat, Microsoft, licença MIT) cresce de bezerro a adulto. O mesmo ícone aparece na lista de lotes e no topo do lote.
+- **Tela do lote:** cabeçalho com cabeças, peso médio e ganho diário; abas só aparecem quando têm conteúdo (Peso após a primeira pesagem, Vendas após a primeira venda). Sem pesagem, o resumo não mostra GMD; sem venda, mostra o investimento em vez do resultado.
+- **Início por visão:** o *Registrar (+)* concentra os lançamentos (sem atalhos duplicados na home). *Essencial*: precisa de você, rebanho hoje (cabeças, peso e ganho médios), mapa, lotes com aviso de pesagem atrasada (30+ dias) e recentes, sem dinheiro. *Gerencial*: resultado real (ou o investido, antes da primeira venda), rebanho, o mês (vendas e custos, com o mês anterior), custos por mês e mapa. *Analítico*: indicadores (GMD, peso, custo/cabeça, resultado, preço médio da @), comparação de lotes em barras e rateios recentes, sem tabela com rolagem lateral.
+- **Mapa da fazenda:** em *Rebanho › Mapa*, *Mais › Fazenda* (toque na fazenda) ou no card da home. Satélite World Imagery da Esri no Leaflet (MIT), dentro de um WebView no celular e de um iframe na web. O sócio toca nos cantos da fazenda, fecha no primeiro ponto e vê hectares e perímetro; pontos arrastáveis, desfazer e limpar; área que se cruza é recusada. Qualquer pessoa da operação posiciona os lotes, que viram pinos de boi/vaca com o resumo do lote. A barra de busca no topo acha município, distrito ou lugar (dados do OpenStreetMap pelo Photon, com o Nominatim de reserva; só ao confirmar, no máximo uma busca por segundo; no Android o app se identifica, senão o Nominatim responde 403) e também aceita coordenadas como `-19,86 -47,44`; o mapa enquadra o lugar e deixa um marcador laranja. *Minha localização* usa o GPS só quando tocado; sem área, o mapa começa na cidade da fazenda (busca no OpenStreetMap/Nominatim). O satélite precisa de internet; área e pinos ficam salvos offline. Para produção, criar uma chave grátis do ArcGIS Location Platform em `EXPO_PUBLIC_ARCGIS_API_KEY`.
+- **Uma ação principal por tela** e textos de botão que dizem o resultado ("Criar fazenda", "Registrar").
+- **Estados vazios que ensinam e levam ao próximo passo** (Nielsen Norman Group), com a opção de explorar com dados
+  de exemplo, em vez de tutorial em carrossel, que não melhora o desempenho e torna a tarefa mais difícil de perceber.
+- **Listas em vez de cartões** para o que se compara ou percorre (lotes, lançamentos); cartões só para conteúdo livre.
+- **Para você como caixa de entrada:** cada grupo só aparece quando tem itens; o que já foi resolvido fica em *Tudo › Registros*.
+- **Conexão só quando importa:** online é o normal e não aparece; sem internet é neutro (não é erro) e diz que dá
+  para continuar trabalhando.
+- **Uso no campo:** contraste alto nos textos secundários, alvos de toque de 40 a 52 pt e textos de apoio de 14 pt.
+- **Formulários:** rótulo sempre visível, "(opcional)" no rótulo, validação ao sair do campo, senha com botão de
+  mostrar em vez de digitar duas vezes, teclado certo para e-mail e números.
+- **Teclado:** `react-native-keyboard-controller` mantém o campo em foco acima do teclado e do rodapé,
+  acompanha mudanças em campos de várias linhas e permite fechar o teclado por botão ou ao rolar.
+  A compatibilidade nativa deve ser conferida na versão do SDK usada; builds próprios precisam incluir o módulo.
+- **Datas:** `@react-native-community/datetimepicker` abre o calendário do Android e o seletor em português
+  no iOS, com confirmação e cancelamento. Na web, usa o calendário do navegador. Hoje/Ontem continuam
+  disponíveis; datas são armazenadas como `aaaa-mm-dd` local, sem conversão para UTC.
+- **Tema escuro:** as cenas usam as cores do tema (cartões escuros, verde claro da marca); campos, seleções e
+  botões desabilitados usam cores próprias com contraste.
+- **Troca de fazenda:** salva só a seleção e reutiliza os dados carregados, mantendo a aba atual. Não há
+  espera artificial nem tela de carregamento para mudar esse filtro; o cabeçalho faz uma transição de 160 ms.
 
-- Maior parte do espaço para ações frequentes.
-- Sem gráficos obrigatórios.
-- Linguagem cotidiana, sem esconder descrições/valores antes da submissão.
+- **O que é só do protótipo fica fora do caminho**, em *Ferramentas do protótipo*.
 
-### Tela B — Home Gerencial: produtor e sócio
-
-```text
-┌────────────────────────────────┐
-│ AgroGest               Online  │
-│ Operação X · Todas as fazendas  │
-│                                │
-│ Resultado real [Mês ▼]         │
-│ R$ 48.500  [Ver detalhamento]  │
-│ Resultado c/ pastagem: 36.500  │
-│                                │
-│ [Custo/cabeça] [Fluxo de caixa]│
-│ [Lotes ativos] [Vendas/@]      │
-│                                │
-│ Evolução de resultados [Gráfico]│
-│                                │
-│ Aprovações pendentes: 4 [Abrir]│
-│ Lotes com maior custo [Ver]    │
-│                                │
-│ Início  Rebanho  +  Fin.   Mais│
-└────────────────────────────────┘
-```
-
-- Filtros por período, operação e fazenda.
-- Card de resultado mostra **real** e **gerencial ajustado** sem confundi-los.
-- Clique num KPI leva aos lotes, rateios e lançamentos que o originaram.
-
-### Tela C — Análise detalhada de lote
-
-```text
-┌────────────────────────────────┐
-│ < Rebanho / Lote de origem 023 │
-│ Operação X · Fazenda B         │
-│ 40 na compra · 28 remanescentes│
-│                                │
-│ [Resumo] [Custos] [Peso] [Venda]│
-│ Peso: medido 220 → estim. 310  │
-│ Custo acumulado: R$ ...        │
-│ Receita realizada: R$ ...      │
-│ Resultado real: R$ ...         │
-│ Resultado c/ pastagem: R$ ...  │
-│                                │
-│ Ver composição dos custos ▾    │
-│ - Compra / comissão / frete    │
-│ - Insumos e mão de obra        │
-│ - Rateios e critérios          │
-│ - Histórico e aprovações       │
-└────────────────────────────────┘
-```
-
-- O sinalizador **medido / estimado** acompanha o peso e quaisquer indicadores derivados.
-- Permitir alternar entre custo total, custo/cabeça e custo por kg ganho.
-- Venda parcial não encerra automaticamente o lote nem ignora remanescentes.
-
-### Tela D — Central de aprovações
-
-```text
-┌────────────────────────────────┐
-│ Aprovações       [Operação ▼]  │
-│ [Todas] [Despesas] [Rebanho]   │
-│                                │
-│ Despesa de proteinado          │
-│ R$ 5.000 · Operação X          │
-│ Criada por: Funcionário A      │
-│ 2 lotes impactados             │
-│ [Ver impacto] [Aprovar] [Recusar]│
-│                                │
-│ Transferência de 20 animais    │
-│ Fazenda A → Fazenda B          │
-│ [Ver detalhes]                 │
-└────────────────────────────────┘
-```
-
-- Confirmar operação/valores/alterações antes de aprovar.
-- Se o usuário for o autor, **não permitir a aprovação**, mesmo com permissões elevadas.
-- Em despesas, apenas **outro sócio** habilitado na operação correspondente pode aprovar.
-- Offline: botão pode **registrar intenção pendente**, sem afirmar "Aprovado" até confirmação central.
-
-### Tela E — Novo lançamento de despesa (fluxo guiado)
-
-```text
-Passo 1/5: O que aconteceu?
-  Natureza · Valor · Descrição · Data da ocorrência
-      ↓
-Passo 2/5: Onde?
-  Operação · Fazenda · Fornecedor · Documento
-      ↓
-Passo 3/5: Como pagar?
-  À vista / Parcelado · Vencimentos
-      ↓
-Passo 4/5: Apropriar custo
-  Lotes · Por cabeça / Por peso / Manual
-      ↓
-Passo 5/5: Revisão
-  Impacto no resultado + obrigação financeira
-  [Salvar rascunho] [Enviar para aprovação]
-```
-
-- Entrada progressiva: campos avançados ficam acessíveis, não desaparecem permanentemente.
-- Autosave de rascunho no aparelho; envio posterior se offline.
-- **Não** confundir "Despesa salva no aparelho" com "Despesa aprovada/efetivada".
-- Exibir totais de rateio e diferença de arredondamento; não permitir valores inconsistentes.
-
-### Tela F — Situação offline / sincronização
-
-```text
-┌────────────────────────────────┐
-│ Sem internet — pode continuar  │
-│ Dados no dispositivo          │
-│ Última sincronização: 08:30    │
-│                                │
-│ 3 registros não enviados       │
-│ 1 aprovação aguardando envio   │
-│ 0 conflitos conhecidos         │
-│                                │
-│ [Ver o que precisa de você]    │
-│ [Tentar sincronizar]           │
-└────────────────────────────────┘
-```
-
-- Estados semanticamente distintos: **rascunho, salvo localmente, aguardando envio, pendente de aprovação, aprovado, rejeitado, conflito**.
-- Em caso de conflito, exibir resolução orientada, nunca substituir dados silenciosamente.
-
-### Tela G — Importar nota fiscal com IA
-
-```text
-┌────────────────────────────────┐
-│ Importar nota fiscal           │
-│ Operação X · Fazenda A         │
-│ [ Fotografar ] [ PDF / Imagem ]│
-│                                │
-│ [Miniatura ou prévia da nota]  │
-│                                │
-│ Status: Aguardando conexão     │
-│       (quando offline)         │
-│          ↓ online              │
-│ Status: Analisando documento   │
-│          ↓                     │
-│ Revise as informações sugeridas│
-│ Fornecedor       [Preenchido]  │
-│ Data de emissão  [Preenchido]  │
-│ Itens e valores  [Preenchido]  │
-│ Parcelas         [Revisar]     │
-│ Fazenda/lotes    [Selecionar] │
-│ [Salvar] [Enviar p/ aprovação] │
-└────────────────────────────────┘
-```
-
-- **Entrada obrigatória:** foto, imagem ou PDF, inclusive seleção/captura offline.
-- Destacar campos não encontrados ou incertos; o usuário pode tocar num campo e localizar evidências na nota original.
-- Separar o botão **Salvar rascunho** do botão **Enviar para aprovação**.
-- Captura offline significa arquivo salvo e **aguardando internet para extração**; jamais anunciar "analisado" antes da resposta.
-- O destino proposto pela IA (insumo/estoque, despesa, compra de animais ou documento sem efeito financeiro) deve ser confirmado.
-- Permitir vincular o anexo a lançamento existente sem criar duplicata.
-- A aprovação do outro sócio é obrigatória para despesas, mantendo a regra para todos os demais lançamentos.
-- O modo Essencial usa etapas guiadas; Gerencial/Analítico mostram detalhes da extração e possíveis inconsistências.
-- Fluxo e validações completos: [IA_DOCUMENTOS_FISCAIS.md](./IA_DOCUMENTOS_FISCAIS.md).
 
 ## 5. Microinterações, ilustrações e movimento
 
@@ -347,15 +195,12 @@ Passo 5/5: Revisão
 | Conflito de saldos | Alerta visual e ação de revisão | Sem animação celebratória |
 | Relatórios | Transições moderadas e gráficos responsivos | Priorizar leitura e desempenho |
 
-### Tecnologia visual sugerida
+### Tecnologia visual atual
 
-- Ícones vetoriais (SVG ou biblioteca de ícones compatível).
-- Animações leves em **Lottie** ou **Rive** para ilustrações e instruções, somente se a implementação suportar com boa performance.
-- **React Native Reanimated** para microinterações de interface (a validar em protótipo).
-- Evitar GIFs pesados como padrão; preferir formatos vetoriais e animações controláveis.
-- Animações não podem ser necessárias para compreender uma tarefa; manter texto acessível equivalente.
-- Respeitar configuração de **movimento reduzido**, modo economia de bateria e desempenho do aparelho.
-- Não depender de streaming de animações ou imagens remotas em telas offline essenciais.
+Lottie local ilustra cenas; Reanimated conduz microinterações. Rive é apenas alternativa,
+sem integração atual. Conteúdo essencial funciona sem animação e sem downloads de assets.
+Movimento reduzido usa pôsteres estáticos; cenas pausam fora da tela e em segundo plano.
+Geração e assets são documentados em [Identidade visual](branding/IDENTIDADE_VISUAL.md).
 
 ### Implementado no app (25/10/2026)
 
@@ -427,6 +272,9 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 ## 8. Onboarding e personalização
 
+A sequência conceitual abaixo orienta evolução; o comportamento implementado está descrito
+logo depois. Não há confirmação de que cada etapa conceitual já exista no app.
+
 1. Autenticar e sincronizar os escopos permitidos.
 2. Escolher ou confirmar a **operação e fazenda** de referência.
 3. Perguntar "Como prefere utilizar o AgroGest?" com explicação curta dos três modos e opção de mudar depois.
@@ -443,6 +291,8 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 ## 9. Critérios de aceite de UX e testes
 
+Checklist de aceite; itens sem marcação não são uma auditoria atual do código ou de produção.
+
 - [ ] Um usuário Essencial cadastra pesagem/estimativa e submete em sequência guiada sem abrir tela analítica.
 - [ ] Um sócio Gerencial visualiza resultado real e com aluguel simbólico sem confundi-los.
 - [ ] Um usuário Analítico consulta critério e origem de um rateio e abre o histórico do lançamento.
@@ -451,14 +301,14 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 - [ ] Offline: o usuário diferencia registro salvo localmente, aguardando envio e aprovado.
 - [ ] Aprovação exibe impacto e impede autoaprovação e aprovação financeira por não sócio.
 - [ ] Uma estimativa de peso é identificável em cards, gráficos, detalhes e relatórios.
-- [ ] A importação PDF/foto por IA pré-preenche um rascunho; o usuário identifica campos ausentes, confere o original e envia a um segundo aprovador.
+- [ ] A importação PDF/foto por IA pré-preenche um rascunho; o usuário identifica campos ausentes, confere o original e submete conforme RF-16.
 - [ ] Em modo offline, a captura fica pendente e a interface não promete análise imediata sem conexão.
 - [ ] As telas principais funcionam sem exigir animação, conexão ou recursos remotos.
 - [ ] Animações respeitam movimento reduzido e não prejudicam interação em Android intermediário.
 - [ ] Textos, botões e indicadores são legíveis em condições de uso no campo.
 - [ ] Protótipo é validado com, no mínimo, um usuário gerencial e um operacional antes do fechamento do design.
 
-## 10. Fluxos a prototipar primeiro
+## 10. Prioridades da descoberta inicial (referência histórica)
 
 1. **Registrar pesagem offline**: seleção de operação/fazenda/lote → peso medido ou estimado → revisão → salvo localmente → enviado → aprovação.
 2. **Registrar despesa parcelada com rateio**: dados → parcelas → lotes/cabeças → revisão → aprovação por outro sócio.
@@ -469,12 +319,12 @@ O usuário escolhe/ajusta a experiência, mas **somente vê o que sua permissão
 
 ## 11. Decisões a validar
 
-- Rótulos finais dos três modos: **Essencial, Gerencial e Analítico** são proposta.
+- Os nomes **Essencial, Gerencial e Analítico** estão implementados; validar a compreensão com usuários em campo.
 - ~~Se "Financeiro" e "Resultados" devem aparecer em abas próprias para perfis gerenciais~~. **Resolvido em 23/10/2026:** Financeiro é aba para sócios, e os relatórios ficam dentro dele (seção 3).
 - Validar com usuários reais se o filtro **Para você** da Atividade substitui bem a antiga aba Pendências.
 - Padrões de gráficos e paleta acessível.
 - Quais tarefas de campo exigem cinco etapas e quais permitem formulário único.
-- Biblioteca final de ilustrações/animações e orçamento de performance.
+- Validar cenas Lottie e microinterações Reanimated em aparelhos reais e definir orçamento de performance.
 - Suporte a tablet, orientação horizontal e modos de alto contraste.
 - Validação de usabilidade real com funcionários, familiares, sócios e consultores.
 

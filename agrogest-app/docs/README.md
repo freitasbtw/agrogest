@@ -1,21 +1,69 @@
 # Documentação do AgroGest
 
-O código atual fica em `agrogest-app/`. `old-agrogest/` é referência histórica e tem configuração independente.
+O aplicativo atual fica em `agrogest-app/`; `old-agrogest/` é legado independente.
+A organização adapta [Diátaxis](https://diataxis.fr/): tutorial para começar, guias para
+executar tarefas, referência para consultar regras e explicações para entender decisões.
+Os documentos ficam no Git e são atualizados no mesmo conjunto de alterações do código
+(docs as code). Não é necessário criar pastas ou arquivos para cada categoria.
 
-| Documento | Quando consultar |
+## Começar
+
+O [README principal](../../README.md#começar) conduz a primeira execução local.
+O [README mobile](../apps/mobile/README.md) resume os modos e recursos disponíveis.
+
+## Guias práticos
+
+| Tarefa | Documento responsável |
 | --- | --- |
-| [Guia do aplicativo](../apps/mobile/README.md) | Instalar, executar e conhecer os fluxos disponíveis |
-| [Desenvolvimento](DESENVOLVIMENTO.md) | Estrutura real, responsabilidades e verificações antes de entregar |
-| [Requisitos do produto](REQUISITOS_PRODUTO.md) | Regras de negócio, permissões e escopo de produto |
-| [Experiência do usuário](EXPERIENCIA_USUARIO.md) | Navegação, linguagem e decisões de UX |
-| [Arquitetura técnica](ARQUITETURA_TECNICA.md) | Direção arquitetural e decisões com suas alternativas |
-| [Supabase](SUPABASE.md) | Configuração, migrations, comandos, acesso e validação hospedada |
-| [Desempenho](PERFORMANCE.md) | Gargalos corrigidos e benchmark reproduzível da revisão atual |
-| [Revisão do projeto](REVISAO_PROJETO.md) | Mudanças, evidências e limites da revisão geral |
-| [Otimização anterior](OTIMIZACAO_INTERNA.md) | Registro da comparação com o commit `698aa64` |
-| [IA para documentos fiscais](IA_DOCUMENTOS_FISCAIS.md) | Contrato e direção da integração fiscal; extração ainda simulada no protótipo |
-| [Identidade visual](branding/IDENTIDADE_VISUAL.md) | Marca, cores, tipografia e assets |
+| Instalar, executar, testar e entender a estrutura | [Desenvolvimento](DESENVOLVIMENTO.md) |
+| Configurar Auth/backend, migrations e validação hospedada | [Supabase](SUPABASE.md) |
+| Regenerar os assets de marca V2 | [README dos assets](../apps/mobile/assets/branding/v2/README.md) |
 
-Os documentos de arquitetura e produto incluem propostas futuras. Para identificar o que já existe,
-comece pelo guia do aplicativo, pelo guia de desenvolvimento e pelo histórico de entrega do Supabase.
-Uma migration no Git, um export ou um teste local isoladamente não comprovam publicação nem uso em aparelho real.
+## Referência
+
+| Assunto | Documento responsável |
+| --- | --- |
+| Regras de negócio, RF/RN, aprovação, estoque e financeiro | [Requisitos do produto](REQUISITOS_PRODUTO.md) |
+| Navegação, modos, estados e comportamento dos fluxos | [Experiência do usuário](EXPERIENCIA_USUARIO.md) |
+| Marca, tokens, tipografia e geração de cenas | [Identidade visual](branding/IDENTIDADE_VISUAL.md) |
+| Contrato planejado de extração fiscal e critérios de aceite | [IA para documentos fiscais](IA_DOCUMENTOS_FISCAIS.md) |
+
+## Explicações e evidências
+
+| Assunto | Documento responsável |
+| --- | --- |
+| Arquitetura implementada, motivos e alternativas futuras | [Arquitetura técnica](ARQUITETURA_TECNICA.md) |
+| Método, reprodução e resultados datados de benchmarks | [Desempenho](PERFORMANCE.md) |
+| Escopo, evidências e limites de revisões anteriores | [Histórico de revisões](HISTORICO_REVISOES.md) |
+| Capturas históricas do redesenho | [Antes/depois visual](branding/antes-depois/README.md) |
+
+## Manter a documentação
+
+**Uma informação, um lugar responsável.** Os demais documentos apontam para ele. README
+é porta de entrada; não deve repetir o manual de produto nem o catálogo de comandos.
+
+| Se a mudança altera… | Atualize… |
+| --- | --- |
+| Setup, scripts, dependências, estrutura ou testes | `DESENVOLVIMENTO.md`; README apenas se mudar a primeira execução |
+| Regras, permissões ou escopo funcional | `REQUISITOS_PRODUTO.md`, preservando os IDs RF/RN |
+| Rotas, telas, modos ou interação | `EXPERIENCIA_USUARIO.md` |
+| Auth, RPC, sincronização, schema ou migrations | `SUPABASE.md`; arquitetura apenas se mudar a decisão/estrutura |
+| Cores, fontes, assets ou geração | `branding/IDENTIDADE_VISUAL.md`; README V2 para instruções dos arquivos |
+| Extração fiscal planejada | `IA_DOCUMENTOS_FISCAIS.md` |
+| Algoritmos e medições | `PERFORMANCE.md`, com base, ambiente, método e limites |
+| Arquivos, nomes ou destinos de documentação | Este índice e todos os links afetados |
+
+1. Antes de editar, leia as instruções do [AGENTS.md da raiz](../../AGENTS.md) e da área.
+2. Mantenha o documento responsável junto da mudança. Se não houver impacto documental,
+   explique brevemente na entrega; não faça alterações artificiais só para cumprir a regra.
+3. Declare **implementado**, **planejado** ou **histórico**. Não misture requisito com prova de
+   funcionamento. Atualize a data da seção afetada quando ela registrar uma conferência.
+4. Use manifestos e código como evidência de versões e contratos; não invente outra versão
+   manual para cada documento. Em divergência de regra, exponha a diferença em vez de mudar o produto.
+5. Confira links, âncoras, caminhos, comandos e `git diff --check`. Mudanças apenas documentais
+   dispensam builds/testes do aplicativo, salvo se incluírem scripts ou exemplos executáveis alterados.
+6. Use o Git para alterações rotineiras. Só acrescente ao histórico uma revisão relevante
+   com data, base, escopo e evidência; não crie `REVISAO_*.md` ou cópias por sessão.
+
+Contagens de testes e alertas são fotografias datadas, não o estado atual garantido.
+Migrations no Git não comprovam aplicação remota; exportação não é APK nem teste em aparelho.

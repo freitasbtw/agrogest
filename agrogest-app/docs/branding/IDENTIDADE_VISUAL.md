@@ -1,18 +1,20 @@
 # AgroGest — Identidade Visual e Diretrizes de Marca
 
-> **Status:** inventário confirmado da marca legada + recomendações preliminares para o novo aplicativo; **não é um manual oficial aprovado**.  
-> **Versão:** 0.2.0  
-> **Registrado em:** 13/10/2026 às 21:51 (America/Sao_Paulo, UTC−03:00); atualizado em 23/10/2026 (seção 7.1)  
-> **Fontes:** arquivos reais em `old-agrogest/`; revisão inicial de código e assets.  
+> **Tipo:** referência visual. **Status:** tokens e assets implementados no novo app, com inventário legado separado; não substitui aprovação formal de marca.\
+> **Registrado em:** 13/10/2026 às 21:51 (America/Sao_Paulo, UTC−03:00); organizado em 26/10/2026\
+> **Fontes:** arquivos reais em `old-agrogest/`; revisão inicial de código e assets.\
 > **Relacionados:** [Experiência do usuário](../EXPERIENCIA_USUARIO.md) · [Requisitos do produto](../REQUISITOS_PRODUTO.md)
 
 ## 1. Objetivo
 
 Preservar a identidade visual já existente do **AgroGest** como referência para o aplicativo móvel React Native + Expo e para o futuro painel administrativo, **sem assumir que as decisões do software legado definem a arquitetura ou os requisitos do novo produto**.
 
+Para manter a interface atual, comece pela seção 7.1. Paleta e tipografia legadas abaixo
+são contexto histórico e não substituem `src/theme.ts`.
+
 Este documento separa:
 - **Confirmado no legado:** assets e tokens realmente utilizados no código existente.
-- **Proposto para o novo app:** orientações iniciais de aplicação e critérios de qualidade visual, a validar com a equipe antes de se tornarem regras oficiais.
+- **Aplicado no novo app:** tokens, tipografia e assets conferíveis no código; propostas adicionais ficam identificadas.
 
 ## 2. Inventário confirmado dos arquivos da marca
 
@@ -29,13 +31,11 @@ Este documento separa:
 
 **Preservação:** os originais continuam intactos em `old-agrogest/` como fonte histórica. **Protótipo mobile (14/10/2026):** a pedido do responsável, `apps/mobile/assets/branding/` passou a ter variantes derivadas do logo horizontal: a original (branco + laranja, para fundo escuro), uma clara com o branco trocado pelo verde da marca (mesmas cores do logo empilhado), e a vaca e o nome separados, para o splash animado. O ícone do app é a vaca sobre o verde `#0C502F`. Tudo é gerado por `apps/mobile/scripts/brand.py` e ainda **não substitui uma versão vetorial aprovada**.
 
-### Conjunto V2 aplicado no novo app (14/10/2026)
+### Conjunto V2 aplicado no novo app
 
-O responsável escolheu o boi do logo principal empilhado (`agrogest-logo.png`) para substituir o símbolo anterior no novo app. A cópia original está em `apps/mobile/assets/branding/v2/reference-logo.png`. Foram criados seis arquivos de marca e sete arquivos de plataforma V2, preservando as versões V1. As primeiras propostas do ImageGen foram arquivadas em `imagegen-drafts/` devido a defeitos na transparência.
-
-Com autorização do responsável, `apps/mobile/scripts/brand_v2.py` finaliza os assets por script a partir da referência local: mantém o verde #0C502F e laranja #FF6F1E no tema claro e troca o verde por branco no escuro. O cabeçalho, splash animado e a configuração de ícones/splash nativo passam a usar o conjunto V2. A prancha de inspeção está em `apps/mobile/assets/branding/v2/preview-v2.jpg`; as proporções são registradas em `dimensions.json`.
-
-Os arquivos finais são derivados de um raster de 299x274, sem alegação de vetorização ou aumento de detalhe original. A configuração nativa precisa de novo build para validação em dispositivo.
+V2 usa a referência local do logo principal e preserva V1. Arquivos, procedência, limitações
+do raster, geração com Pillow e comportamento do seletor estão no
+[README dos assets V2](../../apps/mobile/assets/branding/v2/README.md).
 
 ## 3. Paleta encontrada no projeto legado
 
@@ -62,14 +62,9 @@ Os arquivos finais são derivados de um raster de 299x274, sem alegação de vet
 
 **Confirmado no legado:** `Geist` para interface e `Geist Mono` para usos monoespaçados, definidos em `old-agrogest/src/app/layout.tsx`.
 
-**Para o novo app (proposta):**
-- Avaliar manter Geist para continuidade visual, desde que arquivos/licença, renderização e pesos sejam adequados ao React Native.
-- Usar tipografia escalável e suportar aumento de fonte do sistema operacional.
-- Usar algarismos tabulares para valores financeiros, cabeças, pesos e indicadores quando houver suporte.
-- Não depender de tipografia monoespaçada para todas as tabelas; priorizar legibilidade e alinhamento.
-- Se a tipografia legada apresentar problemas de performance, legibilidade ou distribuição, escolher alternativa nativa compatível preservando hierarquia e estilo.
-
-**Não incluir arquivos de fonte neste documento nem redistribuí-los automaticamente.**
+**Novo app:** Inter já implementada, carregada localmente; famílias e escala na seção 7.1.
+A proposta inicial de Geist foi substituída. Fontes devem manter licenças e legibilidade no
+Android/iOS, escalabilidade e algarismos tabulares quando apropriado.
 
 ## 5. Assinatura textual encontrada
 
@@ -130,25 +125,19 @@ Decisões do redesenho aplicadas no protótipo em `apps/mobile`. Os tokens vivem
 - **Menu inferior:** contêiner com cantos de cima arredondados e sombra para cima; a aba ativa ganha uma pílula suave da marca atrás do ícone.
 - **Selos:** no máximo um por linha de lista. O contador do menu usa o verde da marca, sem laranja.
 
-## 8. Organização sugerida para ativos futuros
+## 8. Assets e geração
 
-```text
-agrogest-app/
-├── docs/
-│   └── branding/
-│       └── IDENTIDADE_VISUAL.md     # Inventário e proposta de diretrizes
-└── apps/
-    └── mobile/
-        └── assets/
-            └── branding/           # No futuro: logos, ícone e splash aprovados
-
-old-agrogest/
-└── public/
-    ├── agrogest-logo.png        # Fonte legada preservada
-    └── agrogest-header-logo.png # Fonte legada preservada
-```
-
-**Regra de governança:** a documentação nova pode **referenciar** as artes legadas, mas o aplicativo novo deve controlar suas próprias versões aprovadas para evitar dependência operacional da pasta `old-agrogest/`.
+- `apps/mobile/assets/branding/` e `assets/images/`: marca e recursos de plataforma V1/V2.
+  Os scripts `brand.py` e `brand_v2.py` ficam em `apps/mobile/scripts/`; V2 usa sua referência
+  local e não depende da pasta legada. Veja o README V2 para executar.
+- `apps/mobile/assets/animations/`: cenas Lottie; `posters/`: quadro estático por cena em JSON
+  com SVG. Dentro de `apps/mobile`, após `npm ci`, execute `node scripts/scenes.mjs`.
+  O gerador usa desenhos Lucide e fontes Inter dos pacotes instalados, valida contraste
+  e limita cada cena a 15 KiB. Não exige uma instalação separada de ferramentas de animação.
+- O app usa player nativo e player web com fallback estático. Miniaturas e movimento reduzido
+  não montam o player. A validação em aparelho permanece separada do QA web.
+- [Capturas históricas](antes-depois/README.md) e [medições](../PERFORMANCE.md) preservam
+  as condições de validação. Os originais legados continuam apenas como referência histórica.
 
 ## 9. Itens pendentes para virar manual oficial
 
@@ -156,10 +145,10 @@ old-agrogest/
 - [ ] Inspecionar/validar visualmente os dois PNGs e encontrar o arquivo de criação/vetorização, se existir.
 - [ ] Definir versões primária, secundária, monocromática e negativa, se necessárias.
 - [ ] Formalizar cores e especificação exata para web/mobile (incluindo equivalentes sRGB/OKLCH).
-- [ ] Validar tipografia de produto, licenças e alternativas para Android/iOS.
+- [ ] Formalizar aprovação de Inter e validar licenças/legibilidade em aparelhos; a implementação já usa Inter.
 - [ ] Aprovar área de proteção, redução mínima e usos incorretos.
 - [ ] Aprovar ícone e splash específicos para Android/iOS.
-- [ ] Definir estilo de ícones, ilustrações, animações e componentes.
+- [ ] Formalizar aprovação do sistema de ícones, cenas e componentes implementados na seção 7.1.
 - [ ] Validar acessibilidade/contraste com telas reais.
 - [ ] Após aprovação, gerar **PDF versionado do manual**, derivado desta fonte documental, sem substituir o Markdown.
 - [ ] Registrar responsáveis por aprovar alterações de identidade visual.

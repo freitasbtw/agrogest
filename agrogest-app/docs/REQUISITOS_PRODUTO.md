@@ -1,14 +1,26 @@
 # AgroGest — Levantamento de Requisitos do Produto
 
-> **Status:** descoberta e especificação inicial (não representa funcionalidades já implementadas).  
-> **Atualizado em:** 23/10/2026 (America/Sao_Paulo, UTC−03:00)  
-> **Versão do levantamento:** 0.3.0  
-> **Origem:** entrevistas com produtor de recria e engorda bovina, com foco atual em fêmeas.  
-> **Objetivo:** consolidar decisões, regras de negócio, exemplos e pontos ainda a validar antes de implementar.
+> **Tipo:** referência de produto. **Status:** regras vigentes e escopo futuro identificado; requisito descrito não comprova implementação.\
+> **Atualizado em:** 26/10/2026 (America/Sao_Paulo, UTC−03:00)\
+> **Origem:** entrevistas com produtor de recria e engorda bovina, com foco atual em fêmeas.\
+> **Objetivo:** manter regras de negócio e decisões de produto em uma única referência.
+
+## Como interpretar o escopo
+
+**Implementado:** modos local/conectado, fazendas e lotes, documentos de compra como números
+opcionais, pastos/manejo, estoque, financeiro e relatórios, convites, aprovação e sincronização
+por comandos. As regras operacionais detalhadas de estoque e financeiro estão na seção final.
+
+**Planejado ou a validar:** extração fiscal real e anexos (RF-20), painel administrativo
+separado, cargos além de sócio/funcionário e políticas societárias avançadas. Atualmente cada
+fazenda criada pela interface tem sua própria operação; o modelo mais amplo não implica
+uma interface pronta para todas as combinações. Cenários e checklists expressam objetivos
+quando não houver indicação de implementação. Validação em aparelho e publicação exigem
+evidências próprias.
 
 ## 1. Visão do produto
 
-O AgroGest será um aplicativo de **gestão operacional, zootécnica, econômica, financeira, documental e societária da pecuária**, projetado para uso no campo, **offline-first** e com sincronização quando houver conexão.
+O AgroGest é um aplicativo de **gestão operacional, zootécnica, econômica, financeira, documental e societária da pecuária**, projetado para uso no campo, **offline-first** e com sincronização quando houver conexão.
 
 ### Problema identificado
 
@@ -21,7 +33,7 @@ O produtor usa planilhas para registrar compras de animais e insumos, despesas, 
 3. **Operação e propriedade são coisas diferentes:** uma fazenda pode abrigar mais de uma operação, com sócios distintos; uma operação pode utilizar várias fazendas.
 4. **Competência/ocorrência diferente de caixa:** registrar o fato econômico e seus pagamentos/recebimentos em datas distintas.
 5. **Resultado real e ajustado:** calcular ambos, com e sem custo de oportunidade da pastagem própria.
-6. **Aprovação por segunda pessoa:** nenhum lançamento é efetivado sem aprovação de outro usuário habilitado; despesas dependem de outro sócio autorizado.
+6. **Aprovação conforme elegibilidade:** com outro aprovador habilitado, lançamentos exigem segunda aprovação; sem ele, o servidor pode efetivar após validação. Baixas e movimentações financeiras têm política própria. Ver RF-16.
 7. **Offline verdadeiro:** consulta e captura no dispositivo sem internet, sincronização posterior com integridade e trilha de auditoria.
 8. **Precisão identificada:** diferenciar medida efetiva, estimativa visual e apropriação proporcional; nunca apresentar estimativas como rastreabilidade individual comprovada.
 
@@ -108,7 +120,7 @@ Regras:
 - Não permitir quantidade negativa nem baixa superior ao saldo confirmado; conflitos offline exigem revisão.
 - Manter saldo e custo dos remanescentes após uma venda parcial.
 
-### RF-05 — Identificação individual opcional, desde a primeira versão
+### RF-05 — Identificação individual opcional (escopo planejado)
 
 - Operar integralmente por lote **sem exigir brinco ou identificação interna**.
 - Permitir cadastro individual opcional: brinco/código, marca, origem, fazenda, lote de manejo, pesos, intervenções e histórico.
@@ -266,21 +278,27 @@ Perfis iniciais configuráveis: **sócio**, **sócio administrador**, **gerente/
 - Sócio de uma operação não recebe automaticamente acesso irrestrito a outra.
 - Toda aprovação valida que o usuário é habilitado **na operação impactada**.
 
-### RF-16 — Aprovação obrigatória por segunda pessoa
+### RF-16 — Política de aprovação
 
-> **Exceção vigente no aplicativo, preservada na integração de 18/10/2026:** sem outra pessoa elegível na operação, o produtor sozinho efetiva o lançamento após validação de saldo pelo servidor. Quando existe aprovador elegível, continuam valendo autoria distinta e outro sócio no financeiro. A regra original do levantamento abaixo exige segunda pessoa em todos os casos; esta divergência de produto está explicitada para não ser alterada silenciosamente durante a integração. Ver [SUPABASE.md](./SUPABASE.md).
+**Regra vigente:** um lançamento exige segunda aprovação quando existe outra pessoa elegível
+na operação. O autor nunca aprova o próprio lançamento. Convites pendentes não tornam alguém
+aprovador. Sem outra pessoa elegível, o registro pode ser efetivado pelo servidor após validar
+permissões, saldo e consistência; no modo local, o domínio simula essa validação.
 
-**Regra de negócio confirmada: TODO lançamento requer segunda aprovação; nunca autoaprovação.** Isso vale para lançamentos operacionais e financeiros, inclusive quando criados por sócios.
+- Despesa, venda, nota fiscal, receita e ajuste de estoque exigem **outro sócio** quando houver
+  aprovador elegível. Consumo, pesagem, mortalidade e transferências operacionais seguem a
+  elegibilidade de membros da operação.
+- **Baixas e movimentações financeiras** são registradas pelo sócio que as realizou, sem segunda
+  aprovação, com auditoria e estorno; a baixa depende de obrigação confirmada e saldo em aberto.
+- Rascunho, aguardando envio, pendente de aprovação, aprovado, rejeitado e conflito são estados
+  distintos. Uma intenção offline não confirma efeitos no servidor.
+- Efeitos derivados (parcelas, rateios e estoque) seguem a aprovação da origem. Correções e
+  estornos preservam o histórico. Aprovação cruzada entre operações é política a detalhar.
 
-- **Despesa/pagamento/lançamento financeiro:** aprovado por **outro sócio** autorizado da operação. Se houver rateio entre operações societariamente distintas, exigir aprovação apropriada das operações afetadas, conforme política a detalhar.
-- **Lançamentos operacionais** (pesagens, mortalidade, consumo, transferência etc.): outro usuário habilitado para aprovar naquela operação, obrigatoriamente distinto do autor; avaliar exigências específicas adicionais por risco.
-- Estados propostos: **rascunho local → aguardando envio → pendente de aprovação → aprovado/efetivado** ou **rejeitado/devolvido para correção**; alterações aprovadas geram nova revisão/estorno.
-- Um lançamento não aprovado pode aparecer em **visões provisórias**, claramente separadas de saldos/resultado consolidados.
-- Alterações em despesas, rateios, vendas, pagamentos e movimentações aprovadas devem preservar o histórico e passar por nova autorização.
-- Aprovações incluem identidade, hora, escopo, versão aprovada e justificativa, quando relevante.
-- Se não houver segundo aprovador elegível, permanecer pendente: **sem aprovação automática, mesmo no caso de um único usuário disponível**.
-- Uma operação pode criar efeitos derivados (parcelas, rateios, estoque, contas) cobertos pela **mesma aprovação do lançamento de origem**; não exigir múltiplas aprovações artificiais para cada efeito derivado.
-- Exigir que o aprovador veja claramente o **impacto total** da operação antes de confirmar.
+Referências: `../apps/mobile/src/domain/approval.ts` e [contratos do backend](SUPABASE.md).
+**Decisão anterior, substituída:** o levantamento inicial exigia segunda pessoa até para o
+produtor sozinho. A exceção já estava implementada e documentada desde 18/10/2026; esta revisão
+apenas elimina a contradição textual, sem alterar o aplicativo.
 
 ### RF-17 — Mobile offline-first e sincronização
 
@@ -310,7 +328,7 @@ Segurança e riscos:
 - uma revogação realizada no servidor não consegue apagar instantaneamente dados de aparelho desconectado: mitigar por políticas de cache, criptografia e revalidação na sincronização;
 - o registro salvo somente no celular **pode se perder antes de sincronizar**, logo oferecer avisos e backups adequados.
 
-**Arquitetura escolhida em 14/10/2026:** aplicativo React Native + Expo (Android/iOS), TypeScript, SQLite offline, PostgreSQL/Supabase (incluindo Supabase Auth) e API TypeScript para comandos/aprovações. **PowerSync segue em avaliação, condicionado a uma prova de conceito**; Next.js está planejado para o painel web futuro. A arquitetura do antigo `old-agrogest/` não determina as decisões do novo produto. Ver [ARQUITETURA_TECNICA.md](./ARQUITETURA_TECNICA.md) (ADR-001).
+**Arquitetura atual:** SQLite por conta, fila própria e comandos RPC transacionais no Supabase. Alternativas e evolução estão em [ARQUITETURA_TECNICA.md](ARQUITETURA_TECNICA.md).
 
 ### RF-18 — Auditoria e relatórios exportáveis
 
@@ -320,52 +338,34 @@ Segurança e riscos:
 - Exportar relatórios gerenciais, financeiros, societários, de lotes e documentação em formatos adequados (a definir).
 - Disponibilizar filtros por fazenda, operação, sócio, lote, fornecedor, frigorífico e período.
 
-### RF-19 — UX/UI adaptativa por perfil, experiência e contexto
+### RF-19 — UX adaptativa por perfil, experiência e contexto
 
-**Diretriz confirmada:** o AgroGest deve ser intuitivo para usuários operacionais com pouca familiaridade com sistemas gerenciais, sem limitar análises profundas para produtores, sócios e gestores habituados a dashboards. A **solução de interface abaixo é proposta**, sujeita a prototipação e testes.
+**Implementado:** modos Essencial, Gerencial e Analítico, tema claro/escuro, navegação por
+permissão e preferências por usuário. Modo de apresentação nunca concede acesso financeiro,
+dispensa regras de aprovação ou altera resultados calculados (RN-16).
 
-- Separar **cargo/vínculo**, **permissões de acesso** e **modo de experiência**; modos jamais concedem acesso, dispensam aprovação ou alteram regras econômicas.
-- Oferecer modos de apresentação sugeridos **Essencial**, **Gerencial** e **Analítico**, selecionáveis pelo usuário e alteráveis posteriormente.
-- Personalizar a home conforme operações/fazendas autorizadas, atribuições e atalhos preferidos.
-- No modo Essencial: ações claras, formulários guiados, poucas distrações, linguagem simples, botões grandes e feedback imediato.
-- Nos modos Gerencial/Analítico: KPIs, gráficos, comparações, filtros, relatórios detalhados, histórico de rateios e auditoria, com visualizações simples/detalhadas quando útil.
-- Mostrar sempre operação, fazenda, unidade de medida, status de aprovação e status de sincronização nas tarefas relevantes.
-- Usar ícones, ilustrações, microinterações e animações leves (Lottie/Rive/Reanimated como opções **a validar**); **não depender de GIFs**, animação ou rede para completar tarefas offline.
-- Indicar claramente **medido vs. estimado**, **resultado real vs. ajustado**, **salvo localmente vs. enviado vs. aprovado**.
-- Respeitar acessibilidade, redução de movimento, legibilidade em campo e performance em aparelhos intermediários.
-- Componentizar a UI: cartões, seletores de contexto, fila de pendências, formulários por etapas, gráficos, estados vazios, mensagens e controles de aprovação.
-- Validar protótipos com pessoas de perfis **gerencial e operacional** antes de fechar arquitetura de telas.
+Mostrar unidade, método de peso, operação/fazenda e diferença entre salvo localmente e
+confirmado. Preservar acessibilidade, redução de movimento e legibilidade no campo.
+Navegação, estados, onboarding, componentes e critérios de UX são mantidos em
+[EXPERIENCIA_USUARIO.md](EXPERIENCIA_USUARIO.md), sem repetir aqui o catálogo de telas.
 
-**Proposta de navegação e wireframes:** [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md). A proposta separa menu inferior, telas principais, fluxos guiados e painéis analíticos sem criar backends diferentes por modo.
+### RF-20 — Leitura de notas fiscais por IA
 
-**Navegação implementada em 23/10/2026:** menu inferior por permissão (Início · Rebanho · + · Financeiro para sócios ou Atividade para quem não tem acesso financeiro · Mais), com as telas agrupadas em hubs (Rebanho, Financeiro, Atividade e Fazenda). A permissão só escolhe o que aparece no menu; nenhuma função foi removida e os endereços antigos redirecionam.
+**Necessidade confirmada; integração real ainda não implementada.** O protótipo local devolve
+uma nota fictícia; esse resultado não pode criar dados fiscais simulados na nuvem.
 
-### RF-20 — Leitura de notas fiscais por IA (funcionalidade central)
-
-**Necessidade confirmada em 14/10/2026:** usuário envia uma **nota fiscal em PDF ou imagem/foto**, a IA extrai os dados e **pré-preenche o lançamento**, permitindo salvar as informações sem transcrição manual.
-
-- Prioridade **alta para o MVP**, sobretudo notas de compra de insumos, despesas e posteriormente compra de animais e outras modalidades.
-- Capturar imagens/fotos e PDFs pelo celular; anexar e conservar documento original associado ao lançamento.
-- Offline: permitir fotografar, selecionar arquivos e guardar em fila local. **A análise por IA remota acontecerá após reconexão**; sem prometer extração offline por modelo cloud.
-- Após envio, extrair tipo de nota, fornecedor/emitente, destinatário, número, série, chave quando presente, emissão, itens/quantidades/unidades, totais, frete/desconto/impostos e vencimentos **se constarem no documento**.
-- Oferecer XML de NF-e como formato adicional recomendado quando disponível, com parsing determinístico preferencial aos campos fiscais; PDF/DANFE não se confunde com XML oficial.
-- Pré-preencher um **rascunho**, com revisão/correção pelo usuário e indicação de campos incertos, ausentes ou inconsistentes. Nunca inventar preço, lote, fazenda, parcela, vencimento ou impostos.
-- Sugerir categoria econômica, associação a fornecedor, fazenda e operação, vinculação a lotes, entrada em estoque ou despesa, e rateio, mas **não efetivar sem confirmação e aprovação**.
-- Compra de insumos deve gerar **entrada em estoque**, quando aplicável; sua apropriação como consumo é lançamento distinto.
-- Aplicar a política **RF-16: segundo aprovador obrigatório**; despesas/financeiro exigem outro sócio autorizado, inclusive nos lançamentos originados por IA.
-- Validar somatórios, datas, identificadores, valores, e detectar duplicatas por chave ou combinação de campos/hash antes da efetivação.
-- Manter auditoria da origem documental, campos extraídos, alterações humanas, modelo/versão técnica e aprovação.
-- Não duplicar lançamento financeiro nem registro de estoque em retransmissões/reprocessamentos; respeitar escopo societário e proteção de dados fiscais.
-- Disponibilizar entrada manual e correção se a extração falhar, para nunca bloquear o trabalho do produtor.
-
-**Especificação detalhada (fluxo, dados, offline, testes, riscos):** [IA_DOCUMENTOS_FISCAIS.md](./IA_DOCUMENTOS_FISCAIS.md). Modelo/provedor, métricas de qualidade, custo e suporte a layouts são decisões de implementação **a validar em prova de conceito**.
+A entrega planejada deve aceitar PDF/foto (XML como fonte determinística opcional), extrair
+campos sem inventar dados, apresentar rascunho para revisão humana e aplicar a política RF-16.
+Compra de insumos e consumo são fatos distintos. Reenvio/reprocessamento não duplica efeitos.
+A captura offline, anexos privados, validações, OpenRouter como gateway inicialmente escolhido,
+modelo e critérios de aceite estão em [IA_DOCUMENTOS_FISCAIS.md](IA_DOCUMENTOS_FISCAIS.md).
 
 ## 4. Regras críticas de consistência
 
 | Código | Invariante |
 | --- | --- |
 | RN-01 | Nenhum lançamento pode ser aprovado pelo próprio criador. |
-| RN-02 | Lançamentos financeiros/despesas exigem aprovador que seja **outro sócio autorizado** na operação afetada. |
+| RN-02 | Quando houver aprovador elegível, lançamentos financeiros exigem **outro sócio autorizado**. Exceções e baixas seguem RF-16. |
 | RN-03 | Nenhum evento offline cria saldo definitivo no servidor até validação/sincronização/aprovação. |
 | RN-04 | Um pagamento não altera retroativamente a data da ocorrência econômica; caixa e competência são eixos distintos. |
 | RN-05 | Um custo rateado mantém valor total constante, sem duplicar contas financeiras. |
@@ -380,7 +380,7 @@ Segurança e riscos:
 | RN-14 | Mudança de sócios/percentuais tem vigência e não reescreve automaticamente períodos históricos. |
 | RN-15 | Cargos e permissões são avaliados por escopo de operação/propriedade e versão da política vigente. |
 | RN-16 | O modo Essencial/Gerencial/Analítico modifica a apresentação, **não** a autorização, necessidade de aprovação, precisão, integridade ou o resultado econômico. |
-| RN-17 | Dados extraídos por IA originam **rascunho para conferência**, nunca lançamentos financeiros/pecuários já efetivados; exigir aprovação por segunda pessoa. |
+| RN-17 | Dados extraídos por IA originam **rascunho para conferência**, nunca lançamentos financeiros/pecuários já efetivados; aplicar RF-16 após revisão humana. |
 | RN-18 | Documento armazenado/reenviado ou reprocessado não pode duplicar contas, estoque ou custos; campos ausentes continuam pendentes. |
 
 ## 5. Exemplos de processos ponta a ponta
@@ -440,7 +440,10 @@ Segurança e riscos:
 - **Observabilidade:** registrar erros de sincronização, conflitos e divergências para suporte e correção.
 - **Governança de dados:** política de retenção, backups, recuperação, exportação e segregação entre operações e sócios.
 
-## 7. Proposta de MVP e sequência de entregas
+## 7. Proposta inicial de MVP e sequência de entregas
+
+Direção de produto da descoberta; não é uma lista atual de pendências. Compare com o estado
+implementado no início do documento e com as decisões datadas abaixo.
 
 Esta seção é **sugestão de implementação**, não mudança nos requisitos confirmados.
 
@@ -511,11 +514,13 @@ Estas decisões **ainda não foram confirmadas** pelo produtor:
 
 ## 10. Referência de escopo e andamento
 
-**Confirmado com o produtor até 14/10/2026:** foco em recria/engorda (especialmente fêmeas); compras com comissão/frete; lotes de origem; mistura/divisão/venda parcial; apropriação proporcional e manual; critérios por cabeça ou peso; identificação individual opcional; pesagens reais e visuais; múltiplas fazendas e operações com sócios diferentes, com **sociedade normalmente fixa por fazenda**; comercialização por arroba de carcaça; despesas e caixa em datas diferentes, com parcelas; resultado real e ajustado por aluguel simbólico; app offline-first; equipe multiusuário; aprovação obrigatória por outra pessoa para todos os lançamentos e outro sócio para despesas; necessidade de uma experiência intuitiva para usuários operacionais sem sacrificar a profundidade dos dados gerenciais; **leitura de notas fiscais por IA a partir de PDF/foto, pré-preenchimento e salvamento após revisão/aprovação**.
+O estado implementado e o planejamento estão resumidos em **Como interpretar o escopo**, no
+início deste documento. A política atual de aprovação está no RF-16, que substitui a regra
+original de segunda pessoa obrigatória mesmo para produtor sozinho.
 
-**Propostas a validar:** modos Essencial/Gerencial/Analítico, navegação e wireframes; custo médio por cabeça na baixa parcial; cabeça-dia no aluguel simbólico; estados detalhados de aprovação; aprovações de rateios multioperação; integração e prova de conceito do PowerSync, provedor/modelo multimodal e acurácia das notas fiscais, framework/hospedagem da API, metas de performance; priorização das entregas e regras contábeis/fiscais.
-
-**Observação:** este documento é uma especificação funcional de descoberta, não uma demonstração de conformidade contábil, fiscal ou sanitária e não implica que as funcionalidades estejam implementadas.
+Continuam sujeitos à validação de produto os pontos da seção 9. Modos e navegação já existem;
+PowerSync e API dedicada são alternativas futuras, não dependências da entrega atual.
+Esta referência não comprova conformidade contábil, fiscal ou sanitária.
 
 ## 11. Histórico de requisitos e versionamento
 
@@ -547,6 +552,106 @@ O Git registra o histórico técnico de commits; este quadro registra **decisõe
 - [EXPERIENCIA_USUARIO.md](./EXPERIENCIA_USUARIO.md) — arquitetura de informação, modos de interface, fluxos, wireframes textuais e critérios de UX.
 - [ARQUITETURA_TECNICA.md](./ARQUITETURA_TECNICA.md) — ADR-001, stack tecnológica, operação offline, sincronização, segurança, POC e implementação.
 - [IA_DOCUMENTOS_FISCAIS.md](./IA_DOCUMENTOS_FISCAIS.md) — upload PDF/foto, extração, revisão, aprovação, deduplicação, privacidade e critérios de aceite.
+
+
+## Regras implementadas de estoque e financeiro
+
+Consolidadas do antigo guia mobile em 26/10/2026. Complementam RF-07 a RF-16; os contratos
+SQL ficam em [Supabase](SUPABASE.md).
+
+
+**Estoque.** Em *Mais › Fazenda › Estoque de insumos*, o sócio cadastra o insumo (sal, sal mineral, proteinado, ração,
+medicamento) com a unidade em que o saldo é controlado (ex.: saco) e as conversões da compra (ex.: 1 t = 40 sacos).
+A compra é uma *Despesa* com destino **Compra para o estoque**: os itens entram no estoque da fazenda e as parcelas
+viram contas a pagar, mas **nenhum custo vai para os lotes**. No dia a dia, *Registrar › Consumo de insumo* (qualquer
+pessoa da operação, inclusive funcionário) baixa o estoque e leva o custo aos lotes, rateado pela composição na data
+do consumo ou pela cabeça-dia de um período (ex.: 5 sacos na semana). Ajuste de inventário (contagem, perda) exige
+outro sócio; transferência entre fazendas da mesma operação sai pelo custo médio e chega quando aprovada. A tela de
+estoque mostra saldo, duração prevista pelo consumo dos últimos 30 dias e alerta de estoque mínimo (também em
+*Atividade › Para você*). Funcionário vê quantidades, nunca valores.
+
+**Financeiro (só sócios).** Na aba *Financeiro*: contas a pagar e a receber das fazendas do contexto, com
+situação (em aberto, vence hoje, vencida, paga em parte, paga), filtros por período, fornecedor e categoria, e
+seleção de várias parcelas para uma baixa só. A baixa registra conta, data, forma, juros, multa, desconto e o
+número do comprovante; o estorno pede motivo e não apaga nada. Contas financeiras com saldo inicial e extrato,
+plano de contas (padrão + categorias da operação, com natureza) e fornecedores e clientes (em *Cadastros*, com sócios e
+recorrentes), sugeridos ao digitar o
+nome na despesa e na venda. A venda ganhou o recebimento à vista ou a prazo. Parcelas vencidas e as que vencem em
+até 3 dias aparecem em *Atividade › Para você* e no início Gerencial; o aparelho agenda avisos locais 3 dias antes e no dia
+(`expo-notifications`; na web não há aviso, e push remoto fica para depois).
+
+**Compra do lote no financeiro.** Ao cadastrar um lote com valor de compra, o próximo passo é *Pagamento da
+compra*: para os animais, a comissão e o frete (cada um pode ir para uma pessoa diferente), informar se já foi pago
+(com a conta e a data, vira baixa), à vista numa data ou parcelado. As parcelas viram contas a pagar na categoria
+*Compra de animais* (natureza investimento). A compra **não entra nos custos do mês**: o valor já está no custo do lote
+e vira custo do resultado quando os animais são vendidos; no caixa, sai em cada pagamento. **Lotes antigos não viram
+conta sozinhos** (senão apareceriam como vencidos): a tela do lote mostra *Informar como a compra foi paga*. Depois
+de uma parcela paga, valores e parcelas da compra ficam travados (estorne a baixa para mudar); mudar o valor sem
+pagamentos descarta o plano, que é informado de novo. Transferência entre fazendas não gera conta.
+
+Como funciona por dentro:
+
+- **Contas a pagar e a receber não são copiadas**: são as parcelas dos lançamentos aprovados (despesa, nota
+  revisada, venda), com ID `lançamento:índice` (`obligations` em `../apps/mobile/src/domain/finance.ts`). Despesas antigas com
+  parcelas já aparecem em aberto, sem migração de dados. Lançamento pendente ainda não é conta.
+- **Saldo e custo do estoque também são derivados**: `stockLedger` (`../apps/mobile/src/domain/stock.ts`) reconstrói cada
+  insumo por fazenda em ordem de ocorrência, igual a `private.stock_replay` no servidor. O custo do consumo
+  (`derivedCents`/`derivedAllocations`) é calculado a cada leitura por `costEntries` e nunca é gravado.
+- **Resultado ≠ caixa**: a baixa muda o saldo da conta, nunca o custo; a compra para o estoque não entra nos custos
+  do mês nem dos lotes; o consumo entra. Aluguel simbólico continua fora do caixa.
+
+**Padrões adotados enquanto as questões abertas não são decididas** (cada um isolado para trocar fácil):
+
+| Padrão | Onde trocar |
+| --- | --- |
+| Custo médio ponderado por insumo e fazenda | `outflowValue` em `../apps/mobile/src/domain/stock.ts` e `private.stock_replay` |
+| Estoque controlado por fazenda (não por depósito) | chave `farmId` de `stockLedger` |
+| Perda de estoque fora do custo dos lotes | `LOSS_TO_LOTS` em `../apps/mobile/src/domain/stock.ts` |
+| Baixa por quem pagou, sem segunda aprovação, só sobre conta aprovada | `paymentConflict` e `register_payment` |
+| Padrão de aviso: 3 dias antes e no dia, às 8 h; antecedência configurável | `ALERT_DAYS` e `ALERT_HOUR` em `../apps/mobile/src/domain/finance.ts` |
+| Contas financeiras pertencem à operação | `FinancialAccount.operationId` |
+| Comprovante como texto (nº de autenticação/ID do Pix) | o envio de arquivos ainda não existe |
+
+**Gestão financeira (fases 2 e 3).** No Financeiro, além das contas a pagar e a receber:
+
+- **Movimentar:** transferência entre contas, aporte, retirada e distribuição de lucro de sócio, liberação de
+  financiamento e adiantamento de cliente. Mudam saldos, nunca o resultado.
+- **Cartão de crédito:** conta do tipo cartão, com dia de fechamento e vencimento. Pagar com o cartão põe a compra na
+  fatura; a fatura aparece em A pagar e nos avisos e se paga com uma transferência para o cartão.
+- **Baixa por um sócio:** "Um sócio pagou" registra a despesa paga com dinheiro próprio como reembolso a pagar a ele
+  ou como aporte. No recebimento, "Compensar adiantamento" quita a venda com o adiantamento do frigorífico.
+- **Renegociar ou cancelar** uma ou várias parcelas (mudar vencimento ou valor, dividir, agrupar), com motivo,
+  histórico e desfazer.
+- **Sócios:** conta corrente de cada sócio (aportes, retiradas, distribuições, reembolsos) e sugestão de distribuição
+  do resultado pela participação.
+- **Financiamentos:** contrato com cronograma sugerido (SAC com carência), liberação e parcelas a pagar.
+- **Despesas recorrentes:** previstas todo mês no fluxo e nos avisos; lançar o mês preenche a despesa.
+- **Outra receita** (couro, arrendamento, serviços), em Registrar: vira conta a receber, sujeita à política do RF-16.
+- **Relatórios** (uma tela com as abas Fluxo, Orçamento e Resultados): **fluxo de caixa** realizado e projetado por dia,
+  semana ou mês, com alerta de saldo negativo; **resultados** com DRE
+  gerencial (competência) e a ponte do resultado para o caixa, contas por idade e gastos por categoria, fornecedor e
+  centro de custo comparados ao período anterior; **orçamento** por categoria e mês; **exportação** em PDF, CSV e o
+  pacote do contador (planilha do Excel com uma aba por relatório).
+- **Conciliação bancária** por extrato OFX ou CSV (sugere a parcela de mesmo valor e vencimento próximo; o ID da linha
+  vira o comprovante e não duplica) e **importação da planilha** atual (parcelas em aberto como saldo de abertura e
+  saldos iniciais das contas), com modelo para baixar.
+- **Avisos:** a antecedência (no dia, 1, 3, 5, 7 ou 15 dias) e o lembrete diário das vencidas ficam em Preferências.
+- No modo **Analítico**, custo por arroba produzida e por cabeça/mês com os custos reais apropriados aos lotes.
+
+Mais padrões provisórios, isolados para trocar fácil:
+
+| Padrão | Onde trocar |
+| --- | --- |
+| Movimentação e baixa registradas por quem fez, sem segunda aprovação (auditáveis e estornáveis) | `register_movement`/`register_payment` e `movementErrors` |
+| DRE com custo de aquisição dos vendidos pela média de compra por cabeça; custos de produção no mês da despesa | `buildDre` em `../apps/mobile/src/domain/reports.ts` |
+| Distribuição sugerida pela participação de Pessoas (sem participação, partes iguais) | `distributeByShare` em `../apps/mobile/src/domain/treasury.ts` |
+| Cronograma de financiamento sugerido em SAC | `sacSchedule` em `../apps/mobile/src/domain/treasury.ts` |
+| Saldo projetado: vencidas contam hoje | `projectedFlow` em `../apps/mobile/src/domain/reports.ts` |
+
+Ainda não: anexar o arquivo do comprovante (o número segue como texto), push pelo servidor (os avisos são locais),
+cargo de leitura para contador e o fechamento mensal (questões em aberto). Hoje cada fazenda criada pelo app tem a
+própria operação, então a transferência de estoque entre fazendas só aparece quando uma operação tiver mais de uma
+fazenda.
 
 ## Centros de custo e finalidades (issue #48)
 
