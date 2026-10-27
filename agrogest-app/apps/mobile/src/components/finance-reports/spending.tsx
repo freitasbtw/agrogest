@@ -36,8 +36,8 @@ export function SpendingReport({ book, period }: { book: FinanceBook; period: Pe
     setBusy(true); setFailure(null);
     try {
       await shareTextFile(`agrogest-gastos-${basis}-${range.from}-${range.to}.csv`, toCsv([
-        ['Data', 'Lançamento', 'Categoria', 'Centro de custo', 'Agrupamento', 'Valor', 'ID', 'Baixa'],
-        ...details.map((d) => [d.date, d.title, d.category, d.center, d.group, { cents: d.cents }, d.entryId, d.paymentId ?? '']),
+        ['Data', 'Lançamento', 'Categoria', 'Centro de custo', 'Agrupamento', 'Valor', 'ID', 'Baixa', 'Pagamento da fatura'],
+        ...details.map((d) => [d.date, d.title, d.category, d.center, d.group, { cents: d.cents }, d.entryId, d.paymentId ?? '', d.movementId ?? '']),
       ]), 'text/csv');
     } catch (e) { setFailure(e instanceof Error ? e.message : 'Não foi possível exportar.'); }
     finally { setBusy(false); }
@@ -73,7 +73,7 @@ export function SpendingReport({ book, period }: { book: FinanceBook; period: Pe
     </Card>
     <AppText variant="caption" tone="muted">{basis === 'competencia'
       ? 'Compras e serviços aprovados pela data de ocorrência, inclusive estoque e investimentos.'
-      : 'Somente valores baixados no período, incluindo juros, multas e descontos proporcionais. Inclui pagamentos por sócio e cartão; a fatura e o reembolso não repetem a despesa. Não equivale ao fluxo das contas bancárias.'}</AppText>
+      : 'Somente valores baixados no período, incluindo juros, multas e descontos proporcionais. Pagamentos por sócio contam quando pagos ao fornecedor; reembolsos não repetem a despesa. Compras no cartão contam somente na quitação da fatura, proporcionalmente.'}</AppText>
     <AppText variant="caption" tone="muted">Categoria, centro e lote são visões dos mesmos gastos. Seus totais não devem ser somados entre si.</AppText>
     <Section title="Lançamentos do período"><Group>
       {details.slice(page * 30, (page + 1) * 30).map((d, i) => <ListRow key={`${d.paymentId ?? d.entryId}:${i}`} icon="file-document-outline" title={d.title}

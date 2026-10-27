@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_CATEGORIES, installmentViews } from '../apps/mobile/src/domain/finance.ts';
+import { cardInvoices, DEFAULT_CATEGORIES, installmentViews } from '../apps/mobile/src/domain/finance.ts';
 import { spending, spendingDetails } from '../apps/mobile/src/domain/reports.ts';
 import { assertCostCenter, validateCostCenter } from '../apps/mobile/src/domain/cost-centers.ts';
 import { selectWorkspace } from '../apps/mobile/src/state/workspace-selectors.ts';
@@ -119,4 +119,44 @@ test('nested renegotiations retain non-expense shares and rounding reconciles ex
   assert.equal(total(rows), 20000, 'the other 20000 belongs to an imported balance, not a new expense');
   assert.equal(rows.find((r) => r.key === 'wheel').cents, 10000);
   assert.equal(rows.find((r) => r.key === 'tank').cents, 10000);
+});
+
+test('card purchases become cash spending only on actual partial invoice payments, preserving opening debt and farm scope', () => {
+  const entries = [expense('a', 10000, 'cat-mao-de-obra', 'wheel', { occurredAt: '2026-09-20' }),
+    expense('b', 20000, 'cat-outros', 'tank', { occurredAt: '2026-09-20', farmId: 'f2' })];
+  const bank = { id: 'bank', operationId: 'o1', kind: 'corrente' };
+  const card = { id: 'card', operationId: 'o1', kind: 'cartao', closingDay: 5, dueDay: 15,
+    openingBalanceCents: -6000, openingDate: '2026-09-20' };
+  const payments = [payment('charge-a', [{ entryId: 'a', index: 0, cents: 10000 }], { accountId: 'card', paidAt: '2026-09-20' }),
+    payment('charge-b', [{ entryId: 'b', index: 0, cents: 20000 }], { accountId: 'card', paidAt: '2026-09-20' })];
+  const b = book(entries, { accounts: [bank, card], payments, movements: [] });
+  assert.equal(total(spending(b, period, 'centro', { basis: 'caixa' })), 0, 'charging the card does not spend cash');
+  const transfer = (id, cents, occurredAt) => ({ id, cents, occurredAt, createdAt: occurredAt, operationId: 'o1', status: 'efetivado',
+    kind: 'transferencia', fromAccountId: 'bank', toAccountId: 'card', invoiceMonth: '2026-10' });
+  b.movements = [transfer('first', 9000, '2026-10-15'), transfer('second', 27000, '2026-11-15'),
+    { ...transfer('reversed', 9000, '2026-10-20'), status: 'estornado' }];
+  b.invoices = cardInvoices(card, payments, b.movements, '2026-11-20');
+  assert.equal(total(spending(b, period, 'centro', { basis: 'caixa' })), 2500);
+  b.farmIds.add('f2');
+  assert.equal(total(spending(b, period, 'centro', { basis: 'caixa' })), 7500);
+  assert.equal(total(spending(b, { from: '2026-11-01', to: '2026-11-30' }, 'centro', { basis: 'caixa' })), 22500);
+  assert.equal(total(spending(b, { from: '2026-09-01', to: '2026-09-30' }, 'centro', { basis: 'caixa' })), 0);
+  assert.deepEqual(spendingDetails(b, period, { basis: 'caixa' }).map((d) => d.movementId), ['first', 'first']);
+});
+
+test('invoice partial cents reconcile per original expense; partner reimbursement never repeats supplier spending', () => {
+  const a = expense('a', 1, 'cat-mao-de-obra', 'wheel'), b = expense('b', 1, 'cat-outros', 'tank');
+  const card = { id: 'card', operationId: 'o1', kind: 'cartao', closingDay: 5, dueDay: 15, openingBalanceCents: 0, openingDate: '2026-09-01' };
+  const bank = { id: 'bank', operationId: 'o1', kind: 'corrente' };
+  const charge = payment('charge', [{ entryId: 'a', index: 0, cents: 1 }, { entryId: 'b', index: 0, cents: 1 }], { accountId: 'card', paidAt: '2026-09-20' });
+  const movements = ['2026-10-10', '2026-10-20'].map((date, i) => ({ id: `invoice-${i}`, operationId: 'o1', kind: 'transferencia',
+    status: 'efetivado', fromAccountId: 'bank', toAccountId: 'card', invoiceMonth: '2026-10', cents: 1, occurredAt: date, createdAt: date }));
+  const ledger = book([a, b], { payments: [charge], accounts: [bank, card], movements, invoices: cardInvoices(card, [charge], movements, '2026-10-27') });
+  const rows = spending(ledger, period, 'centro', { basis: 'caixa' });
+  assert.equal(rows.find((r) => r.key === 'wheel').cents, 1);
+  assert.equal(rows.find((r) => r.key === 'tank').cents, 1);
+  ledger.payments = [payment('own-money', [{ entryId: 'a', index: 0, cents: 1 }], { accountId: null, partnerId: 'partner', partnerMode: 'reembolso' }),
+    payment('refund', [{ entryId: 'own-money', index: 0, cents: 1 }])];
+  ledger.movements = [];
+  assert.equal(total(spending(ledger, period, 'centro', { basis: 'caixa' })), 1);
 });

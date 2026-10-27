@@ -440,7 +440,9 @@ competência, gastos pagos e inativação; não se alteram as projeções de sal
 
 `domain/cost-centers.ts` valida cadastros/referências. `domain/reports.ts` produz fatos por
 ocorrência ou item efetivamente baixado e usa `splitCents` para distribuir ajustes sem perder
-centavos. Renegociações conservam a origem gerencial. A agregação escolhe uma dimensão,
+centavos. Renegociações conservam a origem gerencial. No cartão, as transferências de
+quitação da fatura determinam a data/valor de caixa, com rateio acumulado em centavos entre
+as compras originais; saldo inicial não é convertido em nova despesa. A agregação escolhe uma dimensão,
 portanto não adiciona o agrupamento como outro fato financeiro.
 
 Reclassificações históricas são documentos separados do lançamento aprovado. Isso preserva

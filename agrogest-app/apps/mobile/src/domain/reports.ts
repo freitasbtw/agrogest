@@ -5,6 +5,8 @@ import {
   categoryOf,
   indexInstallments,
   installmentId,
+  invoiceMonthOf,
+  paymentTotal,
   isCashAccount,
   movementSign,
   SETTLING,
@@ -649,6 +651,7 @@ export interface SpendingDetail {
   groupId: string | null;
   group: string;
   paymentId?: string;
+  movementId?: string;
 }
 
 export function entryCostCenter(book: Pick<FinanceBook, 'costClassifications'>, entry: Entry): string | null {
@@ -662,7 +665,7 @@ export function spendingDetails(book: FinanceBook, period: Period, filter: Spend
     e.status === 'aprovado' && (e.kind === 'despesa' || e.kind === 'nota_fiscal') && book.operationIds.has(e.operationId));
   const byId = new Map(expenses.map((e) => [e.id, e]));
   const details: SpendingDetail[] = [];
-  const add = (entryId: string, date: string, cents: number, paymentId?: string) => {
+  const add = (entryId: string, date: string, cents: number, paymentId?: string, movementId?: string) => {
     const entry = byId.get(entryId);
     if (!entry || !book.farmIds.has(entry.farmId) || !within(date, period)) return;
     const n = expenseNature(entry, book.categories);
@@ -673,7 +676,7 @@ export function spendingDetails(book: FinanceBook, period: Period, filter: Spend
     const group = book.costCenters?.find((c) => c.id === center?.parentId && c.operationId === entry.operationId);
     details.push({ entryId, date, title: entry.title, cents, categoryId: n.id ?? n.name, category: n.name,
       costCenterId: centerId, center: center?.name ?? 'Sem centro de custo', groupId: group?.id ?? null,
-      group: group?.name ?? center?.name ?? 'Sem centro de custo', paymentId });
+      group: group?.name ?? center?.name ?? 'Sem centro de custo', paymentId, movementId });
   };
   if (filter.basis !== 'caixa') {
     for (const e of expenses) add(e.id, e.occurredAt, e.amountCents ?? 0);
@@ -694,18 +697,57 @@ export function spendingDetails(book: FinanceBook, period: Period, filter: Spend
         return source.map((s) => ({ entryId: s.entryId, weight: total > 0 ? remaining * s.weight / total : 0 }));
       });
     };
-    for (const payment of book.payments) {
-      if (payment.direction !== 'pagar' || !(book.statuses ?? SETTLING).includes(payment.status) ||
-          !book.operationIds.has(payment.operationId) || !within(payment.paidAt, period)) continue;
-      // Includes own-money/card settlements as a paid expense. This differs from bank account cash flow.
+    const statuses = book.statuses ?? SETTLING;
+    const payments = book.payments.filter((p) => p.direction === 'pagar' && statuses.includes(p.status) && book.operationIds.has(p.operationId));
+    const cards = new Map((book.accounts ?? []).filter((a) => a.kind === 'cartao').map((a) => [a.id, a]));
+    const settlements: { payment: Payment; date: string; cents: number; beforeCents?: number; movementId?: string }[] = payments
+      .filter((p) => !p.accountId || !cards.has(p.accountId))
+      .map((payment) => ({ payment, date: payment.paidAt, cents: paymentTotal(payment) }));
+    // A charge on a credit card is debt, not cash. Attribute actual invoice transfers to
+    // their original charges, retaining opening debt and unrelated charges in the denominator.
+    for (const card of cards.values()) {
+      const invoicePayments = payments.filter((p) => p.accountId === card.id && p.operationId === card.operationId);
+      const transfers = (book.movements ?? []).filter((m) => m.kind === 'transferencia' && m.toAccountId === card.id &&
+        m.operationId === card.operationId && statuses.includes(m.status) &&
+        (book.accounts ?? []).some((a) => a.id === m.fromAccountId && isCashAccount(a)))
+        .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+      const paidByMonth = new Map<string, number>();
+      for (const m of transfers) {
+        const month = m.invoiceMonth ?? invoiceMonthOf(m.occurredAt, card.closingDay!);
+        const charges = invoicePayments.filter((p) => invoiceMonthOf(p.paidAt, card.closingDay!) === month);
+        const weights = charges.map(paymentTotal);
+        const totalCharges = weights.reduce((a, n) => a + n, 0);
+        const invoice = book.invoices?.find((i) => i.accountId === card.id && i.month === month);
+        const denominator = Math.max(totalCharges, invoice?.chargesCents ?? 0);
+        weights.push(denominator - totalCharges);
+        const prior = paidByMonth.get(month) ?? 0;
+        paidByMonth.set(month, prior + m.cents);
+        if (!within(m.occurredAt, period) || denominator <= 0) continue;
+        const before = splitCents(Math.min(prior, denominator), weights).shares;
+        const after = splitCents(Math.min(prior + m.cents, denominator), weights).shares;
+        charges.forEach((payment, i) => {
+          const cents = after[i] - before[i];
+          if (cents > 0) settlements.push({ payment, date: m.occurredAt, cents, beforeCents: before[i], movementId: m.id });
+        });
+      }
+    }
+    for (const event of settlements) {
+      const { payment, date } = event;
+      if (!within(date, period)) continue;
+      // Own-money payments count on the date paid to the supplier; reimbursement is
+      // a different obligation and never repeats that expense.
       const extras = payment.interestCents + payment.fineCents - payment.discountCents;
       const extrasShares = splitCents(Math.abs(extras), payment.items.map((i) => i.cents)).shares;
+      const itemAmounts = payment.items.map((item, i) => item.cents + (extras < 0 ? -1 : 1) * extrasShares[i]);
+      const beforeItems = splitCents(event.beforeCents ?? 0, itemAmounts).shares;
+      const afterItems = splitCents((event.beforeCents ?? 0) + event.cents, itemAmounts).shares;
       payment.items.forEach((item, i) => {
         const sources = origins(item.entryId, item.index);
         // Unrelated obligations stay in the denominator, including inside renegotiation chains.
-        const paid = item.cents + (extras < 0 ? -1 : 1) * extrasShares[i];
-        const shares = splitCents(paid, sources.map((s) => s.weight)).shares;
-        sources.forEach((s, j) => { if (s.entryId) add(s.entryId, payment.paidAt, shares[j], payment.id); });
+        const before = splitCents(beforeItems[i], sources.map((s) => s.weight)).shares;
+        const after = splitCents(afterItems[i], sources.map((s) => s.weight)).shares;
+        const shares = after.map((cents, j) => cents - before[j]);
+        sources.forEach((s, j) => { if (s.entryId) add(s.entryId, date, shares[j], payment.id, event.movementId); });
       });
     }
   }

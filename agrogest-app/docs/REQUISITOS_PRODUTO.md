@@ -575,7 +575,9 @@ Implementado em 27/10/2026 no aplicativo atual. Complementa as regras financeira
 - Competência usa o valor integral pela ocorrência da compra/serviço aprovado. Pagamentos
   (caixa) usa apenas as baixas válidas no período, inclusive parciais e parceladas, com juros,
   multa e desconto distribuídos proporcionalmente em centavos. Preserva a origem nas
-  renegociações. Inclui pagamentos por sócio e cartão; fatura/reembolso não repetem a despesa.
+  renegociações. Pagamentos por sócio contam na quitação ao fornecedor; reembolsos não repetem a despesa.
+  Compras no cartão entram em caixa somente na quitação da fatura, proporcionalmente às
+  parcelas pagas, preservando a parcela de saldo inicial e obrigações sem despesa.
   Esta visão de gastos pagos é distinta do fluxo de contas bancárias existente.
 - Centro e agrupamento são alternativas de agregação: o consolidado não soma pai e filhos.
   Os totais de categoria, finalidade e lote também não se somam entre si. No exemplo da issue:
