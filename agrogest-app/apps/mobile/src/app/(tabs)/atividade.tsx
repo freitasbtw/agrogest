@@ -213,7 +213,7 @@ function Feed({ header, onView }: { header: ReactNode; onView: (next: Recorte) =
   );
 }
 
-const KINDS: EntryKind[] = ['pesagem', 'manejo', 'despesa', 'nota_fiscal', 'mortalidade', 'venda', 'consumo', 'ajuste_estoque', 'transferencia_estoque', 'receita'];
+const KINDS: EntryKind[] = ['pesagem', 'vacinacao', 'manejo', 'despesa', 'nota_fiscal', 'mortalidade', 'venda', 'consumo', 'ajuste_estoque', 'transferencia_estoque', 'receita'];
 
 /** Tudo o que foi registrado, do mais recente para o mais antigo, agrupado por mês. */
 function Records({ header, onView }: { header: ReactNode; onView: (next: Recorte) => void }) {

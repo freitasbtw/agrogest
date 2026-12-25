@@ -360,6 +360,12 @@ Compra de insumos e consumo são fatos distintos. Reenvio/reprocessamento não d
 A captura offline, anexos privados, validações, OpenRouter como gateway inicialmente escolhido,
 modelo e critérios de aceite estão em [IA_DOCUMENTOS_FISCAIS.md](IA_DOCUMENTOS_FISCAIS.md).
 
+### RF-21 — Contagem e registro de vacinação
+
+**Implementado no app.** Pessoas com vínculo na operação registram por fazenda a quantidade de machos e fêmeas vacinados. As faixas são 0–4, 5–12, 13–24, 25–36 e mais de 36 meses. As quantidades são inteiras e não negativas. A finalização exige ao menos um animal e uma data válida até hoje. O nome e o lote da vacina são opcionais.
+
+O total é calculado por sexo e para toda a aplicação. O registro segue a política de campo do [RF-16](#rf-16--política-de-aprovação), mantém a autoria e integra o histórico sanitário da fazenda. A contagem não movimenta cabeças, insumos ou valores. O histórico inclui a situação de sincronização na consulta e na exportação.
+
 ## 4. Regras críticas de consistência
 
 | Código | Invariante |

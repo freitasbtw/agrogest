@@ -11,6 +11,7 @@ import { useApp } from '@/state/app-state';
 import { WeightTag } from './status';
 import { Note } from './ui/controls';
 import { Card, Divider, KV, Section } from './ui/layout';
+import { VaccinationBreakdown, VaccinationExports } from './vaccination';
 
 function Installments({ items, title = 'Pagamento' }: { items: Installment[]; title?: string }) {
   if (items.length === 0) return null;
@@ -83,6 +84,13 @@ export function EntryDetails({ entry }: { entry: Entry }) {
   const pastureRow = (pastureId?: string | null) => (pastureId ? <KV label="Pasto" value={app.pastureName(pastureId)} /> : null);
 
   switch (entry.kind) {
+    case 'vacinacao':
+      return (
+        <>
+          <VaccinationBreakdown entry={entry} />
+          <VaccinationExports entries={[entry]} />
+        </>
+      );
     case 'manejo': {
       const { payload } = entry;
       const from = app.lotGroups(payload.lotId).find((g) => g.pastureId === payload.fromPastureId)?.heads ?? 0;

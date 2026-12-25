@@ -47,6 +47,14 @@ Em **Mais → Sincronização**, é possível repetir o envio ou, após confirma
 
 O primeiro login e a recuperação de senha exigem conexão. O cache não fornece autoridade para confirmar operações sem o servidor. A revogação de acesso não apaga instantaneamente dados de um aparelho desconectado. A sessão nativa é protegida pelo sistema; o banco SQLite ainda não tem criptografia própria. Criptografia de cache e política de expiração/revogação offline continuam pendentes de validação em builds próprios.
 
+## Vacinação offline e compatibilidade
+
+A contagem em andamento é salva no SQLite da conta a cada alteração. Finalizar grava `entries.kind = 'vacinacao'` e a intenção `save_entry` na outbox na mesma transação que remove a contagem em andamento. A sincronização usa a conexão existente do app e reenvia o mesmo UUID de comando. A validação e a aprovação reaproveitam o fluxo auditado de lançamentos de campo.
+
+A migration `20261118191459_vaccination_records.sql` permite o novo tipo e valida a data, as faixas e as quantidades no PostgreSQL. O workspace fornece `vaccinations` e `vaccinationActivity` somente para operações autorizadas. Campos adicionais preservam a leitura por APKs anteriores. O SQLite mantém seu schema. O registro local e a exportação ficam disponíveis para quem tiver a sessão e a fazenda carregadas no aparelho.
+
+**Aplicada em 18/11/2026** no projeto do app atual `aomkvgosqgfuhzllnmic`, com versão confirmada no histórico remoto. Uma transação de teste revertida verificou gravação, reenvio idempotente, leitura no workspace e isolamento entre contas. A verificação em aparelho físico permanece pendente.
+
 ## Verificar
 
 ```sh

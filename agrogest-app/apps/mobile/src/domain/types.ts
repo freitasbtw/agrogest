@@ -4,6 +4,7 @@ export type Mode = 'essencial' | 'gerencial' | 'analitico';
 export type MemberRole = 'socio' | 'funcionario';
 export type EntryKind =
   | 'pesagem'
+  | 'vacinacao'
   | 'despesa'
   | 'mortalidade'
   | 'venda'
@@ -566,6 +567,16 @@ export interface ManejoPayload {
   notes: string;
 }
 
+export type VaccinationAge = '0-4' | '5-12' | '13-24' | '25-36' | '37+';
+export type VaccinationSex = 'macho' | 'femea';
+export type VaccinationCounts = Record<VaccinationAge, Record<VaccinationSex, number>>;
+
+export interface VaccinationPayload {
+  vaccine: string;
+  batch: string;
+  counts: VaccinationCounts;
+}
+
 export type FieldConfidence = 'alta' | 'baixa' | 'ausente';
 export type NfField = 'supplier' | 'number' | 'issuedAt' | 'items' | 'total' | 'installments' | 'farm';
 
@@ -661,6 +672,7 @@ interface EntryBase {
 
 export type EntryContent =
   | { kind: 'pesagem'; payload: PesagemPayload }
+  | { kind: 'vacinacao'; payload: VaccinationPayload }
   | { kind: 'despesa'; payload: DespesaPayload }
   | { kind: 'mortalidade'; payload: MortalidadePayload }
   | { kind: 'venda'; payload: VendaPayload }

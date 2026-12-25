@@ -22,7 +22,7 @@ function decisionFeedback(entry: Entry): { tone: Tone; title: string; message: s
   if (entry.pendingDecision) {
     return { tone: 'info', title: 'Decisão guardada no aparelho', message: 'Só vale depois de sincronizar e ser validada.' };
   }
-  if (entry.status === 'aprovado') return { tone: 'success', title: 'Aprovado', message: 'Entrou nos saldos e resultados.' };
+  if (entry.status === 'aprovado') return { tone: 'success', title: 'Aprovado', message: entry.kind === 'vacinacao' ? 'Vacinação confirmada no histórico da fazenda.' : 'Entrou nos saldos e resultados.' };
   if (entry.status === 'rejeitado') return { tone: 'danger', title: 'Recusado', message: 'O autor vê o motivo e pode corrigir.' };
   return { tone: 'conflict', title: 'Não coube no saldo', message: entry.conflictReason ?? 'Virou conflito para revisão.' };
 }

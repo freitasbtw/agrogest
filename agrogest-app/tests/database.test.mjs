@@ -8,6 +8,9 @@ import { migrate } from '../apps/mobile/src/db/schema.ts';
 import { insertInvite, insertLot, loadSnapshot, setLotTransfer, saveAccount, saveCategory, saveCounterparty, saveFarm, savePasture, savePayment, saveSupply, setFarmBoundary, setLotLocation, setLotPurchasePlan } from '../apps/mobile/src/db/repo.ts';
 import { legacyPastureId } from '../apps/mobile/src/domain/pasture.ts';
 import { insertOperation, insertUser, insertMembership, deleteMembership, refreshOperationAccess } from '../apps/mobile/src/db/repo.ts';
+import { replaceCloudSnapshot } from '../apps/mobile/src/db/repo.ts';
+import { emptyVaccinationCounts, vaccinationTotals } from '../apps/mobile/src/domain/vaccination.ts';
+import { vaccinationReport } from '../apps/mobile/src/domain/vaccination-export.ts';
 
 // Real PostgreSQL execution in WASM. The Auth schema is a fixture, so these
 // tests prove SQL authorization/invariants, not hosted GoTrue or network races.
@@ -842,4 +845,62 @@ test('people: email-only invitations resolve account names, role changes revoke 
   assert.equal((await command(alice, 'invite', unknown)).name, unknown.contact);
   await assert.rejects(command(alice, 'invite', { ...unknown, id: randomUUID(), contact: 'invalid' }), /e-mail/);
   await pg.query('update auth.users set raw_user_meta_data=$1 where id=$2', [JSON.stringify({ name: 'Campo' }), employee]);
+});
+
+test('vaccination uses the same ledger, role checks and offline cache without exposing the new kind to old clients', async () => {
+  const op = randomUUID();
+  const fid = randomUUID();
+  await command(alice, 'create_farm', { ...farmPayload, id: fid, operationId: op });
+  const invitation = { id: randomUUID(), operationId: op, name: 'Campo', contact: `${employee}@example.invalid`, role: 'funcionario', sharePct: null };
+  await command(alice, 'invite', invitation);
+  await command(employee, 'accept_invite', { id: invitation.id });
+  const counts = emptyVaccinationCounts();
+  counts['0-4'].macho = 1;
+  counts['5-12'].femea = 12;
+  counts['37+'].femea = 1;
+  const payload = { counts, vaccine: 'Vacina & campo', batch: '0007' };
+  const input = { ...entryPayload('vacinacao', payload), operationId: op, farmId: fid };
+  const invalid = (fields) => ({ ...input, entry: { ...input.entry, ...fields } });
+  await assert.rejects(command(outsider, 'save_entry', input), /acesso|vínculo/i);
+  await assert.rejects(command(employee, 'save_entry', invalid({ amountCents: 1 })), /vacinação/);
+  await assert.rejects(command(employee, 'save_entry', invalid({ occurredAt: '2999-01-01' })), /data válida/);
+  await assert.rejects(command(employee, 'save_entry', invalid({ payload: { ...payload, counts: emptyVaccinationCounts() } })), /pelo menos um/);
+  await assert.rejects(command(employee, 'save_entry', invalid({ payload: { ...payload, counts: { ...counts, '0-4': { macho: 1.5, femea: 0 } } } })), /inteira/);
+
+  const commandId = randomUUID();
+  const pending = await command(employee, 'save_entry', input, commandId);
+  assert.equal(pending.authorId, employee);
+  assert.equal(pending.status, 'aguardando_aprovacao');
+  assert.deepEqual(await command(employee, 'save_entry', input, commandId), pending);
+  assert.equal((await workspace(outsider)).vaccinations.length, 0);
+  const partnerView = await workspace(alice);
+  assert.equal(partnerView.entries.some((e) => e.kind === 'vacinacao'), false);
+  assert.equal(partnerView.activity.some((a) => a.subject.entryKind === 'vacinacao'), false);
+  assert.deepEqual(partnerView.vaccinations.filter((e) => e.id === input.id), [pending]);
+  assert.ok(partnerView.vaccinationActivity.some((a) => a.subject.entryId === input.id));
+
+  const decision = { id: input.id, operationId: op, expectedVersion: pending.version, decision: 'aprovar', note: '' };
+  await assert.rejects(command(employee, 'decide_entry', decision), /outra pessoa/);
+  const approved = await command(alice, 'decide_entry', decision);
+  assert.equal(approved.status, 'aprovado');
+  assert.equal(approved.decidedBy, alice);
+  const employeeView = await workspace(employee);
+  assert.deepEqual(employeeView.vaccinations.find((e) => e.id === input.id), approved);
+  assert.ok(employeeView.vaccinationActivity.some((a) => a.subject.entryId === input.id));
+
+  const sqlite = new DatabaseSync(':memory:');
+  try {
+    const db = sqliteAdapter(sqlite);
+    await migrate(db);
+    await replaceCloudSnapshot(db, { ...employeeView, lots: [] });
+    const saved = (await loadSnapshot(db)).entries.find((e) => e.id === input.id);
+    assert.deepEqual(vaccinationTotals(saved.payload.counts), { males: 1, females: 13, total: 14 });
+    const report = [{ entry: saved, farm: 'Fazenda & Escola', author: 'Campo', status: 'Aprovado' }];
+    assert.match(vaccinationReport(report, 'txt'), /Total: 14 \(1 M · 13 F\)/);
+    const excel = vaccinationReport(report, 'excel');
+    assert.match(excel, /Vacina &amp; campo/);
+    assert.match(excel, /ss:Type="String">0007</);
+  } finally {
+    sqlite.close();
+  }
 });

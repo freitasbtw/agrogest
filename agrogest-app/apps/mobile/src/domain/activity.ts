@@ -72,6 +72,7 @@ export interface ActivityText {
 
 const ENTRY_NOUN: Record<EntryKind, string> = {
   pesagem: 'uma pesagem',
+  vacinacao: 'uma vacinação',
   manejo: 'uma mudança de pasto',
   despesa: 'uma despesa',
   nota_fiscal: 'uma nota fiscal',
@@ -85,6 +86,7 @@ const ENTRY_NOUN: Record<EntryKind, string> = {
 
 const ENTRY_ICON: Record<EntryKind, string> = {
   pesagem: 'scale-balance',
+  vacinacao: 'needle',
   manejo: 'swap-horizontal',
   despesa: 'cash-minus',
   nota_fiscal: 'file-document-outline',

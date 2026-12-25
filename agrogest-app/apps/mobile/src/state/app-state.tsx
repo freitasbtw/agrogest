@@ -58,6 +58,7 @@ import {
   type PastureReportResult,
 } from '@/domain/pasture';
 import { assertCostCenter, validateCostCenter } from '@/domain/cost-centers';
+import { vaccinationDraftKey, vaccinationError } from '@/domain/vaccination';
 import type {
   Budget,
   CostCenter,
@@ -322,7 +323,7 @@ interface AppContextValue {
   setOnline: (online: boolean) => Promise<void>;
   sync: () => Promise<void>;
   discardPendingChanges: () => Promise<void>;
-  saveEntry: (input: EntryInput, options: { submit: boolean; existingId?: string }) => Promise<Entry>;
+  saveEntry: (input: EntryInput, options: { submit: boolean; existingId?: string; vaccinationDraftId?: string }) => Promise<Entry>;
   decide: (entryId: string, decision: Decision, note: string) => Promise<Entry>;
   discard: (entryId: string) => Promise<void>;
   loadSampleData: () => Promise<void>;
@@ -594,14 +595,15 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
     } finally { status.update({ syncing: false }); }
   };
 
-  const persistCloud = async (kind: CloudCommandKind, payload: Record<string, unknown>, write?: () => Promise<void>) => {
+  const persistCloud = async (kind: CloudCommandKind, payload: Record<string, unknown>, write?: () => Promise<void>, waitForSync = true) => {
     await cloudTransaction(db, async () => {
       await write?.();
       await enqueue(db, kind, payload);
     });
     status.update({ pendingCommands: await queuedCommandCount(db) });
     await reload();
-    await runSync();
+    const sync = runSync();
+    if (waitForSync) await sync;
   };
 
   const farmOperation = (farmId: string) => {
@@ -1716,7 +1718,7 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
       await reload();
     },
 
-    saveEntry: async (input, { submit, existingId }) => {
+    saveEntry: async (input, { submit, existingId, vaccinationDraftId }) => {
       const now = nowISO();
       const existing = existingId ? entries.find((e) => e.id === existingId) : undefined;
       const history = existing
@@ -1724,9 +1726,20 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         : [{ at: now, by: user.id, action: 'criado' as const }];
       if (submit) history.push({ at: now, by: user.id, action: 'enviado' });
       const { kind, payload, operationId, farmId, title, amountCents, occurredAt } = input;
+      const draftId = kind === 'vacinacao' ? vaccinationDraftId : undefined;
+      if (kind === 'vacinacao') {
+        const failure = vaccinationError(payload, occurredAt, today);
+        if (failure) throw new Error(failure);
+        if (!roleIn(operationId) || !farms.some((farm) => farm.id === farmId && farm.operationId === operationId)) {
+          throw new Error('Escolha uma fazenda à qual você tem acesso.');
+        }
+        if (existingId && (existing?.kind !== 'vacinacao' || existing.farmId !== farmId || existing.authorId !== user.id || !['rascunho', 'rejeitado', 'conflito'].includes(existing.status))) {
+          throw new Error('Esta vacinação já foi finalizada ou não está disponível para revisão.');
+        }
+      }
       if (kind === 'despesa' || kind === 'nota_fiscal') assertCostCenter(costCenters, operationId, payload.costCenterId);
       let entry = {
-        id: existing?.id ?? randomUUID(),
+        id: existing?.id ?? draftId ?? randomUUID(),
         status: submit ? submittedStatus(online) : 'rascunho',
         operationId,
         farmId,
@@ -1746,6 +1759,17 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         kind,
         payload,
       } as Entry;
+      const saveLocal = async () => {
+        if (draftId) {
+          const key = vaccinationDraftKey(existingId);
+          const saved = await db.getFirstAsync<{ id: string }>("SELECT json_extract(value, '$.id') AS id FROM settings WHERE key = ?", [key]);
+          const current = await db.getFirstAsync<{ status: Entry['status'] }>('SELECT status FROM entries WHERE id = ?', [entry.id]);
+          const alreadyFinalized = existingId ? !current || !['rascunho', 'rejeitado', 'conflito'].includes(current.status) : !!current;
+          if (alreadyFinalized || (saved && saved.id !== draftId)) throw new Error('Esta contagem mudou. Reabra o registro no histórico de vacinação.');
+          await repo.deleteSetting(db, key);
+        }
+        await repo.saveEntry(db, entry);
+      };
       for (const relatedId of entryLotIds(entry)) {
         const related = lots.find((l) => l.id === relatedId);
         if (related?.transfer?.outgoing) throw new Error('Este lote já foi transferido. Registre na fazenda de destino.');
@@ -1814,11 +1838,13 @@ export function AppStateProvider({ children, onReady }: { children: ReactNode; o
         const prior = (await queuedCommands(db)).some((command) => command.payload.id === entry.id);
         await persistCloud('save_entry', { id: entry.id, operationId, farmId, entry: input, submit,
           expectedVersion: prior ? 'after-previous' : existing?.version ?? (settings[`entryVersion:${entry.id}`] ? Number(settings[`entryVersion:${entry.id}`]) : null) },
-          () => repo.saveEntry(db, entry));
+          saveLocal, !draftId);
+        if (draftId) return entry;
         return (await cloudTransaction(db, () => repo.loadSnapshot(db))).entries.find((e) => e.id === entry.id) ?? entry;
       }
       if (submit && online) entry = receive(workflowContext(), entry);
-      await repo.saveEntry(db, entry);
+      if (draftId) await cloudTransaction(db, saveLocal);
+      else await saveLocal();
       await reload();
       return entry;
     },

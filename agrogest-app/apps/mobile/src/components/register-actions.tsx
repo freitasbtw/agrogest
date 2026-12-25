@@ -68,6 +68,9 @@ export function RegisterActions({ onNavigate }: { onNavigate?: () => void }) {
 
       <FadeIn index={1}>
         <QuickActions actions={essentials} />
+        <Group>
+          <ListRow icon="needle" title="Vacinação" subtitle="Contar animais por sexo e idade" onPress={() => go('/novo/vacinacao')} />
+        </Group>
       </FadeIn>
 
       {restShown.length > 0 ? (

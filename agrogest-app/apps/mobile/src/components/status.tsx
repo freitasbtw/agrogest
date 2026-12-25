@@ -26,6 +26,7 @@ export const STATUS_META: Record<EntryStatus, { label: string; tone: Tone; help:
 
 export const KIND_META: Record<EntryKind, { label: string; icon: IconName }> = {
   pesagem: { label: 'Pesagem', icon: 'scale-balance' },
+  vacinacao: { label: 'Vacinação', icon: 'needle' },
   despesa: { label: 'Despesa', icon: 'receipt-text-outline' },
   mortalidade: { label: 'Mortalidade', icon: 'heart-broken-outline' },
   venda: { label: 'Venda', icon: 'truck-outline' },
@@ -59,7 +60,13 @@ const DIRECT_META = {
 };
 
 /** Como o estado aparece: efetivado sem segunda pessoa vira "Registrado", não "Aprovado". */
-export function statusMeta(entry: Pick<Entry, 'status' | 'decidedBy'>) {
+export function statusMeta(entry: Pick<Entry, 'status' | 'decidedBy'> & Partial<Pick<Entry, 'kind'>>) {
+  if (entry.kind === 'vacinacao' && entry.status === 'aprovado') {
+    return { label: isDirect(entry) ? 'Registrado' : 'Aprovado', tone: 'success' as Tone, help: 'Vacinação confirmada no histórico da fazenda.' };
+  }
+  if (entry.kind === 'vacinacao' && entry.status === 'aguardando_aprovacao') {
+    return { ...STATUS_META.aguardando_aprovacao, help: 'Registro sincronizado. Outra pessoa da operação precisa aprovar.' };
+  }
   return isDirect(entry) ? DIRECT_META : STATUS_META[entry.status];
 }
 

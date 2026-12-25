@@ -180,6 +180,8 @@ regra pertencem a [Requisitos](REQUISITOS_PRODUTO.md).
 - **O que é só do protótipo fica fora do caminho**, em *Ferramentas do protótipo*.
 
 
+- **Vacinação:** entre por *Registrar (+) › Vacinação* ou *Rebanho › Vacinações › Abrir contagem*. Escolha a fazenda e a data. Some, subtraia ou digite as quantidades em cada faixa. O rodapé acompanha o total. Volte à mesma tela para retomar a contagem salva no aparelho. Ao finalizar, o registro abre com a situação de envio. Exporte o registro ou o histórico da fazenda selecionada em TXT ou Excel (XML de planilha), inclusive offline. No celular, use o menu de compartilhamento para salvar o arquivo. No navegador, o arquivo é baixado diretamente.
+
 ## 5. Microinterações, ilustrações e movimento
 
 ### Aplicar onde há ganho real

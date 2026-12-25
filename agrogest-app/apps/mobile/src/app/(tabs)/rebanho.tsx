@@ -7,7 +7,7 @@ import { AppHeader } from '@/components/header';
 import { PasturesPanel } from '@/components/pastures-panel';
 import { LotRow, STALE_WEIGHING_DAYS } from '@/components/rows';
 import { Button } from '@/components/ui/controls';
-import { EmptyState, Screen, SectionListScreen, type ListSection } from '@/components/ui/layout';
+import { EmptyState, Group, ListRow, Screen, SectionListScreen, type ListSection } from '@/components/ui/layout';
 import { FadeIn, haptics } from '@/components/ui/motion';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { FirstVisit, TabSkeleton } from '@/components/ui/skeletons';
@@ -134,6 +134,9 @@ function Lots({ header, onNewLot }: { header: ReactNode; onNewLot: () => void })
       renderItem={(summary) => <LotRow summary={summary} />}
       header={<>
         {header}
+        <Group>
+          <ListRow icon="needle" title="Vacinações" subtitle="Histórico e contagem de animais" onPress={() => router.push('/vacinacoes')} />
+        </Group>
         {lots.length > 0 ? (
           <FadeIn index={0}>
             <HerdSummary lots={active} />

@@ -169,6 +169,8 @@ function RootStack() {
         <Stack.Screen name="lote/pagamento/[id]" options={{ title: 'Pagamento da compra' }} />
         <Stack.Screen name="lancamento/[id]" options={{ title: '' }} />
         <Stack.Screen name="novo/pesagem" options={{ title: 'Pesagem' }} />
+        <Stack.Screen name="novo/vacinacao" options={{ title: 'Contagem de vacinação' }} />
+        <Stack.Screen name="vacinacoes" options={{ title: 'Vacinações' }} />
         <Stack.Screen name="novo/manejo" options={{ title: 'Mudança de pasto' }} />
         <Stack.Screen name="novo/despesa" options={{ title: 'Despesa' }} />
         <Stack.Screen name="novo/mortalidade" options={{ title: 'Mortalidade' }} />

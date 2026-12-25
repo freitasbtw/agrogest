@@ -69,6 +69,8 @@ export type CloudWorkspace = Omit<
 > & Partial<FinanceDocs> & {
   pastures?: Pasture[];
   activity?: ActivityItem[];
+  vaccinations?: Extract<Entry, { kind: 'vacinacao' }>[];
+  vaccinationActivity?: ActivityItem[];
   financialAccounts?: FinancialAccount[];
   categories?: LedgerCategory[];
   counterparties?: Counterparty[];
@@ -90,10 +92,10 @@ export async function refreshOperationAccess(db: SQLiteDatabase, authorized: Clo
     memberships: merge(local.memberships, authorized.memberships),
     farms: merge(local.farms, authorized.farms),
     lots: merge(local.lots, authorized.lots),
-    entries: merge(local.entries, authorized.entries),
+    entries: merge(local.entries, [...authorized.entries, ...(authorized.vaccinations ?? [])]),
     invites: merge(local.invites, authorized.invites),
     pastures: merge(local.pastures, authorized.pastures ?? []),
-    activity: merge(local.activity, authorized.activity ?? []),
+    activity: merge(local.activity, [...(authorized.activity ?? []), ...(authorized.vaccinationActivity ?? [])]),
     financialAccounts: merge(local.accounts, authorized.financialAccounts ?? []),
     categories: [...local.categories.filter((c) => c.operationId !== operationId), ...(authorized.categories ?? []).filter((c) => c.operationId === operationId)],
     counterparties: merge(local.counterparties, authorized.counterparties ?? []),
@@ -117,12 +119,12 @@ export async function replaceCloudSnapshot(db: SQLiteDatabase, snapshot: CloudWo
   for (const farm of snapshot.farms) await saveFarm(db, farm);
   for (const pasture of snapshot.pastures ?? []) await savePasture(db, pasture);
   for (const lot of snapshot.lots) await insertLot(db, lot);
-  for (const entry of snapshot.entries) {
+  for (const entry of [...snapshot.entries, ...(snapshot.vaccinations ?? [])]) {
     await saveEntry(db, entry);
     if (entry.version) await setSetting(db, `entryVersion:${entry.id}`, String(entry.version));
   }
   for (const invite of snapshot.invites) await insertInvite(db, invite);
-  for (const item of snapshot.activity ?? []) await saveActivity(db, item);
+  for (const item of [...(snapshot.activity ?? []), ...(snapshot.vaccinationActivity ?? [])]) await saveActivity(db, item);
   for (const account of snapshot.financialAccounts ?? []) await saveAccount(db, account);
   for (const category of snapshot.categories ?? []) await saveCategory(db, category);
   for (const counterparty of snapshot.counterparties ?? []) await saveCounterparty(db, counterparty);

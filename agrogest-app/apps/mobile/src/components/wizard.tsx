@@ -111,6 +111,7 @@ export function editHref(entry: Pick<Entry, 'id' | 'kind'>): Href {
   const params = { id: entry.id };
   const routes: Record<EntryKind, Href> = {
     pesagem: { pathname: '/novo/pesagem', params },
+    vacinacao: { pathname: '/novo/vacinacao', params },
     despesa: { pathname: '/novo/despesa', params },
     mortalidade: { pathname: '/novo/mortalidade', params },
     venda: { pathname: '/novo/venda', params },
