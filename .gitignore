@@ -30,3 +30,6 @@ supabase/.temp/
 imagegen-drafts/
 .codex-attachments/
 .codex-remote-attachments/
+
+# Planilhas e arquivos gerados localmente
+/outputs/
