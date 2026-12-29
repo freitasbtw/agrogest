@@ -1,10 +1,14 @@
 # AgroGest
 
-Gestão de fazendas, rebanho, pastos, estoque e financeiro, com trabalho offline e aprovação por operação.
-O aplicativo atual usa **React Native, Expo SDK 58, TypeScript e SQLite**, com autenticação e
-sincronização pelo Supabase quando configurado.
+Aplicativo de gestão rural para registrar movimentações do rebanho, uso dos pastos, estoque e finanças mesmo sem conexão. O SQLite guarda os dados no aparelho. Com o Supabase configurado, a equipe pode sincronizar registros e trabalhar com aprovações por operação.
 
-## Começar
+**React Native · Expo SDK 58 · TypeScript · SQLite · Supabase**
+
+[Fluxos do aplicativo](agrogest-app/apps/mobile/README.md) · [Arquitetura](agrogest-app/docs/ARQUITETURA_TECNICA.md) · [Documentação](agrogest-app/docs/README.md)
+
+## Experimentar sem servidor
+
+Para explorar o aplicativo com uma conta fictícia, deixe as variáveis do Supabase em branco e escolha se deseja carregar dados de exemplo. O código atual fica em [agrogest-app](agrogest-app/).
 
 Use **Node.js 24.10 ou mais recente da linha 24**, npm e Git. Na raiz do repositório:
 
